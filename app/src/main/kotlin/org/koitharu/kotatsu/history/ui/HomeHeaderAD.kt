@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.history.ui
 
+import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -44,11 +45,12 @@ fun homeHeaderAD(
 	viewBinding = { _, parent ->
 		ComposeViewBinding(
 			ComposeView(parent.context).apply {
+				id = View.generateViewId()
 				layoutParams = ViewGroup.LayoutParams(
 					ViewGroup.LayoutParams.MATCH_PARENT,
 					ViewGroup.LayoutParams.WRAP_CONTENT,
 				)
-				setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+				setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
 			},
 		)
 	},

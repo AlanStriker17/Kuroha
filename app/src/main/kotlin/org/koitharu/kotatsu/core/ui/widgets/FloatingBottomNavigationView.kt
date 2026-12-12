@@ -63,6 +63,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		get() = !useLegacyNavigation
 
 	private val composeView: ComposeView = ComposeView(context).apply {
+		id = R.id.compose_floating_bottom_nav
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		setContent {
 			// KurohaTheme bakes in both the gflex variable font typography and the

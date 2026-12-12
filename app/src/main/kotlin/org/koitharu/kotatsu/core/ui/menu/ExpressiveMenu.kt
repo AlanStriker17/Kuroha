@@ -223,7 +223,9 @@ fun showExpressiveMenu(
 		}
 	}
 	val backIcon = checkNotNull(tinted(ContextCompat.getDrawable(context, R.drawable.ic_arrow_back)))
-	val overlay = ComposeView(context)
+	val overlay = ComposeView(context).apply {
+		id = View.generateViewId()
+	}
 	overlay.setContent {
 		KurohaTheme {
 			ExpressiveMenuOverlay(

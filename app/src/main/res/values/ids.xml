@@ -33,4 +33,7 @@
 	<item name="tag_epub_selectable_text" type="id" />
 	<item name="tag_pdf_layer" type="id" />
 	<item name="tag_bottom_nav_overlap" type="id" />
+	<item name="compose_floating_bottom_nav" type="id" />
+	<item name="compose_floating_nav_rail" type="id" />
+	<item name="compose_settings_search" type="id" />
 </resources>

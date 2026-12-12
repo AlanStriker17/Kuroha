@@ -325,6 +325,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			is HistoryListFragment -> SearchSuggestionScope.HISTORY
 			else -> SearchSuggestionScope.ALL
 		}
+		if (searchSuggestionViewModel.currentScope != scope) {
+			searchOverlayQuery = ""
+		}
 		searchSuggestionViewModel.setScope(scope)
 		val hintRes = if (isLibrary) R.string.search_library else R.string.search_manga
 		val hintText = getString(hintRes)
@@ -649,6 +652,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			null
 		}
 		searchOverlayHint = bar.hint?.toString().orEmpty()
+		searchSuggestionViewModel.onQueryChanged(searchOverlayQuery)
 		viewBinding.composeSearchOverlay.isVisible = true
 		isSearchOverlayOpen.value = true
 		isSearchFullyShown = true

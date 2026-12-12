@@ -133,9 +133,11 @@ class SearchSuggestionViewModel @Inject constructor(
 
 	fun setScope(value: SearchSuggestionScope) {
 		if (screenScope.value != value) {
-			// Leaving a screen drops its narrowing, and its filter, with it.
+			// Leaving a screen drops its narrowing, filter, and stale query with it.
 			screenSearchQuery.clear(screenScope.value)
 			screenScope.value = value
+			query.value = ""
+			areListsExpanded.value = false
 			isScoped.value = value == SearchSuggestionScope.FAVOURITES
 			selectedLibrarySections.value = emptySet()
 			screenSearchQuery.setActiveScope(value)

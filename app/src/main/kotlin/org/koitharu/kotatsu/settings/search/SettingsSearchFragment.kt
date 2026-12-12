@@ -78,6 +78,7 @@ class SettingsSearchFragment : Fragment() {
 		container: ViewGroup?,
 		savedInstanceState: Bundle?,
 	): View = ComposeView(requireContext()).apply {
+		id = R.id.compose_settings_search
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		setContent {
 			KurohaTheme {

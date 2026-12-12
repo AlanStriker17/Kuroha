@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.google.android.material.navigationrail.NavigationRailView
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.NavItem
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import org.koitharu.kotatsu.main.ui.nav.FloatingNavBarColors
@@ -51,6 +52,7 @@ class FloatingNavRailView @JvmOverloads constructor(
 	val maxRenderedItems: Int = MAX_RENDERED_ITEMS
 
 	private val composeView: ComposeView = ComposeView(context).apply {
+		id = R.id.compose_floating_nav_rail
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		setContent {
 			org.koitharu.kotatsu.settings.compose.KurohaTheme {
