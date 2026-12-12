@@ -150,7 +150,23 @@ class MangaListMapper @Inject constructor(
 		count = logItem.chapters.size,
 		manga = logItem.manga,
 		isNew = logItem.isNew,
+		chapters = logItem.chapters,
 	)
+
+	suspend fun toFeedItems(logItems: List<TrackingLogItem>): List<FeedItem> {
+		if (logItems.isEmpty()) return emptyList()
+		val overrides = dataRepository.getOverrides()
+		return logItems.map { logItem ->
+			FeedItem(
+				id = logItem.id,
+				override = overrides[logItem.manga.id],
+				count = logItem.chapters.size,
+				manga = logItem.manga,
+				isNew = logItem.isNew,
+				chapters = logItem.chapters,
+			)
+		}
+	}
 
 	fun mapTags(tags: Collection<MangaTag>) = tags.map {
 		ChipsView.ChipModel(

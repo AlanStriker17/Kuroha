@@ -126,7 +126,7 @@ class FavouritesListViewModel @Inject constructor(
 		isPaginationReady.set(true)
 	}.catch {
 		emit(listOf(it.toErrorState(canRetry = false)))
-	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(5_000), listOf(LoadingState()))
+	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(60_000), listOf(LoadingState()))
 
 	override fun onRefresh() {
 		refreshTrigger.value = Any()

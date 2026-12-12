@@ -27,10 +27,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -423,66 +426,148 @@ private fun ConnectedDevicesDialog(
 	onRemove: (String) -> Unit,
 	onDismiss: () -> Unit,
 ) {
+	val colors = MaterialTheme.colorScheme
 	AlertDialog(
 		onDismissRequest = onDismiss,
-		title = { Text(stringResource(R.string.sync_connected_devices)) },
+		shape = RoundedCornerShape(28.dp),
+		containerColor = colors.surfaceContainerHigh,
+		icon = {
+			Box(
+				modifier = Modifier
+					.size(44.dp)
+					.clip(CircleShape)
+					.background(colors.primaryContainer),
+				contentAlignment = Alignment.Center,
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_devices_fold),
+					contentDescription = null,
+					tint = colors.onPrimaryContainer,
+					modifier = Modifier.size(22.dp),
+				)
+			}
+		},
+		title = {
+			Text(
+				text = stringResource(R.string.sync_connected_devices),
+				style = MaterialTheme.typography.headlineSmall,
+			)
+		},
 		text = {
 			when {
 				isLoading -> Box(
 					modifier = Modifier
 						.fillMaxWidth()
-						.padding(vertical = 24.dp),
+						.padding(vertical = 28.dp),
 					contentAlignment = Alignment.Center,
 				) {
-					CircularProgressIndicator()
+					LoadingIndicator()
 				}
 
-				devices.isEmpty() -> Text(
-					text = stringResource(R.string.sync_no_devices),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+				devices.isEmpty() -> Surface(
+					shape = RoundedCornerShape(20.dp),
+					color = colors.surfaceContainer,
+					modifier = Modifier.fillMaxWidth(),
+				) {
+					Text(
+						text = stringResource(R.string.sync_no_devices),
+						style = MaterialTheme.typography.bodyMedium,
+						color = colors.onSurfaceVariant,
+						modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+					)
+				}
 
 				else -> LazyColumn(
 					modifier = Modifier
 						.fillMaxWidth()
 						.heightIn(max = 360.dp),
-					verticalArrangement = Arrangement.spacedBy(10.dp),
+					verticalArrangement = Arrangement.spacedBy(2.dp),
 				) {
-					items(devices, key = { it.fileId }) { device ->
-						Row(
+					items(devices.size, key = { devices[it].fileId }) { index ->
+						val device = devices[index]
+						val isFirst = index == 0
+						val isLast = index == devices.lastIndex
+						val itemShape = RoundedCornerShape(
+							topStart = if (isFirst) 20.dp else 4.dp,
+							topEnd = if (isFirst) 20.dp else 4.dp,
+							bottomStart = if (isLast) 20.dp else 4.dp,
+							bottomEnd = if (isLast) 20.dp else 4.dp,
+						)
+						Surface(
+							shape = itemShape,
+							color = if (device.isCurrentDevice) colors.surfaceContainerHighest else colors.surfaceContainer,
 							modifier = Modifier.fillMaxWidth(),
-							verticalAlignment = Alignment.CenterVertically,
 						) {
-							Column(modifier = Modifier.weight(1f)) {
-								val title = buildString {
-									append(device.deviceName)
-									if (device.isCurrentDevice) {
-										append(" (")
-										append(stringResource(R.string.sync_this_device))
-										append(')')
+							Row(
+								modifier = Modifier
+									.fillMaxWidth()
+									.padding(horizontal = 14.dp, vertical = 12.dp),
+								verticalAlignment = Alignment.CenterVertically,
+							) {
+								Box(
+									modifier = Modifier
+										.size(36.dp)
+										.clip(CircleShape)
+										.background(
+											if (device.isCurrentDevice) colors.primaryContainer else colors.secondaryContainer,
+										),
+									contentAlignment = Alignment.Center,
+								) {
+									Icon(
+										painter = painterResource(R.drawable.ic_devices_fold),
+										contentDescription = null,
+										tint = if (device.isCurrentDevice) colors.onPrimaryContainer else colors.onSecondaryContainer,
+										modifier = Modifier.size(18.dp),
+									)
+								}
+								Spacer(Modifier.width(12.dp))
+								Column(modifier = Modifier.weight(1f)) {
+									Text(
+										text = device.deviceName,
+										style = MaterialTheme.typography.titleSmall,
+										color = colors.onSurface,
+										maxLines = 1,
+										overflow = TextOverflow.Ellipsis,
+									)
+									Spacer(Modifier.height(2.dp))
+									Row(
+										verticalAlignment = Alignment.CenterVertically,
+										horizontalArrangement = Arrangement.spacedBy(6.dp),
+									) {
+										if (device.isCurrentDevice) {
+											Surface(
+												shape = CircleShape,
+												color = colors.primaryContainer,
+											) {
+												Text(
+													text = stringResource(R.string.sync_this_device),
+													style = MaterialTheme.typography.labelSmall,
+													color = colors.onPrimaryContainer,
+													modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+												)
+											}
+										}
+										if (device.modifiedAt > 0L) {
+											Text(
+												text = DateUtils.getRelativeTimeSpanString(device.modifiedAt).toString(),
+												style = MaterialTheme.typography.bodySmall,
+												color = colors.onSurfaceVariant,
+												maxLines = 1,
+												overflow = TextOverflow.Ellipsis,
+											)
+										}
 									}
 								}
-								Text(
-									text = title,
-									style = MaterialTheme.typography.titleSmall,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis,
-								)
-								if (device.modifiedAt > 0L) {
-									Text(
-										text = DateUtils.getRelativeTimeSpanString(device.modifiedAt).toString(),
-										style = MaterialTheme.typography.bodySmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-									)
-								}
-							}
-							if (!device.isCurrentDevice) {
-								TextButton(onClick = { onRemove(device.fileId) }) {
-									Text(
-										text = stringResource(R.string.sync_remove_device),
-										color = MaterialTheme.colorScheme.error,
-									)
+								if (!device.isCurrentDevice) {
+									Spacer(Modifier.width(8.dp))
+									IconButton(onClick = { onRemove(device.fileId) }) {
+										Icon(
+											painter = painterResource(R.drawable.ic_delete),
+											contentDescription = stringResource(R.string.sync_remove_device),
+											tint = colors.error,
+											modifier = Modifier.size(20.dp),
+										)
+									}
 								}
 							}
 						}
@@ -491,7 +576,10 @@ private fun ConnectedDevicesDialog(
 			}
 		},
 		confirmButton = {
-			TextButton(onClick = onDismiss) {
+			FilledTonalButton(
+				onClick = onDismiss,
+				shape = CircleShape,
+			) {
 				Text(stringResource(android.R.string.ok))
 			}
 		},
@@ -507,60 +595,108 @@ private fun MissingExtensionsDialog(
 	onInstallAll: () -> Unit,
 	onDismiss: () -> Unit,
 ) {
+	val colors = MaterialTheme.colorScheme
 	AlertDialog(
 		onDismissRequest = onDismiss,
-		title = { Text(stringResource(R.string.sync_missing_extensions)) },
+		shape = RoundedCornerShape(28.dp),
+		containerColor = colors.surfaceContainerHigh,
+		icon = {
+			Box(
+				modifier = Modifier
+					.size(44.dp)
+					.clip(CircleShape)
+					.background(colors.primaryContainer),
+				contentAlignment = Alignment.Center,
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_download),
+					contentDescription = null,
+					tint = colors.onPrimaryContainer,
+					modifier = Modifier.size(22.dp),
+				)
+			}
+		},
+		title = {
+			Text(
+				text = stringResource(R.string.sync_missing_extensions),
+				style = MaterialTheme.typography.headlineSmall,
+			)
+		},
 		text = {
 			if (extensions.isEmpty()) {
-				Text(
-					text = stringResource(R.string.sync_up_to_date),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+				Surface(
+					shape = RoundedCornerShape(20.dp),
+					color = colors.surfaceContainer,
+					modifier = Modifier.fillMaxWidth(),
+				) {
+					Text(
+						text = stringResource(R.string.sync_up_to_date),
+						style = MaterialTheme.typography.bodyMedium,
+						color = colors.onSurfaceVariant,
+						modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+					)
+				}
 			} else {
 				LazyColumn(
 					modifier = Modifier
 						.fillMaxWidth()
 						.heightIn(max = 360.dp),
-					verticalArrangement = Arrangement.spacedBy(8.dp),
+					verticalArrangement = Arrangement.spacedBy(2.dp),
 				) {
-					items(extensions, key = { it.pkgName }) { ext ->
+					items(extensions.size, key = { extensions[it].pkgName }) { index ->
+						val ext = extensions[index]
 						val isInstalling = ext.pkgName in installingPackages
-						Row(
+						val isFirst = index == 0
+						val isLast = index == extensions.lastIndex
+						val itemShape = RoundedCornerShape(
+							topStart = if (isFirst) 20.dp else 4.dp,
+							topEnd = if (isFirst) 20.dp else 4.dp,
+							bottomStart = if (isLast) 20.dp else 4.dp,
+							bottomEnd = if (isLast) 20.dp else 4.dp,
+						)
+						Surface(
+							shape = itemShape,
+							color = colors.surfaceContainer,
 							modifier = Modifier.fillMaxWidth(),
-							verticalAlignment = Alignment.CenterVertically,
 						) {
-							Column(modifier = Modifier.weight(1f)) {
-								Text(
-									text = ext.name.ifBlank { ext.pkgName },
-									style = MaterialTheme.typography.titleSmall,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis,
-								)
-								val sub = listOfNotNull(
-									ext.lang.takeIf { it.isNotBlank() }?.uppercase(),
-									ext.pkgName,
-								).joinToString(" · ")
-								Text(
-									text = sub,
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis,
-								)
-							}
-							Spacer(Modifier.width(8.dp))
-							if (isInstalling) {
-								CircularProgressIndicator(
-									modifier = Modifier.size(20.dp),
-									strokeWidth = 2.dp,
-								)
-							} else {
-								TextButton(
-									onClick = { onInstallOne(ext) },
-									enabled = !isInstallingAll,
-								) {
-									Text(stringResource(R.string.sync_install_extension))
+							Row(
+								modifier = Modifier
+									.fillMaxWidth()
+									.padding(horizontal = 14.dp, vertical = 10.dp),
+								verticalAlignment = Alignment.CenterVertically,
+							) {
+								Column(modifier = Modifier.weight(1f)) {
+									Text(
+										text = ext.name.ifBlank { ext.pkgName },
+										style = MaterialTheme.typography.titleSmall,
+										color = colors.onSurface,
+										maxLines = 1,
+										overflow = TextOverflow.Ellipsis,
+									)
+									val sub = listOfNotNull(
+										ext.lang.takeIf { it.isNotBlank() }?.uppercase(),
+										ext.pkgName,
+									).joinToString(" · ")
+									Text(
+										text = sub,
+										style = MaterialTheme.typography.bodySmall,
+										color = colors.onSurfaceVariant,
+										maxLines = 1,
+										overflow = TextOverflow.Ellipsis,
+									)
+								}
+								Spacer(Modifier.width(8.dp))
+								if (isInstalling) {
+									LoadingIndicator(modifier = Modifier.size(28.dp))
+								} else {
+									FilledTonalButton(
+										onClick = { onInstallOne(ext) },
+										enabled = !isInstallingAll,
+										shape = CircleShape,
+										contentPadding = ButtonDefaults.TextButtonContentPadding,
+									) {
+										Text(stringResource(R.string.sync_install_extension))
+									}
 								}
 							}
 						}
@@ -575,9 +711,10 @@ private fun MissingExtensionsDialog(
 		},
 		confirmButton = {
 			if (extensions.isNotEmpty()) {
-				TextButton(
+				FilledTonalButton(
 					onClick = onInstallAll,
 					enabled = !isInstallingAll,
+					shape = CircleShape,
 				) {
 					Text(
 						stringResource(

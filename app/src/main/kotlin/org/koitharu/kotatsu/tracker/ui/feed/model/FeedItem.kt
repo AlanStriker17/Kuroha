@@ -13,7 +13,17 @@ data class FeedItem(
 	val manga: Manga,
 	val count: Int,
 	val isNew: Boolean,
+	val chapters: List<String> = emptyList(),
+	val groupPosition: GroupPosition = GroupPosition.SINGLE,
+	val isExpanded: Boolean = false,
 ) : ListModel {
+
+	enum class GroupPosition {
+		SINGLE,
+		FIRST,
+		MIDDLE,
+		LAST,
+	}
 
 	val imageUrl: String?
 		get() = override?.coverUrl.ifNullOrEmpty { manga.coverUrl }
@@ -29,7 +39,7 @@ data class FeedItem(
 
 	override fun getChangePayload(previousState: ListModel): Any? = when {
 		previousState !is FeedItem -> null
-		isNew != previousState.isNew -> ListModelDiffCallback.PAYLOAD_ANYTHING_CHANGED
+		isNew != previousState.isNew || isExpanded != previousState.isExpanded -> ListModelDiffCallback.PAYLOAD_ANYTHING_CHANGED
 		else -> super.getChangePayload(previousState)
 	}
 }

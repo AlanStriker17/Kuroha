@@ -1,74 +1,189 @@
 package org.koitharu.kotatsu.settings.about.changelog
 
 import android.os.Bundle
+import android.text.method.LinkMovementMethod
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.WindowInsetsCompat
+import android.widget.TextView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import io.noties.markwon.Markwon
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.DialogErrorObserver
-import org.koitharu.kotatsu.core.ui.BaseFragment
-import org.koitharu.kotatsu.core.util.ext.consumeAll
-import org.koitharu.kotatsu.core.util.ext.container
-import org.koitharu.kotatsu.core.util.ext.end
-import org.koitharu.kotatsu.core.util.ext.observe
+import org.koitharu.kotatsu.core.github.AppVersion
 import org.koitharu.kotatsu.core.util.ext.observeEvent
-import org.koitharu.kotatsu.core.util.ext.showOrHide
-import org.koitharu.kotatsu.core.util.ext.start
-import org.koitharu.kotatsu.databinding.FragmentChangelogBinding
+import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
+import org.koitharu.kotatsu.settings.compose.KurohaTheme
+import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 
 @AndroidEntryPoint
-class ChangelogFragment : BaseFragment<FragmentChangelogBinding>() {
+class ChangelogFragment : BaseComposeSettingsFragment(R.string.changelog) {
 
 	private val viewModel: ChangelogViewModel by viewModels()
 
-	override fun onCreateViewBinding(
+	override fun onCreateView(
 		inflater: LayoutInflater,
-		container: ViewGroup?
-	) = FragmentChangelogBinding.inflate(inflater, container, false)
-
-	override fun onViewBindingCreated(binding: FragmentChangelogBinding, savedInstanceState: Bundle?) {
-		super.onViewBindingCreated(binding, savedInstanceState)
-		val markwon = Markwon.create(binding.root.context)
-		viewModel.isLoading.observe(viewLifecycleOwner) {
-			binding.progressBar.showOrHide(it)
-		}
-		viewModel.onError.observeEvent(viewLifecycleOwner, DialogErrorObserver(binding.root, this))
-		viewModel.changelog.filterNotNull()
-			.map { markwon.toMarkdown(it) }
-			.flowOn(Dispatchers.Default)
-			.observe(viewLifecycleOwner) {
-				markwon.setParsedMarkdown(binding.textViewContent, it)
+		container: ViewGroup?,
+		savedInstanceState: Bundle?,
+	): View = ComposeView(requireContext()).apply {
+		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+		setContent {
+			KurohaTheme {
+				val versions by viewModel.versions.collectAsState()
+				val isLoading by viewModel.isLoading.collectAsState()
+				ChangelogScreen(
+					versions = versions,
+					isLoading = isLoading,
+				)
 			}
+		}
 	}
 
-	override fun onResume() {
-		super.onResume()
-		activity?.setTitle(R.string.changelog)
+	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+		viewModel.onError.observeEvent(viewLifecycleOwner, DialogErrorObserver(view, this))
+	}
+}
+
+@Composable
+private fun ChangelogScreen(
+	versions: List<AppVersion>?,
+	isLoading: Boolean,
+) {
+	val context = LocalContext.current
+	val markwon = remember(context) { Markwon.create(context) }
+
+	SettingsScaffold {
+		if (isLoading && versions == null) {
+			item {
+				Box(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(vertical = 96.dp),
+					contentAlignment = Alignment.Center,
+				) {
+					LoadingIndicator()
+				}
+			}
+		} else {
+			val list = versions.orEmpty()
+			list.forEachIndexed { index, version ->
+				item {
+					ChangelogReleaseCard(
+						version = version,
+						isLatest = index == 0,
+						markwon = markwon,
+					)
+					Spacer(Modifier.height(12.dp))
+				}
+			}
+		}
+		item { Spacer(Modifier.height(24.dp)) }
+	}
+}
+
+@Composable
+private fun ChangelogReleaseCard(
+	version: AppVersion,
+	isLatest: Boolean,
+	markwon: Markwon,
+) {
+	val colors = MaterialTheme.colorScheme
+	val textColorArgb = colors.onSurfaceVariant.toArgb()
+	val linkColorArgb = colors.primary.toArgb()
+	val parsed = remember(version.id, version.description) {
+		markwon.toMarkdown(version.description.trim())
 	}
 
-	override fun onApplyWindowInsets(
-		v: View,
-		insets: WindowInsetsCompat
-	): WindowInsetsCompat {
-		val typeMask = WindowInsetsCompat.Type.systemBars()
-		val barsInsets = insets.getInsets(typeMask)
-		val isTablet = !resources.getBoolean(R.bool.is_tablet)
-		val isMaster = container?.id == R.id.container_master
-		val basePadding = resources.getDimensionPixelOffset(R.dimen.screen_padding)
-		requireViewBinding().textViewContent.setPaddingRelative(
-			basePadding + if (isTablet && !isMaster) 0 else barsInsets.start(v),
-			basePadding,
-			basePadding + if (isTablet && isMaster) 0 else barsInsets.end(v),
-			basePadding + barsInsets.bottom,
-		)
-		return insets.consumeAll(typeMask)
+	Surface(
+		shape = RoundedCornerShape(24.dp),
+		color = colors.surfaceContainer,
+		modifier = Modifier.fillMaxWidth(),
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = 18.dp, vertical = 16.dp),
+		) {
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+			) {
+				Surface(
+					shape = CircleShape,
+					color = if (isLatest) colors.primaryContainer else colors.secondaryContainer,
+				) {
+					Text(
+						text = version.name,
+						style = MaterialTheme.typography.titleSmall,
+						fontWeight = FontWeight.SemiBold,
+						color = if (isLatest) colors.onPrimaryContainer else colors.onSecondaryContainer,
+						modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+					)
+				}
+				if (isLatest) {
+					Surface(
+						shape = CircleShape,
+						color = colors.tertiaryContainer,
+					) {
+						Text(
+							text = stringResource(R.string.latest),
+							style = MaterialTheme.typography.labelSmall,
+							color = colors.onTertiaryContainer,
+							modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+						)
+					}
+				}
+			}
+			if (version.description.isNotBlank()) {
+				Spacer(Modifier.height(12.dp))
+				AndroidView(
+					factory = { ctx ->
+						TextView(ctx).apply {
+							setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+							setLineSpacing(0f, 1.25f)
+							setTextIsSelectable(true)
+							movementMethod = LinkMovementMethod.getInstance()
+						}
+					},
+					update = { tv ->
+						tv.setTextColor(textColorArgb)
+						tv.setLinkTextColor(linkColorArgb)
+						markwon.setParsedMarkdown(tv, parsed)
+					},
+					modifier = Modifier.fillMaxWidth(),
+				)
+			}
+		}
 	}
 }
