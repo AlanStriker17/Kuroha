@@ -61,6 +61,9 @@ fun discoverRowAD(
 		.addDelegate(ListItemType.MANGA_GRID, mangaGridItemAD(sizeResolver, clickListener, onDismissClick))
 		.addDelegate(ListItemType.FOOTER_LOADING, discoverPlaceholderAD())
 	binding.recyclerView.adapter = adapter
+	binding.recyclerView.setHasFixedSize(true)
+	binding.recyclerView.setItemViewCacheSize(6)
+	binding.recyclerView.itemAnimator = null
 	// Every row shows the same size of cover, so what one has scrolled off is what the next needs
 	binding.recyclerView.setRecycledViewPool(coverPool)
 	(binding.recyclerView.layoutManager as? LinearLayoutManager)?.initialPrefetchItemCount = ROW_PREFETCH
@@ -77,7 +80,10 @@ fun discoverRowAD(
 		}
 		binding.buttonMore.visibility = if (item.opensSuggestions) View.VISIBLE else View.GONE
 		binding.textViewError.isVisible = false
-		adapter.items = if (item.isLoading) List(ROW_PLACEHOLDERS) { DiscoverPlaceholder(it) } else item.items
+		val newItems = if (item.isLoading) List(ROW_PLACEHOLDERS) { DiscoverPlaceholder(it) } else item.items
+		if (adapter.items != newItems) {
+			adapter.items = newItems
+		}
 	}
 }
 

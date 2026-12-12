@@ -110,7 +110,7 @@ class BarBlur(
 			// The status bar icons sit right on the top fade, so it stays stronger than AirSync's 0.65.
 			const float TOP_ALPHA = 0.85;
 			const float BOTTOM_ALPHA = 0.65;
-			const int SAMPLES = 4;
+			const int SAMPLES = 2;
 
 			float zone(float distance, float height) {
 				return height < 1.0 ? 0.0 : 1.0 - clamp(distance / height, 0.0, 1.0);

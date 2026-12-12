@@ -41,7 +41,6 @@ class ExploreContainerFragment : BaseFragment<FragmentFavouritesContainerBinding
 		super.onViewBindingCreated(binding, savedInstanceState)
 		val adapter = ExplorePagerAdapter(this)
 		binding.pager.adapter = adapter
-		binding.pager.offscreenPageLimit = 1
 		binding.pager.recyclerView?.isNestedScrollingEnabled = false
 		TabLayoutMediator(binding.tabs, binding.pager) { tab, position ->
 			tab.text = getString(

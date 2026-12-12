@@ -107,7 +107,7 @@ import org.koitharu.kotatsu.settings.compose.KurohaTheme
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-private const val MAX_POOLED_COVERS = 24
+private const val MAX_POOLED_COVERS = 30
 
 @AndroidEntryPoint
 class DiscoverFragment :
@@ -135,7 +135,6 @@ class DiscoverFragment :
 		pages = DiscoverTab.entries.map { createPage(it) }
 		with(binding.pager) {
 			roundTopCorners(resources.getDimension(R.dimen.tile_corner))
-			offscreenPageLimit = 1
 			adapter = PagesAdapter(pages)
 			setCurrentItem(viewModel.tab.value.ordinal, false)
 			registerOnPageChangeCallback(
@@ -262,6 +261,8 @@ class DiscoverFragment :
 		page.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
 		page.clipToPadding = false
 		page.isVerticalScrollBarEnabled = true
+		page.setHasFixedSize(true)
+		page.setItemViewCacheSize(8)
 		page.adapter = listAdapter
 		val grid = GridLayoutManager(page.context, 3)
 		grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {

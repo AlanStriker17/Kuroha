@@ -15,28 +15,13 @@ import javax.inject.Singleton
 class ActivityRecreationHandle @Inject constructor() : DefaultActivityLifecycleCallbacks {
 
 	private val activities = WeakHashMap<Activity, Unit>()
-	private val resumedActivities = WeakHashMap<Activity, Unit>()
-	private val pendingRecreate = WeakHashMap<Activity, Unit>()
 
 	override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
 		activities[activity] = Unit
 	}
 
-	override fun onActivityResumed(activity: Activity) {
-		resumedActivities[activity] = Unit
-		if (pendingRecreate.remove(activity) != null) {
-			ActivityCompat.recreate(activity)
-		}
-	}
-
-	override fun onActivityPaused(activity: Activity) {
-		resumedActivities.remove(activity)
-	}
-
 	override fun onActivityDestroyed(activity: Activity) {
 		activities.remove(activity)
-		resumedActivities.remove(activity)
-		pendingRecreate.remove(activity)
 	}
 
 	fun recreateAll(
@@ -44,26 +29,18 @@ class ActivityRecreationHandle @Inject constructor() : DefaultActivityLifecycleC
 		fadeIn: Boolean = true,
 	) {
 		beginRecreate(fadeIn = fadeIn)
-		val currentResumed = resumedActivities.keys.toList()
 		val allActivities = activities.keys.toList()
 		for (activity in allActivities) {
-			if (activity is ThemeSwitchCoverActivity) continue
-			if (activity === immediateTarget || currentResumed.contains(activity)) {
-				ActivityCompat.recreate(activity)
-			} else {
-				pendingRecreate[activity] = Unit
-			}
+			if (activity is ThemeSwitchCoverActivity || activity.isFinishing || activity.isDestroyed) continue
+			ActivityCompat.recreate(activity)
 		}
 	}
 
 	fun recreate(cls: Class<out Activity>) {
 		val activity = activities.keys.find { x -> x.javaClass == cls } ?: return
+		if (activity.isFinishing || activity.isDestroyed) return
 		beginRecreate(fadeIn = true)
-		if (resumedActivities.containsKey(activity)) {
-			ActivityCompat.recreate(activity)
-		} else {
-			pendingRecreate[activity] = Unit
-		}
+		ActivityCompat.recreate(activity)
 	}
 
 	/**

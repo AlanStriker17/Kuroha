@@ -150,6 +150,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private val shrinkFabRunnable = Runnable { viewBinding.fab?.shrink() }
 	private var navSystemBarBottom: Int = 0
 	private var barBlur: BarBlur? = null
+	private var lastStatusBarZone = 0f
 	private var activeScreenFilter: String = ""
 
 	private val voiceInputLauncher = registerForActivityResult(VoiceInputContract()) { text ->
@@ -285,9 +286,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		searchSuggestionViewModel.isIncognitoModeEnabled.observe(this, this::onIncognitoModeChanged)
 		viewBinding.bottomNav?.addOnLayoutChangeListener(this)
 
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			barBlur = BarBlur(viewBinding.container, viewBinding.bottomNav)
-		}
 		settings.observe(AppSettings.KEY_BAR_BLUR).observe(this) { onBarBlurChanged() }
 
 		setupContainerInsetsListener()
@@ -426,7 +424,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			(barsInsets.top * StatusBarScrim.HEIGHT_FACTOR).roundToInt()
 		}
 		viewBinding.statusBarScrim.updateLayoutParams { height = statusBarZone }
-		barBlur?.statusBarZone = statusBarZone.toFloat()
+		lastStatusBarZone = statusBarZone.toFloat()
+		barBlur?.statusBarZone = lastStatusBarZone
 		updateContainerBottomMargin()
 
 		val hasRail = viewBinding.navRail != null
@@ -814,8 +813,16 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun onBarBlurChanged() {
-		val blur = barBlur
-		blur?.isEnabled = settings.isBarBlurEnabled
+		val enabled = settings.isBarBlurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+		val blur = if (enabled) {
+			barBlur ?: BarBlur(viewBinding.container, viewBinding.bottomNav).also {
+				it.statusBarZone = lastStatusBarZone
+				barBlur = it
+			}
+		} else {
+			barBlur
+		}
+		blur?.isEnabled = enabled
 		viewBinding.statusBarScrim.isVisible = blur?.isEnabled != true
 	}
 

@@ -475,7 +475,7 @@ class DiscoverViewModel @Inject constructor(
 		const val MAX_GRID = 60
 		const val PLACEHOLDERS = 9
 		const val KEEP_RUNNING_MS = 0L
-		const val REDRAW_DELAY_MS = 120L
+		const val REDRAW_DELAY_MS = 250L
 		const val MAX_KEPT_MODELS = 1000
 	}
 }
