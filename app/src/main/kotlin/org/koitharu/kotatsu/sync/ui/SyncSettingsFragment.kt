@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,8 +24,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +60,7 @@ import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.backups.ui.periodical.PeriodicalBackupSettingsFragment
+import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.settings.SettingsActivity
@@ -71,7 +76,9 @@ import org.koitharu.kotatsu.settings.compose.PlainInfoSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
+import org.koitharu.kotatsu.sync.data.model.RInstalledExtension
 import org.koitharu.kotatsu.sync.data.model.SyncContent
+import org.koitharu.kotatsu.sync.domain.SyncedDevice
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -109,8 +116,13 @@ class SyncSettingsFragment : BaseComposeSettingsFragment(R.string.google_drive_s
 					onSyncNow = viewModel::syncNow,
 					onIntervalChange = viewModel::setInterval,
 					onWifiOnlyChange = viewModel::setWifiOnly,
+					onDeviceLocalLayoutChange = viewModel::setDeviceLocalLayout,
 					onContentChange = viewModel::setEnabledContent,
 					onToggleEmailHidden = viewModel::setEmailHidden,
+					onLoadDevices = viewModel::loadConnectedDevices,
+					onRemoveDevice = viewModel::removeRemoteDevice,
+					onInstallExtension = viewModel::installMissingExtension,
+					onInstallAllExtensions = viewModel::installAllMissingExtensions,
 					onDeleteData = viewModel::deleteAllData,
 				)
 			}
@@ -126,7 +138,12 @@ class SyncSettingsFragment : BaseComposeSettingsFragment(R.string.google_drive_s
 				is SyncEvent.Message ->
 					Snackbar.make(requireView(), event.resId, Snackbar.LENGTH_SHORT).show()
 
+				is SyncEvent.TextMessage ->
+					Snackbar.make(requireView(), event.text, Snackbar.LENGTH_SHORT).show()
+
 				is SyncEvent.Error -> showErrorDialog(event.message ?: getString(R.string.sync_error))
+
+				is SyncEvent.OpenSourcesCatalog -> router.openSourcesCatalog()
 			}
 		}
 	}
@@ -159,12 +176,19 @@ private fun SyncScreen(
 	onSyncNow: () -> Unit,
 	onIntervalChange: (Int) -> Unit,
 	onWifiOnlyChange: (Boolean) -> Unit,
+	onDeviceLocalLayoutChange: (Boolean) -> Unit,
 	onContentChange: (Set<String>) -> Unit,
 	onToggleEmailHidden: (Boolean) -> Unit,
+	onLoadDevices: () -> Unit,
+	onRemoveDevice: (String) -> Unit,
+	onInstallExtension: (RInstalledExtension) -> Unit,
+	onInstallAllExtensions: () -> Unit,
 	onDeleteData: () -> Unit,
 ) {
 	val colors = CategoryPalette.forKey("sync")
 	var showDeleteConfirm by remember { mutableStateOf(false) }
+	var showDevicesDialog by remember { mutableStateOf(false) }
+	var showMissingExtDialog by remember { mutableStateOf(false) }
 
 	val freqValues = listOf("0", "360", "720", "1440", "10080")
 	val freqEntries = listOf(
@@ -271,6 +295,32 @@ private fun SyncScreen(
 							showSelected = false,
 						)
 					}
+					if (state.missingExtensions.isNotEmpty()) {
+						item { pos ->
+							ActionSettingsItem(
+								title = stringResource(R.string.sync_missing_extensions),
+								subtitle = stringResource(
+									R.string.sync_missing_extensions_summary,
+									state.missingExtensions.size,
+								),
+								icon = R.drawable.ic_download,
+								shape = pos.shape,
+								onClick = { showMissingExtDialog = true },
+							)
+						}
+					}
+					item { pos ->
+						ActionSettingsItem(
+							title = stringResource(R.string.sync_connected_devices),
+							subtitle = stringResource(R.string.sync_connected_devices_summary),
+							icon = R.drawable.ic_devices_fold,
+							shape = pos.shape,
+							onClick = {
+								onLoadDevices()
+								showDevicesDialog = true
+							},
+						)
+					}
 				}
 			}
 			item {
@@ -305,6 +355,16 @@ private fun SyncScreen(
 						)
 					}
 					item { pos ->
+						SwitchSettingsItem(
+							title = stringResource(R.string.sync_device_local_layout),
+							subtitle = stringResource(R.string.sync_device_local_layout_summary),
+							checked = state.isDeviceLocalLayout,
+							onCheckedChange = onDeviceLocalLayoutChange,
+							icon = R.drawable.ic_devices_fold,
+							shape = pos.shape,
+						)
+					}
+					item { pos ->
 						ActionSettingsItem(
 							title = stringResource(R.string.sync_delete_data),
 							subtitle = stringResource(R.string.sync_delete_data_summary),
@@ -334,6 +394,200 @@ private fun SyncScreen(
 			onDismiss = { showDeleteConfirm = false },
 		)
 	}
+
+	if (showDevicesDialog) {
+		ConnectedDevicesDialog(
+			devices = state.connectedDevices,
+			isLoading = state.isLoadingDevices,
+			onRemove = onRemoveDevice,
+			onDismiss = { showDevicesDialog = false },
+		)
+	}
+
+	if (showMissingExtDialog) {
+		MissingExtensionsDialog(
+			extensions = state.missingExtensions,
+			installingPackages = state.installingPackages,
+			isInstallingAll = state.isInstallingAll,
+			onInstallOne = onInstallExtension,
+			onInstallAll = onInstallAllExtensions,
+			onDismiss = { showMissingExtDialog = false },
+		)
+	}
+}
+
+@Composable
+private fun ConnectedDevicesDialog(
+	devices: List<SyncedDevice>,
+	isLoading: Boolean,
+	onRemove: (String) -> Unit,
+	onDismiss: () -> Unit,
+) {
+	AlertDialog(
+		onDismissRequest = onDismiss,
+		title = { Text(stringResource(R.string.sync_connected_devices)) },
+		text = {
+			when {
+				isLoading -> Box(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(vertical = 24.dp),
+					contentAlignment = Alignment.Center,
+				) {
+					CircularProgressIndicator()
+				}
+
+				devices.isEmpty() -> Text(
+					text = stringResource(R.string.sync_no_devices),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+				)
+
+				else -> LazyColumn(
+					modifier = Modifier
+						.fillMaxWidth()
+						.heightIn(max = 360.dp),
+					verticalArrangement = Arrangement.spacedBy(10.dp),
+				) {
+					items(devices, key = { it.fileId }) { device ->
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							verticalAlignment = Alignment.CenterVertically,
+						) {
+							Column(modifier = Modifier.weight(1f)) {
+								val title = buildString {
+									append(device.deviceName)
+									if (device.isCurrentDevice) {
+										append(" (")
+										append(stringResource(R.string.sync_this_device))
+										append(')')
+									}
+								}
+								Text(
+									text = title,
+									style = MaterialTheme.typography.titleSmall,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+								)
+								if (device.modifiedAt > 0L) {
+									Text(
+										text = DateUtils.getRelativeTimeSpanString(device.modifiedAt).toString(),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant,
+									)
+								}
+							}
+							if (!device.isCurrentDevice) {
+								TextButton(onClick = { onRemove(device.fileId) }) {
+									Text(
+										text = stringResource(R.string.sync_remove_device),
+										color = MaterialTheme.colorScheme.error,
+									)
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		confirmButton = {
+			TextButton(onClick = onDismiss) {
+				Text(stringResource(android.R.string.ok))
+			}
+		},
+	)
+}
+
+@Composable
+private fun MissingExtensionsDialog(
+	extensions: List<RInstalledExtension>,
+	installingPackages: Set<String>,
+	isInstallingAll: Boolean,
+	onInstallOne: (RInstalledExtension) -> Unit,
+	onInstallAll: () -> Unit,
+	onDismiss: () -> Unit,
+) {
+	AlertDialog(
+		onDismissRequest = onDismiss,
+		title = { Text(stringResource(R.string.sync_missing_extensions)) },
+		text = {
+			if (extensions.isEmpty()) {
+				Text(
+					text = stringResource(R.string.sync_up_to_date),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+				)
+			} else {
+				LazyColumn(
+					modifier = Modifier
+						.fillMaxWidth()
+						.heightIn(max = 360.dp),
+					verticalArrangement = Arrangement.spacedBy(8.dp),
+				) {
+					items(extensions, key = { it.pkgName }) { ext ->
+						val isInstalling = ext.pkgName in installingPackages
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							verticalAlignment = Alignment.CenterVertically,
+						) {
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = ext.name.ifBlank { ext.pkgName },
+									style = MaterialTheme.typography.titleSmall,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+								)
+								val sub = listOfNotNull(
+									ext.lang.takeIf { it.isNotBlank() }?.uppercase(),
+									ext.pkgName,
+								).joinToString(" · ")
+								Text(
+									text = sub,
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+								)
+							}
+							Spacer(Modifier.width(8.dp))
+							if (isInstalling) {
+								CircularProgressIndicator(
+									modifier = Modifier.size(20.dp),
+									strokeWidth = 2.dp,
+								)
+							} else {
+								TextButton(
+									onClick = { onInstallOne(ext) },
+									enabled = !isInstallingAll,
+								) {
+									Text(stringResource(R.string.sync_install_extension))
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		dismissButton = {
+			TextButton(onClick = onDismiss) {
+				Text(stringResource(android.R.string.cancel))
+			}
+		},
+		confirmButton = {
+			if (extensions.isNotEmpty()) {
+				TextButton(
+					onClick = onInstallAll,
+					enabled = !isInstallingAll,
+				) {
+					Text(
+						stringResource(
+							if (isInstallingAll) R.string.sync_installing else R.string.sync_install_all,
+						),
+					)
+				}
+			}
+		},
+	)
 }
 
 @Composable

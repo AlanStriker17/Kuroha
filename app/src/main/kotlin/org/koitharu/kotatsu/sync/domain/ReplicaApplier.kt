@@ -10,11 +10,15 @@ import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.MangaPrefsEntity
 import org.koitharu.kotatsu.core.db.entity.MangaSourceEntity
 import org.koitharu.kotatsu.core.model.LocalMangaSource
+import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.explore.data.SourcePresetEntity
 import org.koitharu.kotatsu.favourites.data.FavouriteCategoryEntity
 import org.koitharu.kotatsu.favourites.data.FavouriteEntity
 import org.koitharu.kotatsu.history.data.HistoryEntity
 import org.koitharu.kotatsu.history.data.markFeedReadUpTo
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import org.koitharu.kotatsu.reader.data.erase.HiddenImageEntity
+import org.koitharu.kotatsu.reader.data.erase.HiddenImagesDatabase
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblingEntity
 import org.koitharu.kotatsu.stats.data.StatsEntity
 import org.koitharu.kotatsu.sync.data.db.SyncRowEntity
@@ -24,11 +28,13 @@ import org.koitharu.kotatsu.sync.data.model.RBookmark
 import org.koitharu.kotatsu.sync.data.model.RCategory
 import org.koitharu.kotatsu.sync.data.model.RFavourite
 import org.koitharu.kotatsu.sync.data.model.RFeed
+import org.koitharu.kotatsu.sync.data.model.RHiddenImage
 import org.koitharu.kotatsu.sync.data.model.RHistory
 import org.koitharu.kotatsu.sync.data.model.RMangaPrefs
 import org.koitharu.kotatsu.sync.data.model.RPref
 import org.koitharu.kotatsu.sync.data.model.RScrobbling
 import org.koitharu.kotatsu.sync.data.model.RSource
+import org.koitharu.kotatsu.sync.data.model.RSourcePreset
 import org.koitharu.kotatsu.sync.data.model.RStats
 import org.koitharu.kotatsu.tracker.data.TrackEntity
 import org.koitharu.kotatsu.tracker.data.TrackLogEntity
@@ -46,12 +52,19 @@ class SyncChanges(
 	val mangaPrefs: ReplicaMerger.Changes<RMangaPrefs>,
 	val prefs: ReplicaMerger.Changes<RPref>,
 	val sources: ReplicaMerger.Changes<RSource>,
+	val sourcePresets: List<RSourcePreset> = emptyList(),
+	val hiddenImages: List<RHiddenImage> = emptyList(),
+	val sandboxedExtensions: Boolean? = null,
 ) {
 
 	val isEmpty
 		get() = categories.isEmpty && favourites.isEmpty && history.isEmpty && stats.isEmpty &&
 			bookmarks.isEmpty && scrobblings.isEmpty && feed.isEmpty && mangaPrefs.isEmpty &&
-			prefs.isEmpty && sources.isEmpty
+			prefs.isEmpty && sources.isEmpty && sourcePresets.isEmpty() && hiddenImages.isEmpty() &&
+			sandboxedExtensions == null
+
+	val totalDeletes: Int
+		get() = categories.deletes.size + favourites.deletes.size + history.deletes.size
 }
 
 /**
@@ -65,6 +78,8 @@ class ReplicaApplier @Inject constructor(
 	private val database: MangaDatabase,
 	private val coverCodec: CustomCoverCodec,
 	private val syncPrefs: SyncPrefs,
+	private val appSettings: AppSettings,
+	private val hiddenImagesDatabase: HiddenImagesDatabase,
 ) {
 
 	private val syncDao get() = database.getSyncDao()
@@ -320,6 +335,68 @@ class ReplicaApplier @Inject constructor(
 
 		if (!changes.prefs.isEmpty) {
 			syncPrefs.apply(changes.prefs.upserts, categoryIds)
+		}
+
+		// Apply sandboxed extension setting explicitly so sandboxed users never hit system installer prompts.
+		changes.sandboxedExtensions?.let { sandboxed ->
+			if (appSettings.isPrivateInstallEnabled != sandboxed) {
+				appSettings.isPrivateInstallEnabled = sandboxed
+			}
+		}
+
+		if (changes.sourcePresets.isNotEmpty()) {
+			runCatchingCancellable {
+				val presetsDao = database.getSourcePresetsDao()
+				val existingByKey = presetsDao.findAll().associateBy { it.title.trim().lowercase() }
+				for (preset in changes.sourcePresets) {
+					if (preset.deletedAt != 0L) continue
+					val existing = existingByKey[preset.key]
+					if (existing == null) {
+						presetsDao.insert(
+							SourcePresetEntity(
+								presetId = 0L,
+								title = preset.title,
+								languages = preset.languages,
+								sources = preset.sources,
+								createdAt = preset.createdAt.takeIf { it > 0L } ?: System.currentTimeMillis(),
+								sortKey = preset.sortKey.takeIf { it > 0 } ?: presetsDao.getNextSortKey(),
+								deletedAt = 0L,
+							),
+						)
+					} else if (preset.createdAt > existing.createdAt) {
+						presetsDao.update(existing.presetId, preset.title, preset.languages)
+						presetsDao.updateSources(existing.presetId, preset.sources)
+					}
+				}
+			}.onFailure { Log.w(TAG, "failed to apply synced source presets", it) }
+		}
+
+		if (changes.hiddenImages.isNotEmpty()) {
+			runCatchingCancellable {
+				val hiddenDao = hiddenImagesDatabase.getDao()
+				for (rule in changes.hiddenImages) {
+					if (hiddenDao.countSame(rule.hashHorizontal, rule.hashVertical, rule.pageId) == 0) {
+						hiddenDao.insert(
+							HiddenImageEntity(
+								hashHorizontal = rule.hashHorizontal,
+								hashVertical = rule.hashVertical,
+								mean = rule.mean,
+								aspect = rule.aspect,
+								xStart = rule.xStart,
+								xEnd = rule.xEnd,
+								createdAt = rule.createdAt.takeIf { it > 0L } ?: System.currentTimeMillis(),
+								mangaTitle = rule.mangaTitle,
+								thumbnail = null,
+								pageId = rule.pageId,
+								yStart = rule.yStart,
+								padTop = rule.padTop,
+								padBottom = rule.padBottom,
+								removesRows = rule.removesRows,
+							),
+						)
+					}
+				}
+			}.onFailure { Log.w(TAG, "failed to apply synced hidden image rules", it) }
 		}
 
 		if (!changes.sources.isEmpty) {

@@ -1,11 +1,21 @@
 package org.koitharu.kotatsu.sync.domain
 
+import android.content.Context
+import android.os.Build
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
 import org.koitharu.kotatsu.backups.data.model.MangaBackup
 import org.koitharu.kotatsu.sync.domain.CustomCoverCodec
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.model.LocalMangaSource
+import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.toFileOrNull
 import org.koitharu.kotatsu.core.util.ext.toUriOrNull
+import org.koitharu.kotatsu.mihon.MihonExtensionLoader
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import org.koitharu.kotatsu.reader.data.erase.HiddenImagesDatabase
+import org.koitharu.kotatsu.settings.sources.catalog.ExtensionInstallMode
+import org.koitharu.kotatsu.settings.sources.catalog.ExtensionStoreManager
 import org.koitharu.kotatsu.sync.data.db.SyncRowEntity
 import org.koitharu.kotatsu.sync.data.db.SyncTriggers
 import org.koitharu.kotatsu.sync.data.model.FeedKeys
@@ -13,11 +23,14 @@ import org.koitharu.kotatsu.sync.data.model.RBookmark
 import org.koitharu.kotatsu.sync.data.model.RCategory
 import org.koitharu.kotatsu.sync.data.model.RFavourite
 import org.koitharu.kotatsu.sync.data.model.RFeed
+import org.koitharu.kotatsu.sync.data.model.RHiddenImage
 import org.koitharu.kotatsu.sync.data.model.RHistory
+import org.koitharu.kotatsu.sync.data.model.RInstalledExtension
 import org.koitharu.kotatsu.sync.data.model.RMangaPrefs
 import org.koitharu.kotatsu.sync.data.model.RPref
 import org.koitharu.kotatsu.sync.data.model.RScrobbling
 import org.koitharu.kotatsu.sync.data.model.RSource
+import org.koitharu.kotatsu.sync.data.model.RSourcePreset
 import org.koitharu.kotatsu.sync.data.model.RStats
 import org.koitharu.kotatsu.sync.data.model.RTombstone
 import org.koitharu.kotatsu.sync.data.model.Replica
@@ -30,8 +43,13 @@ import javax.inject.Singleton
 /** Turns the local database (plus already-detected prefs) into this device's [Replica]. */
 @Singleton
 class ReplicaBuilder @Inject constructor(
+	@ApplicationContext private val context: Context,
 	private val database: MangaDatabase,
 	private val coverCodec: CustomCoverCodec,
+	private val appSettings: AppSettings,
+	private val extensionLoader: MihonExtensionLoader,
+	private val storeManager: ExtensionStoreManager,
+	private val hiddenImagesDatabase: HiddenImagesDatabase,
 ) {
 
 	/** A local custom cover that has to exist in the sync store as `cover_<hash>`; read again on upload. */
@@ -255,12 +273,78 @@ class ReplicaBuilder @Inject constructor(
 			emptyList()
 		}
 
+		val sourcePresets = if (SyncContent.SETTINGS in content) {
+			runCatchingCancellable {
+				database.getSourcePresetsDao().findAll().map { p ->
+					RSourcePreset(
+						title = p.title,
+						languages = p.languages,
+						sources = p.sources,
+						sortKey = p.sortKey,
+						createdAt = p.createdAt,
+						deletedAt = p.deletedAt,
+					)
+				}.sortedBy { it.key }
+			}.getOrDefault(emptyList())
+		} else {
+			emptyList()
+		}
+
+		val isSandboxed = appSettings.isPrivateInstallEnabled
+		val installedExtensions = if (SyncContent.SETTINGS in content) {
+			runCatchingCancellable {
+				val mode = if (isSandboxed) ExtensionInstallMode.SANDBOX else ExtensionInstallMode.SYSTEM
+				extensionLoader.getInstalledExtensions(context, privateMode = isSandboxed)
+					.map { ext ->
+						val ownerUrl = storeManager.owner(mode, ext)?.indexUrl
+						RInstalledExtension(
+							pkgName = ext.pkgName,
+							name = ext.appName,
+							lang = ext.lang,
+							repoUrl = ownerUrl,
+							sandboxed = isSandboxed,
+						)
+					}
+					.sortedBy { it.pkgName }
+			}.getOrDefault(emptyList())
+		} else {
+			emptyList()
+		}
+
+		val hiddenImages = if (SyncContent.SETTINGS in content) {
+			runCatchingCancellable {
+				hiddenImagesDatabase.getDao().observeAll().first()
+					.filter { it.parentId == null }
+					.map { h ->
+						RHiddenImage(
+							hashHorizontal = h.hashHorizontal,
+							hashVertical = h.hashVertical,
+							mean = h.mean,
+							aspect = h.aspect,
+							xStart = h.xStart,
+							xEnd = h.xEnd,
+							createdAt = h.createdAt,
+							mangaTitle = h.mangaTitle,
+							pageId = h.pageId,
+							yStart = h.yStart,
+							padTop = h.padTop,
+							padBottom = h.padBottom,
+							removesRows = h.removesRows,
+						)
+					}
+					.sortedBy { it.dedupeKey }
+			}.getOrDefault(emptyList())
+		} else {
+			emptyList()
+		}
+
 		// Manga imported from files point at this device's storage and can't open anywhere else.
 		val localOnly = syncDao.findMangaIds(LocalMangaSource.name).toHashSet()
 		mangaIds.removeAll(localOnly)
 		val manga = mangaIds.chunked(500).flatMap { syncDao.findManga(it) }.map(::MangaBackup).sortedBy { it.id }
 		val replica = Replica(
 			deviceId = deviceId,
+			deviceName = Build.MODEL.orEmpty(),
 			content = content.mapTo(sortedSetOf()) { it.key },
 			manga = manga,
 			categories = categories.sortedByKey(),
@@ -274,6 +358,10 @@ class ReplicaBuilder @Inject constructor(
 			prefs = if (SyncContent.SETTINGS in content) prefs.sortedByKey() else emptyList(),
 			sources = sources,
 			tombstones = tombstones.sortedWith(compareBy({ it.table }, { it.recordKey })),
+			sourcePresets = sourcePresets,
+			installedExtensions = installedExtensions,
+			sandboxedExtensions = if (SyncContent.SETTINGS in content) isSandboxed else null,
+			hiddenImages = hiddenImages,
 		)
 		return Local(replica, covers.distinctBy { it.hash })
 	}

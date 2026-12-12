@@ -13,6 +13,7 @@ import org.koitharu.kotatsu.backups.data.model.MangaBackup
 class Replica(
 	@SerialName("schema") val schema: Int = SCHEMA,
 	@SerialName("device") val deviceId: String = "",
+	@SerialName("device_name") val deviceName: String = "",
 	@SerialName("content") val content: Set<String> = emptySet(),
 	@SerialName("manga") val manga: List<MangaBackup> = emptyList(),
 	@SerialName("categories") val categories: List<RCategory> = emptyList(),
@@ -26,6 +27,10 @@ class Replica(
 	@SerialName("prefs") val prefs: List<RPref> = emptyList(),
 	@SerialName("sources") val sources: List<RSource> = emptyList(),
 	@SerialName("tombstones") val tombstones: List<RTombstone> = emptyList(),
+	@SerialName("source_presets") val sourcePresets: List<RSourcePreset> = emptyList(),
+	@SerialName("installed_extensions") val installedExtensions: List<RInstalledExtension> = emptyList(),
+	@SerialName("sandboxed_extensions") val sandboxedExtensions: Boolean? = null,
+	@SerialName("hidden_images") val hiddenImages: List<RHiddenImage> = emptyList(),
 ) {
 
 	companion object {
@@ -192,4 +197,47 @@ data class RTombstone(
 	@SerialName("v") override val v: Long,
 ) : SyncRecord {
 	override val key get() = recordKey
+}
+
+/** A user-defined source preset (SCHEMA 3 additive field; ignored by older builds). */
+@Serializable
+data class RSourcePreset(
+	@SerialName("title") val title: String,
+	@SerialName("languages") val languages: String = "",
+	@SerialName("sources") val sources: String = "",
+	@SerialName("sort_key") val sortKey: Int = 0,
+	@SerialName("created_at") val createdAt: Long = 0L,
+	@SerialName("deleted_at") val deletedAt: Long = 0L,
+) {
+	val key: String get() = title.trim().lowercase()
+}
+
+/** Installed extension manifest entry (IDs and repo URL only; no APK binaries). */
+@Serializable
+data class RInstalledExtension(
+	@SerialName("pkg") val pkgName: String,
+	@SerialName("name") val name: String = "",
+	@SerialName("lang") val lang: String = "",
+	@SerialName("repo_url") val repoUrl: String? = null,
+	@SerialName("sandboxed") val sandboxed: Boolean = false,
+)
+
+/** Perceptual hash rule for a user-hidden reader image (hashes/geometry only; never image bytes). */
+@Serializable
+data class RHiddenImage(
+	@SerialName("hh") val hashHorizontal: Long,
+	@SerialName("hv") val hashVertical: Long,
+	@SerialName("mean") val mean: Int,
+	@SerialName("aspect") val aspect: Float,
+	@SerialName("x_start") val xStart: Float,
+	@SerialName("x_end") val xEnd: Float,
+	@SerialName("created_at") val createdAt: Long = 0L,
+	@SerialName("manga_title") val mangaTitle: String? = null,
+	@SerialName("page_id") val pageId: Long? = null,
+	@SerialName("y_start") val yStart: Float? = null,
+	@SerialName("pad_top") val padTop: Float? = null,
+	@SerialName("pad_bottom") val padBottom: Float? = null,
+	@SerialName("removes_rows") val removesRows: Boolean? = null,
+) {
+	val dedupeKey: String get() = "$hashHorizontal:$hashVertical:${pageId ?: 0L}"
 }

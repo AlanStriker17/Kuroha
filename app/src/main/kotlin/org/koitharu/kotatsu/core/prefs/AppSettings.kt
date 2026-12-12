@@ -1444,8 +1444,22 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			KEY_FAVOURITES_QUICK_ADD,
 		)
 
-		fun isSyncableKey(key: String): Boolean = key !in SENSITIVE_BACKUP_KEYS &&
-			key !in SYNC_LOCAL_KEYS
+		private val DEVICE_LAYOUT_SYNC_KEYS = setOf(
+			KEY_UI_SCALE,
+			KEY_BAR_BLUR,
+			KEY_GRID_SIZE,
+			KEY_GRID_SIZE_DISCOVER,
+			KEY_NAV_LEGACY,
+			KEY_FLOATING_NAV,
+			KEY_NAV_LABELS,
+			KEY_NAV_PINNED,
+			KEY_LIST_MODE,
+		)
+
+		fun isSyncableKey(key: String, excludeDeviceLayout: Boolean = false): Boolean =
+			key !in SENSITIVE_BACKUP_KEYS &&
+				key !in SYNC_LOCAL_KEYS &&
+				(!excludeDeviceLayout || key !in DEVICE_LAYOUT_SYNC_KEYS)
 
 		/** Sync period options offered in settings, in hours. `0` means "only when local data changes". */
 		@JvmField

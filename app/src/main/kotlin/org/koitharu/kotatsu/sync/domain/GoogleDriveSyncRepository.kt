@@ -9,15 +9,20 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.backups.data.model.MangaBackup
@@ -29,17 +34,29 @@ import org.koitharu.kotatsu.sync.data.SyncSettings
 import org.koitharu.kotatsu.sync.data.db.SyncRemoteEntity
 import org.koitharu.kotatsu.sync.data.db.SyncTriggers
 import org.koitharu.kotatsu.sync.data.model.LegacySnapshot
+import org.koitharu.kotatsu.sync.data.model.RHiddenImage
+import org.koitharu.kotatsu.sync.data.model.RInstalledExtension
 import org.koitharu.kotatsu.sync.data.model.RPref
+import org.koitharu.kotatsu.sync.data.model.RSourcePreset
 import org.koitharu.kotatsu.sync.data.model.RTombstone
 import org.koitharu.kotatsu.sync.data.model.Replica
 import org.koitharu.kotatsu.sync.data.model.SyncContent
 import org.koitharu.kotatsu.sync.data.model.SyncRecord
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+
+data class SyncedDevice(
+	val fileId: String,
+	val deviceId: String,
+	val deviceName: String,
+	val modifiedAt: Long,
+	val isCurrentDevice: Boolean,
+)
 
 sealed interface SyncResult {
 	data object Success : SyncResult
@@ -180,10 +197,16 @@ class GoogleDriveSyncRepository @Inject constructor(
 		val changed = others.filter { it.md5 == null || merged[it.id] != it.md5 }
 
 		// Download failures throw: a transient error must never look like "nothing remote".
-		val remotes = ArrayList<Pair<GoogleDriveApi.DriveFile, Replica>>(changed.size)
-		for (file in changed) {
-			val replica = decode(file, api.download(token, file.id)) ?: continue
-			remotes += file to replica
+		val downloadLimiter = Semaphore(MAX_CONCURRENT_TRANSFERS)
+		val remotes = coroutineScope {
+			changed.map { file ->
+				async {
+					downloadLimiter.withPermit {
+						val bytes = api.download(token, file.id)
+						decode(file, bytes)?.let { file to it }
+					}
+				}
+			}.awaitAll().filterNotNull()
 		}
 		noteLegacyWriter(files.firstOrNull { it.name == LEGACY_NAME })
 
@@ -204,9 +227,16 @@ class GoogleDriveSyncRepository @Inject constructor(
 				if (file.name == ownName) missingFrom(local.replica, replica) else replica
 			}
 			val changes = merge(local.replica, sources, content, isJoining)
+			// Persist installed extension manifest from remote replicas (IDs/repo URLs only; zero binaries).
+			if (SyncContent.SETTINGS in content) {
+				cacheRemoteExtensions(sources)
+			}
 			complete = if (changes.isEmpty) {
 				true
 			} else {
+				if (isJoining || changes.totalDeletes >= SNAPSHOT_DELETE_THRESHOLD) {
+					savePreMergeSnapshot(local.replica)
+				}
 				val manga = HashMap<Long, MangaBackup>()
 				for ((_, replica) in remotes) {
 					for (m in replica.manga) {
@@ -239,11 +269,19 @@ class GoogleDriveSyncRepository @Inject constructor(
 		}
 
 		val existingCovers = files.mapNotNullTo(HashSet()) { it.name.takeIf { n -> n.startsWith(COVER_PREFIX) } }
-		for (cover in local.covers) {
-			val name = COVER_PREFIX + cover.hash
-			if (name in existingCovers) continue
-			val raw = builder.coverBytes(cover) ?: continue
-			api.create(token, name, GoogleDriveApi.body(raw))
+		val missingCovers = local.covers.filter { (COVER_PREFIX + it.hash) !in existingCovers }
+		if (missingCovers.isNotEmpty()) {
+			val uploadLimiter = Semaphore(MAX_CONCURRENT_TRANSFERS)
+			coroutineScope {
+				missingCovers.map { cover ->
+					async {
+						uploadLimiter.withPermit {
+							val raw = builder.coverBytes(cover) ?: return@withPermit
+							api.create(token, COVER_PREFIX + cover.hash, GoogleDriveApi.body(raw))
+						}
+					}
+				}.awaitAll()
+			}
 		}
 
 		val payload = json.encodeToString(Replica.serializer(), local.replica).encodeToByteArray()
@@ -290,6 +328,34 @@ class GoogleDriveSyncRepository @Inject constructor(
 				isJoining = isJoining,
 			)
 		}
+		val mergedPresets = if (SyncContent.SETTINGS in content) {
+			val localByKey = local.sourcePresets.associateBy { it.key }
+			remotes.flatMap { it.sourcePresets }
+				.filter { it.deletedAt == 0L }
+				.groupBy { it.key }
+				.mapNotNull { (key, list) ->
+					val best = list.maxByOrNull { it.createdAt } ?: return@mapNotNull null
+					val existing = localByKey[key]
+					if (existing == null || best.createdAt > existing.createdAt) best else null
+				}
+		} else {
+			emptyList()
+		}
+		val mergedHiddenImages = if (SyncContent.SETTINGS in content) {
+			val localKeys = local.hiddenImages.mapTo(HashSet()) { it.dedupeKey }
+			remotes.flatMap { it.hiddenImages }
+				.distinctBy { it.dedupeKey }
+				.filterNot { it.dedupeKey in localKeys }
+		} else {
+			emptyList()
+		}
+		val mergedSandboxed = if (SyncContent.SETTINGS in content) {
+			remotes.mapNotNull { it.sandboxedExtensions }.firstOrNull { remoteVal ->
+				isJoining || (remoteVal && local.sandboxedExtensions != true)
+			}
+		} else {
+			null
+		}
 		return SyncChanges(
 			categories = section(SyncContent.FAVOURITES, SyncTriggers.CATEGORIES) { it.categories },
 			favourites = section(SyncContent.FAVOURITES, SyncTriggers.FAVOURITES) { it.favourites },
@@ -301,6 +367,9 @@ class GoogleDriveSyncRepository @Inject constructor(
 			mangaPrefs = section(SyncContent.CUSTOM_COVERS, SyncTriggers.MANGA_PREFS) { it.mangaPrefs },
 			prefs = section(SyncContent.SETTINGS, null) { it.prefs }.let { if (isJoining) adoptRemoteFiles(it, local, remotes) else it },
 			sources = section(SyncContent.SETTINGS, SyncTriggers.SOURCES) { it.sources },
+			sourcePresets = mergedPresets,
+			hiddenImages = mergedHiddenImages,
+			sandboxedExtensions = mergedSandboxed,
 		)
 	}
 
@@ -409,14 +478,133 @@ class GoogleDriveSyncRepository @Inject constructor(
 				if (cursor.fileId !in ids) database.getSyncDao().deleteRemote(cursor.fileId)
 			}
 			val ownName = REPLICA_PREFIX + syncSettings.deviceId + REPLICA_SUFFIX
+			val activeReplicaFiles = ArrayList<GoogleDriveApi.DriveFile>()
 			for (file in files) {
 				if (file.name.startsWith(REPLICA_PREFIX) && file.name != ownName && file.modifiedAt in 1 until cutoff) {
 					Log.i(TAG, "removing replica of a device unseen since ${file.modifiedTime}: ${file.name}")
 					api.delete(token, file.id)
+				} else if (file.name.startsWith(REPLICA_PREFIX)) {
+					activeReplicaFiles += file
+				}
+			}
+			// Garbage-collect orphaned cover_<hash> blobs older than 30 days not referenced by any active replica.
+			val coverCutoff = now - COVER_GC_TTL_MS
+			val candidateCovers = files.filter { it.name.startsWith(COVER_PREFIX) && it.modifiedAt in 1 until coverCutoff }
+			if (candidateCovers.isNotEmpty() && activeReplicaFiles.isNotEmpty()) {
+				val referencedHashes = HashSet<String>()
+				var allReadable = true
+				for (replicaFile in activeReplicaFiles) {
+					val decoded = runCatchingCancellable { decode(replicaFile, api.download(token, replicaFile.id)) }.getOrNull()
+					if (decoded == null) {
+						allReadable = false
+						break
+					}
+					for (mp in decoded.mangaPrefs) {
+						mp.coverHash?.let { referencedHashes += it }
+					}
+				}
+				if (allReadable) {
+					for (coverFile in candidateCovers) {
+						val hash = coverFile.name.removePrefix(COVER_PREFIX)
+						if (hash !in referencedHashes) {
+							Log.i(TAG, "removing orphaned cover blob: ${coverFile.name}")
+							runCatchingCancellable { api.delete(token, coverFile.id) }
+						}
+					}
 				}
 			}
 			syncSettings.lastHousekeeping = now
 		}.onFailure { Log.w(TAG, "housekeeping failed", it) }
+	}
+
+	/** Returns the cached list of installed extensions observed on synced remote devices. */
+	fun getSyncedExtensions(): List<RInstalledExtension> {
+		val raw = syncSettings.syncedExtensionsJson ?: return emptyList()
+		return runCatching {
+			json.decodeFromString(ListSerializer(RInstalledExtension.serializer()), raw)
+		}.getOrDefault(emptyList())
+	}
+
+	private fun cacheRemoteExtensions(remotes: List<Replica>) {
+		val merged = LinkedHashMap<String, RInstalledExtension>()
+		for (existing in getSyncedExtensions()) {
+			merged[existing.pkgName] = existing
+		}
+		for (replica in remotes) {
+			for (ext in replica.installedExtensions) {
+				val prev = merged[ext.pkgName]
+				if (prev == null || (prev.repoUrl.isNullOrBlank() && !ext.repoUrl.isNullOrBlank())) {
+					merged[ext.pkgName] = ext
+				}
+			}
+		}
+		if (merged.isNotEmpty()) {
+			runCatching {
+				syncSettings.syncedExtensionsJson = json.encodeToString(
+					ListSerializer(RInstalledExtension.serializer()),
+					merged.values.sortedBy { it.name.ifBlank { it.pkgName } },
+				)
+			}
+		}
+	}
+
+	/** Saves a lightweight local safety snapshot before a first-join or high-deletion merge. */
+	private fun savePreMergeSnapshot(local: Replica) {
+		runCatching {
+			val dir = File(context.filesDir, SNAPSHOT_DIR).apply { mkdirs() }
+			val payload = json.encodeToString(Replica.serializer(), local).encodeToByteArray()
+			File(dir, "pre_merge_${System.currentTimeMillis()}.json.gz").writeBytes(gzip(payload))
+			dir.listFiles()
+				?.sortedByDescending { it.lastModified() }
+				?.drop(MAX_SNAPSHOTS)
+				?.forEach { it.delete() }
+		}.onFailure { Log.w(TAG, "failed to save pre-merge snapshot", it) }
+	}
+
+	/** Lists all device replicas currently stored in Drive's appDataFolder. */
+	suspend fun listConnectedDevices(): List<SyncedDevice> {
+		if (!syncSettings.isSignedIn) return emptyList()
+		return auth.withToken { token ->
+			val ownDeviceId = syncSettings.deviceId
+			val files = api.listAppData(token)
+				.filter { it.name.startsWith(REPLICA_PREFIX) && it.name.endsWith(REPLICA_SUFFIX) }
+			val limiter = Semaphore(MAX_CONCURRENT_TRANSFERS)
+			coroutineScope {
+				files.map { file ->
+					async {
+						limiter.withPermit {
+							val deviceId = file.name.removePrefix(REPLICA_PREFIX).removeSuffix(REPLICA_SUFFIX)
+							val decodedName = runCatchingCancellable {
+								decode(file, api.download(token, file.id))?.deviceName
+							}.getOrNull().orEmpty()
+							SyncedDevice(
+								fileId = file.id,
+								deviceId = deviceId,
+								deviceName = decodedName.ifBlank { "Device ${deviceId.take(6)}" },
+								modifiedAt = file.modifiedAt,
+								isCurrentDevice = deviceId == ownDeviceId,
+							)
+						}
+					}
+				}.awaitAll().sortedWith(compareByDescending<SyncedDevice> { it.isCurrentDevice }.thenByDescending { it.modifiedAt })
+			}
+		}
+	}
+
+	/** Deletes a specific remote device's replica from Drive. */
+	suspend fun removeRemoteDevice(fileId: String): SyncResult = try {
+		syncMutex.withLock {
+			auth.withToken { token ->
+				api.delete(token, fileId)
+			}
+			database.getSyncDao().deleteRemote(fileId)
+		}
+		SyncResult.Success
+	} catch (e: SyncSignInRequiredException) {
+		SyncResult.SignInRequired
+	} catch (e: Exception) {
+		if (e is CancellationException) throw e
+		SyncResult.Error(e.message)
 	}
 
 	/** Deletes the synced data from Drive and forgets local sync bookkeeping. */
@@ -470,6 +658,11 @@ class GoogleDriveSyncRepository @Inject constructor(
 		const val LEGACY_NAME = "kuroha_sync.json"
 		const val PREFS = "prefs"
 		const val DAY_MS = 24L * 60 * 60 * 1000
+		const val MAX_CONCURRENT_TRANSFERS = 4
+		const val COVER_GC_TTL_MS = 30L * DAY_MS
+		const val SNAPSHOT_DELETE_THRESHOLD = 10
+		const val SNAPSHOT_DIR = "sync_snapshots"
+		const val MAX_SNAPSHOTS = 3
 
 		/**
 		 * How long deletions are remembered. A device offline for longer may bring back something

@@ -42,6 +42,8 @@ class SyncTrigger @Inject constructor(
 	override fun onStart(owner: LifecycleOwner) {
 		foregroundLoop?.cancel()
 		foregroundLoop = processLifecycleScope.launch(Dispatchers.Default) {
+			// Defer initial foreground sync slightly so cold start and Explore rendering aren't slowed down.
+			delay(INITIAL_FOREGROUND_DELAY_MS)
 			while (true) {
 				// Not a child of this loop: leaving the app stops the loop, never a sync mid-way.
 				processLifecycleScope.launch(Dispatchers.Default) {
@@ -67,6 +69,7 @@ class SyncTrigger @Inject constructor(
 
 	private companion object {
 
+		const val INITIAL_FOREGROUND_DELAY_MS = 8_000L
 		const val FOREGROUND_INTERVAL_MS = 5L * 60 * 1000
 	}
 }

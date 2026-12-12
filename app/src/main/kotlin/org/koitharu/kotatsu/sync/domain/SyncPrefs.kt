@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.SourceSettings
+import org.koitharu.kotatsu.sync.data.SyncSettings
 import org.koitharu.kotatsu.sync.data.db.SyncPrefEntity
 import org.koitharu.kotatsu.sync.data.model.BackupPrimitive
 import org.koitharu.kotatsu.sync.data.model.RPref
@@ -17,7 +18,7 @@ import javax.inject.Inject
 
 /**
  * Per-key change tracking for the synced SharedPreferences files: app settings, reader tap grid,
- * source/extension settings, saved filters, pinned and recently used sources, novel plugin settings.
+ * source/extension settings, saved filters, pinned and recently used sources, discover dismissals.
  * Each sync compares the current values with the last-seen ones in `sync_prefs`; what differs gets a new version.
  * A file seen for the first time gets version 0 (unknown age), so it never outranks what's already in the cloud.
  */
@@ -25,6 +26,7 @@ import javax.inject.Inject
 class SyncPrefs @Inject constructor(
 	@ApplicationContext private val context: Context,
 	private val database: MangaDatabase,
+	private val syncSettings: SyncSettings,
 ) {
 
 	private val appFile = context.packageName + "_preferences"
@@ -40,6 +42,8 @@ class SyncPrefs @Inject constructor(
 
 	private fun isTracked(name: String): Boolean = name == appFile ||
 		name == TAP_GRID ||
+		name == DISCOVER_DISMISSED ||
+		name == DISCOVER_DISMISSED_WITHDRAWN ||
 		SourceSettings.isSourcePrefsFile(name)
 
 	private fun wireName(local: String) = if (local == appFile) APP else local
@@ -109,7 +113,7 @@ class SyncPrefs @Inject constructor(
 			val editor = prefs.edit()
 			for (record in records) {
 				val key = translateIn(file, record.prefKey, categoryIds) ?: continue
-				if (file == appFile && !AppSettings.isSyncableKey(key)) continue
+				if (file == appFile && !AppSettings.isSyncableKey(key, syncSettings.isDeviceLocalLayout)) continue
 				val current = BackupPrimitive.of(all[key])
 				val currentHash = current?.let(::hash)
 				if (currentHash != baseline[key]?.hash) continue // changed locally since detection
@@ -131,7 +135,7 @@ class SyncPrefs @Inject constructor(
 		val all = context.getSharedPreferences(file, Context.MODE_PRIVATE).all
 		val out = HashMap<String, BackupPrimitive>(all.size)
 		for ((key, value) in all) {
-			if (file == appFile && !AppSettings.isSyncableKey(key)) continue
+			if (file == appFile && !AppSettings.isSyncableKey(key, syncSettings.isDeviceLocalLayout)) continue
 			BackupPrimitive.of(value)?.let { out[key] = it }
 		}
 		return out
@@ -168,6 +172,8 @@ class SyncPrefs @Inject constructor(
 		private const val TAG = "GDriveSync"
 		private const val APP = "app"
 		private const val TAP_GRID = "tap_grid"
+		private const val DISCOVER_DISMISSED = "discover_dismissed"
+		private const val DISCOVER_DISMISSED_WITHDRAWN = "discover_dismissed_withdrawn"
 
 		internal fun hash(value: BackupPrimitive): Long {
 			val canonical = when (value) {

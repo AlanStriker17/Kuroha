@@ -63,6 +63,16 @@ class SyncSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_WIFI_ONLY, false)
 		set(value) = prefs.edit { putBoolean(KEY_WIFI_ONLY, value) }
 
+	/** When true, device-specific display/layout settings (UI scale, grid size, blur, nav bar) stay local. */
+	var isDeviceLocalLayout: Boolean
+		get() = prefs.getBoolean(KEY_DEVICE_LOCAL_LAYOUT, false)
+		set(value) = prefs.edit { putBoolean(KEY_DEVICE_LOCAL_LAYOUT, value) }
+
+	/** Serialized JSON list of installed extensions observed on synced remote replicas (IDs/repo URLs only). */
+	var syncedExtensionsJson: String?
+		get() = prefs.getString(KEY_SYNCED_EXTENSIONS, null)
+		set(value) = prefs.edit { putString(KEY_SYNCED_EXTENSIONS, value) }
+
 	var enabledContent: Set<String>
 		get() = prefs.getStringSet(KEY_CONTENT, null) ?: SyncContent.DEFAULT
 		set(value) = prefs.edit { putStringSet(KEY_CONTENT, value) }
@@ -124,6 +134,7 @@ class SyncSettings @Inject constructor(@ApplicationContext context: Context) {
 		remove(KEY_SYNCED_CONTENT)
 		remove(KEY_HOUSEKEEPING)
 		remove(KEY_REPLICA_SINCE) // the next sync joins that cloud again
+		remove(KEY_SYNCED_EXTENSIONS)
 	}
 
 	var syncYomiServerUrl: String
@@ -166,6 +177,8 @@ class SyncSettings @Inject constructor(@ApplicationContext context: Context) {
 		private const val KEY_EMAIL_HIDDEN = "email_hidden"
 		private const val KEY_INTERVAL = "interval"
 		private const val KEY_WIFI_ONLY = "wifi_only"
+		private const val KEY_DEVICE_LOCAL_LAYOUT = "device_local_layout"
+		private const val KEY_SYNCED_EXTENSIONS = "synced_extensions"
 		private const val KEY_CONTENT = "content"
 		private const val KEY_LAST_SYNC = "last_sync"
 		private const val KEY_LAST_ERROR = "last_error"
