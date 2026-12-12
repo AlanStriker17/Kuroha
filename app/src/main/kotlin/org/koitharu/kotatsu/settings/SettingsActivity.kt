@@ -12,6 +12,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentFactory
+import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.commit
 import androidx.fragment.app.commitNow
 import androidx.lifecycle.lifecycleScope
@@ -135,6 +136,13 @@ class SettingsActivity :
 	fun openFragment(fragmentClass: Class<out Fragment>, args: Bundle?, isFromRoot: Boolean) {
 		viewModel.discardSearch()
 		val fm = supportFragmentManager
+		if (isMasterDetails && isFromRoot && fm.backStackEntryCount > 0 && !fm.isStateSaved) {
+			fm.findFragmentById(R.id.container)?.apply {
+				returnTransition = null
+				exitTransition = null
+			}
+			fm.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+		}
 		val current = fm.findFragmentById(R.id.container)
 		val hasFragment = current != null
 		current?.apply {

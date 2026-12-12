@@ -19,9 +19,12 @@ class SourcesCatalogMenuProvider(
 
 	override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 		menuInflater.inflate(R.menu.opt_sources_catalog, menu)
-		val searchMenuItem = menu.findItem(R.id.action_search)
+		val searchMenuItem = (0 until menu.size())
+			.map { menu.getItem(it) }
+			.firstOrNull { it.itemId == R.id.action_search && it.actionView is SearchView }
+			?: return
 		searchMenuItem.setOnActionExpandListener(this)
-		val searchView = searchMenuItem.actionView as SearchView
+		val searchView = searchMenuItem.actionView as? SearchView ?: return
 		searchView.setOnQueryTextListener(this)
 		searchView.setIconifiedByDefault(false)
 		searchView.queryHint = searchMenuItem.title
@@ -35,7 +38,7 @@ class SourcesCatalogMenuProvider(
 	}
 
 	override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-		(item.actionView as SearchView).setQuery("", false)
+		(item.actionView as? SearchView)?.setQuery("", false)
 		return expandListener.onMenuItemActionCollapse(item)
 	}
 

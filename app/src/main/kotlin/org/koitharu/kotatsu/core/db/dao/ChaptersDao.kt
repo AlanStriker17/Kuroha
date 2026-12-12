@@ -32,6 +32,17 @@ abstract class ChaptersDao {
 	)
 	abstract suspend fun findUploadDates(mangaId: Long, chapterId: Long, limit: Int): List<Long>
 
+	@Query(
+		"""
+		SELECT upload_date FROM chapters
+		WHERE manga_id = :mangaId
+			AND upload_date > 0
+		ORDER BY upload_date DESC
+		LIMIT :limit
+		""",
+	)
+	abstract suspend fun findAllUploadDates(mangaId: Long, limit: Int): List<Long>
+
 	@Query("DELETE FROM chapters WHERE manga_id = :mangaId")
 	abstract suspend fun deleteAll(mangaId: Long)
 

@@ -136,9 +136,9 @@ class SourcesManageFragment : Fragment() {
 
 		override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 			menuInflater.inflate(R.menu.opt_sources, menu)
-			val searchMenuItem = menu.findItem(R.id.action_search)
+			val searchMenuItem = menu.findItem(R.id.action_sources_search) ?: return
 			searchMenuItem.setOnActionExpandListener(this)
-			val searchView = searchMenuItem.actionView as SearchView
+			val searchView = searchMenuItem.actionView as? SearchView ?: return
 			searchView.setOnQueryTextListener(this)
 			searchView.setIconifiedByDefault(false)
 			searchView.queryHint = searchMenuItem.title
@@ -160,8 +160,8 @@ class SourcesManageFragment : Fragment() {
 
 		override fun onPrepareMenu(menu: Menu) {
 			super.onPrepareMenu(menu)
-			menu.findItem(R.id.action_no_nsfw).isChecked = settings.isNsfwContentDisabled
-			menu.findItem(R.id.action_disable_all).isVisible = !settings.isAllSourcesEnabled
+			menu.findItem(R.id.action_no_nsfw)?.isChecked = settings.isNsfwContentDisabled
+			menu.findItem(R.id.action_disable_all)?.isVisible = !settings.isAllSourcesEnabled
 		}
 
 		override fun onMenuItemActionExpand(item: MenuItem): Boolean {
@@ -170,7 +170,7 @@ class SourcesManageFragment : Fragment() {
 		}
 
 		override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-			(item.actionView as SearchView).setQuery("", false)
+			(item.actionView as? SearchView)?.setQuery("", false)
 			return true
 		}
 

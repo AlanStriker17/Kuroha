@@ -404,11 +404,19 @@ class TrackingRepository @Inject constructor(
 			if (manga.state != null && manga.state != org.koitharu.kotatsu.parsers.model.MangaState.ONGOING) {
 				return@mapNotNull null
 			}
-			val uploadDates = db.getChaptersDao().findUploadDates(
+			val branchUploadDates = db.getChaptersDao().findUploadDates(
 				mangaId = manga.id,
 				chapterId = row.track.lastChapterId,
 				limit = RELEASE_DATES_LIMIT,
 			)
+			val uploadDates = if (branchUploadDates.size >= 2) {
+				branchUploadDates
+			} else {
+				db.getChaptersDao().findAllUploadDates(
+					mangaId = manga.id,
+					limit = RELEASE_DATES_LIMIT,
+				)
+			}
 			val days = (uploadDates + row.track.lastChapterDate)
 				.asSequence()
 				.filter { it > 0L }
@@ -417,15 +425,19 @@ class TrackingRepository @Inject constructor(
 				.sortedDescending()
 				.take(StaleTrackPolicy.MAX_RELEASE_DAYS)
 				.toList()
-			if (days.size < 3) {
+			if (days.size < 2) {
 				return@mapNotNull null
 			}
 			val gaps = days.zipWithNext { newer, older -> newer - older }.sorted()
 			val medianGapDays = gaps[gaps.size / 2].coerceIn(1L, 60L)
-			val nextExpectedDate = row.track.lastChapterDate + medianGapDays * dayMillis
+			val latestDate = maxOf(
+				row.track.lastChapterDate,
+				uploadDates.maxOrNull() ?: 0L,
+			)
+			val nextExpectedDate = latestDate + medianGapDays * dayMillis
 			org.koitharu.kotatsu.tracker.ui.calendar.ReleaseCalendarEntry(
 				manga = manga,
-				lastChapterDate = row.track.lastChapterDate,
+				lastChapterDate = latestDate,
 				medianGapDays = medianGapDays,
 				nextExpectedDate = nextExpectedDate,
 			)

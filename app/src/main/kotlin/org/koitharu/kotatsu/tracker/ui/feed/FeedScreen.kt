@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -73,6 +74,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -361,10 +363,13 @@ private fun FeedQuickFilterRow(
 	onOptionClick: (ListFilterOption) -> Unit,
 ) {
 	val context = LocalContext.current
+	val maxAllowedWidth = LocalConfiguration.current.screenWidthDp.dp
 	LazyRow(
 		contentPadding = PaddingValues(start = startPadding, end = endPadding, top = 2.dp, bottom = 6.dp),
 		horizontalArrangement = Arrangement.spacedBy(8.dp),
-		modifier = Modifier.fillMaxWidth(),
+		modifier = Modifier
+			.fillMaxWidth()
+			.widthIn(max = maxAllowedWidth),
 	) {
 		item(key = "unread_chip") {
 			val label = if (unreadCount > 0) {

@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.collectAsState
@@ -32,9 +33,10 @@ import org.koitharu.kotatsu.tracker.ui.feed.model.FeedItem
 import javax.inject.Inject
 
 class FeedComposeBinding(
+	private val rootView: FrameLayout,
 	val composeView: ComposeView,
 ) : ViewBinding {
-	override fun getRoot(): View = composeView
+	override fun getRoot(): View = rootView
 }
 
 @AndroidEntryPoint
@@ -55,11 +57,33 @@ class FeedFragment :
 	override fun onCreateViewBinding(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
-	) = FeedComposeBinding(
-		ComposeView(inflater.context).apply {
+	): FeedComposeBinding {
+		val composeView = ComposeView(inflater.context).apply {
 			setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		},
-	)
+		}
+		val wrapper = object : FrameLayout(inflater.context) {
+			override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+				val safeWidthSpec = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+					MeasureSpec.makeMeasureSpec(
+						resources.displayMetrics.widthPixels,
+						MeasureSpec.AT_MOST,
+					)
+				} else {
+					widthMeasureSpec
+				}
+				super.onMeasure(safeWidthSpec, heightMeasureSpec)
+			}
+		}.apply {
+			addView(
+				composeView,
+				FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT,
+					ViewGroup.LayoutParams.MATCH_PARENT,
+				),
+			)
+		}
+		return FeedComposeBinding(wrapper, composeView)
+	}
 
 	override fun onViewBindingCreated(binding: FeedComposeBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)
