@@ -1015,7 +1015,7 @@
 		<item name="android:fontFamily">@font/google_sans_medium</item>
 		<item name="fontFamily">@font/google_sans_medium</item>
 		<item name="textCentered">true</item>
-		<item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+		<item name="backgroundTint">?attr/colorSurfaceContainer</item>
 		<item name="elevation">0dp</item>
 		<item name="strokeWidth">0dp</item>
 	</style>

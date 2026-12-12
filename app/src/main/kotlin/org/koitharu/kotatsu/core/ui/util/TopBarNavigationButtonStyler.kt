@@ -187,20 +187,26 @@ private fun Toolbar.applyTonalNavigationButtonStyleNow() {
 
 /**
  * When a [Toolbar] expands an inline [androidx.appcompat.widget.SearchView] (Manage Sources,
- * Sources Catalog, Chapters, Alternatives, RemoteList), merge the collapse back button and the
- * search field into one seamless, full-width M3E pill using `colorSurfaceContainerHigh` — matching
- * the Home screen search bar's color scheme with zero gap between the back button and input.
+ * Sources Catalog, Chapters, Alternatives, RemoteList), materially combine the collapse back button,
+ * search input, clear button, AND any trailing action/3-dot menu icons into ONE unified, full-width
+ * M3E pill using the exact static Home search bar color (`colorSurfaceContainer`), with action/menu
+ * icons rendered as pills inside the search bar rather than detached outside it.
  */
 private fun Toolbar.applyMergedSearchPillStyle(
 	collapseButton: ImageButton,
 	searchView: androidx.appcompat.widget.SearchView,
 	metrics: TonalBarMetrics,
 ) {
-	val pillHeight = (48f * resources.displayMetrics.density).roundToInt().coerceAtLeast(metrics.cellSize)
+	val density = resources.displayMetrics.density
+	val pillHeight = (50f * density).roundToInt().coerceAtLeast(metrics.cellSize)
 	val radius = pillHeight / 2f
-	val fillColor = context.getThemeColor(materialR.attr.colorSurfaceContainerHigh)
+	val fillColor = context.getThemeColor(materialR.attr.colorSurfaceContainer)
+	val innerPillColor = context.getThemeColor(materialR.attr.colorSurfaceContainerHigh)
 	val isRtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+	val actionMenu = findActionMenuView()
+	val hasTrailingMenu = actionMenu != null && actionMenu.children.any { it.visibility == View.VISIBLE }
 
+	// 1. Start cap (back button merged into the left end of the search pill)
 	collapseButton.updateLayoutSize(
 		width = pillHeight,
 		height = pillHeight,
@@ -232,21 +238,26 @@ private fun Toolbar.applyMergedSearchPillStyle(
 	}
 	collapseButton.forceImageIconTint(metrics)
 
+	// 2. Middle body (SearchView seamlessly fused with back button on start & menu cap on end)
 	searchView.maxWidth = Int.MAX_VALUE
 	searchView.updateLayoutSize(
 		width = ViewGroup.LayoutParams.MATCH_PARENT,
 		height = pillHeight,
 		marginStart = 0,
-		marginEnd = metrics.edgeMargin,
+		marginEnd = if (hasTrailingMenu) 0 else metrics.edgeMargin,
 		gravity = Gravity.CENTER_VERTICAL,
 	)
-	val bodyShapeKey = if (isRtl) 302 else 301
+	val bodyShapeKey = when {
+		hasTrailingMenu -> 303
+		isRtl -> 302
+		else -> 301
+	}
 	if (searchView.getTag(R.id.tag_tonal_action_shape) != bodyShapeKey) {
 		searchView.setTag(R.id.tag_tonal_action_shape, bodyShapeKey)
-		val bodyRadii = if (isRtl) {
-			floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
-		} else {
-			floatArrayOf(0f, 0f, radius, radius, radius, radius, 0f, 0f)
+		val bodyRadii = when {
+			hasTrailingMenu -> FloatArray(8) { 0f }
+			isRtl -> floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
+			else -> floatArrayOf(0f, 0f, radius, radius, radius, radius, 0f, 0f)
 		}
 		searchView.background = roundRect(fillColor, bodyRadii)
 	}
@@ -265,7 +276,7 @@ private fun Toolbar.applyMergedSearchPillStyle(
 	val plate = searchView.findViewById<View>(androidx.appcompat.R.id.search_plate)
 	if (plate != null) {
 		if (plate.background != null) plate.background = null
-		plate.setPadding(0, 0, (4f * resources.displayMetrics.density).roundToInt(), 0)
+		plate.setPadding(0, 0, (4f * density).roundToInt(), 0)
 	}
 	val submitArea = searchView.findViewById<View>(androidx.appcompat.R.id.submit_area)
 	if (submitArea != null && submitArea.background != null) {
@@ -276,10 +287,39 @@ private fun Toolbar.applyMergedSearchPillStyle(
 		srcText.gravity = Gravity.CENTER_VERTICAL or Gravity.START
 		srcText.includeFontPadding = false
 		srcText.setPadding(
-			(4f * resources.displayMetrics.density).roundToInt(),
+			(4f * density).roundToInt(),
 			0,
-			(4f * resources.displayMetrics.density).roundToInt(),
+			(4f * density).roundToInt(),
 			0,
+		)
+	}
+	val closeBtn = searchView.findViewById<ImageView>(androidx.appcompat.R.id.search_close_btn)
+	if (closeBtn != null) {
+		val btnSize = (36f * density).roundToInt()
+		val btnPad = (8f * density).roundToInt()
+		closeBtn.updateLayoutSize(btnSize, btnSize, marginEnd = (4f * density).roundToInt())
+		closeBtn.updatePaddingTo(btnPad)
+		closeBtn.scaleType = ImageView.ScaleType.FIT_CENTER
+		if (closeBtn.getTag(R.id.tag_tonal_action_shape) != 401) {
+			closeBtn.setTag(R.id.tag_tonal_action_shape, 401)
+			val btnRadii = FloatArray(8) { btnSize / 2f }
+			closeBtn.background = RippleDrawable(
+				ColorStateList.valueOf(context.getThemeColor(android.R.attr.colorControlHighlight)),
+				roundRect(innerPillColor, btnRadii),
+				roundRect(Color.WHITE, btnRadii),
+			)
+		}
+		closeBtn.forceImageIconTint(metrics)
+	}
+
+	// 3. End cap (trailing 3-dot / filter icons combined INSIDE the right end of the search pill)
+	if (hasTrailingMenu && actionMenu != null) {
+		actionMenu.applyMergedSearchEndCapStyle(
+			metrics = metrics,
+			pillHeight = pillHeight,
+			fillColor = fillColor,
+			innerPillColor = innerPillColor,
+			isRtl = isRtl,
 		)
 	}
 }
@@ -312,7 +352,92 @@ fun ViewGroup.applyTonalActionMenuStyle() {
 }
 
 internal fun ViewGroup.applyTonalActionMenuStyleNow() {
+	val toolbar = this as? Toolbar
+	val expandedSearch = if (toolbar?.hasExpandedActionView() == true) {
+		toolbar.children.filterIsInstance<androidx.appcompat.widget.SearchView>().firstOrNull()
+	} else {
+		null
+	}
+	if (toolbar != null && expandedSearch != null) {
+		// Merged search pill mode handles ActionMenuView as the seamless end cap of the search bar.
+		toolbar.applyTonalNavigationButtonStyleNow()
+		return
+	}
 	findActionMenuView()?.applyTonalPillStyle()
+}
+
+private fun ActionMenuView.applyMergedSearchEndCapStyle(
+	metrics: TonalBarMetrics,
+	pillHeight: Int,
+	fillColor: Int,
+	innerPillColor: Int,
+	isRtl: Boolean,
+) {
+	val density = resources.displayMetrics.density
+	val radius = pillHeight / 2f
+	val padEnd = (6f * density).roundToInt()
+	val padStart = (2f * density).roundToInt()
+	setPaddingRelative(padStart, 0, padEnd, 0)
+	gravity = Gravity.CENTER_VERTICAL
+	dividerDrawable = spacerDrawable((4f * density).roundToInt())
+	showDividers = LinearLayoutCompat.SHOW_DIVIDER_MIDDLE
+	dividerPadding = 0
+
+	val capShapeKey = if (isRtl) 502 else 501
+	if (getTag(R.id.tag_tonal_action_shape) != capShapeKey) {
+		setTag(R.id.tag_tonal_action_shape, capShapeKey)
+		setTag(R.id.tag_tonal_action_pill, null)
+		val capRadii = if (isRtl) {
+			floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
+		} else {
+			floatArrayOf(0f, 0f, radius, radius, radius, radius, 0f, 0f)
+		}
+		background = roundRect(fillColor, capRadii)
+	}
+	updateLayoutSize(
+		width = ViewGroup.LayoutParams.WRAP_CONTENT,
+		height = pillHeight,
+		marginStart = 0,
+		marginEnd = metrics.edgeMargin,
+		gravity = Gravity.END or Gravity.CENTER_VERTICAL,
+	)
+
+	// Render each trailing action / 3-dot button as a compact inner pill INSIDE the search bar
+	val innerSize = (36f * density).roundToInt()
+	val innerIconInset = ((innerSize - (20f * density).roundToInt()) / 2).coerceAtLeast(0)
+	val innerRadius = innerSize / 2f
+	val segments = children.filter { it.isPillActionItem() }.toList()
+	segments.forEach { child ->
+		child.minimumWidth = 0
+		child.minimumHeight = 0
+		child.updateLayoutSize(innerSize, innerSize)
+		if (child.getTag(R.id.tag_tonal_action_shape) != 601) {
+			child.setTag(R.id.tag_tonal_action_shape, 601)
+			val innerRadii = FloatArray(8) { innerRadius }
+			child.background = RippleDrawable(
+				ColorStateList.valueOf(context.getThemeColor(android.R.attr.colorControlHighlight)),
+				roundRect(innerPillColor, innerRadii),
+				roundRect(Color.WHITE, innerRadii),
+			)
+		}
+		when (child) {
+			is ImageView -> {
+				if (child.scaleType != ImageView.ScaleType.FIT_CENTER) {
+					child.scaleType = ImageView.ScaleType.FIT_CENTER
+				}
+				child.updatePaddingTo(innerIconInset)
+				child.forceImageIconTint(metrics)
+			}
+			is TextView -> {
+				child.updatePaddingTo(innerIconInset)
+				if (child.gravity != Gravity.CENTER) child.gravity = Gravity.CENTER
+				if (child.compoundDrawablePadding != 0) child.compoundDrawablePadding = 0
+				child.forceCompoundIcon(metrics)
+			}
+		}
+	}
+	children.firstOrNull { (it.layoutParams as? ActionMenuView.LayoutParams)?.isOverflowButton == true }
+		?.routeToExpressiveMenu(this)
 }
 
 private fun ActionMenuView.applyTonalPillStyle() {
@@ -323,6 +448,7 @@ private fun ActionMenuView.applyTonalPillStyle() {
 	// centered no matter how tall the container is ultimately measured.
 	if (getTag(R.id.tag_tonal_action_pill) == null) {
 		setTag(R.id.tag_tonal_action_pill, true)
+		setTag(R.id.tag_tonal_action_shape, null)
 		setPadding(0, 0, 0, 0)
 		background = null
 		clipToOutline = false

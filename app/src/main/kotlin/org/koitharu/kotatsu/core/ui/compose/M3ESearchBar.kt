@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
@@ -63,6 +64,7 @@ fun M3EMergedSearchBar(
 	isIncognito: Boolean = false,
 	showSubmitButton: Boolean = true,
 	onVoiceSearch: (() -> Unit)? = null,
+	containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
 	val colors = MaterialTheme.colorScheme
 	val motion = MaterialTheme.motionScheme
@@ -72,7 +74,7 @@ fun M3EMergedSearchBar(
 			.fillMaxWidth()
 			.height(M3EActiveSearchBarHeight)
 			.clip(CircleShape)
-			.background(colors.surfaceContainerHigh)
+			.background(containerColor)
 			.padding(start = 4.dp, end = 6.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {

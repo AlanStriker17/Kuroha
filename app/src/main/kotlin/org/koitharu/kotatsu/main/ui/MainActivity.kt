@@ -636,25 +636,20 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		val bar = viewBinding.searchBar
 		val loc = IntArray(2)
 		bar.getLocationInWindow(loc)
-		val parentLoc = IntArray(2)
-		(viewBinding.composeSearchOverlay.parent as? View)?.getLocationInWindow(parentLoc)
-		val relX = (loc[0] - parentLoc[0]).toFloat()
-		val relY = (loc[1] - parentLoc[1]).toFloat()
 		val w = bar.width
 		val h = bar.height
 		searchOverlayAnchor = if (w > 0 && h > 0) {
 			ComposeRect(
-				left = relX,
-				top = relY,
-				right = relX + w,
-				bottom = relY + h,
+				left = loc[0].toFloat(),
+				top = loc[1].toFloat(),
+				right = (loc[0] + w).toFloat(),
+				bottom = (loc[1] + h).toFloat(),
 			)
 		} else {
 			null
 		}
 		searchOverlayHint = bar.hint?.toString().orEmpty()
 		viewBinding.composeSearchOverlay.isVisible = true
-		bar.alpha = 0f
 		isSearchOverlayOpen.value = true
 		isSearchFullyShown = true
 		adjustSearchUI(true)
@@ -740,6 +735,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 							listener.onQueryClick(submitted, SearchKind.SIMPLE, submit = true)
 						},
 						onRequestClose = ::closeSearchOverlay,
+						onMorphVisibleChanged = { visible ->
+							viewBinding.searchBar.alpha = if (visible) 0f else 1f
+						},
 						onFullyClosed = ::onSearchOverlayFullyClosed,
 						onDeleteQuery = ::onRemoveQuery,
 						onClearHistory = searchSuggestionViewModel::clearSearchHistory,
