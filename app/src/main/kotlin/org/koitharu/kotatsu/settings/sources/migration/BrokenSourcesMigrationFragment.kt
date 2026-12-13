@@ -7,13 +7,14 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,8 +25,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.google.android.material.snackbar.Snackbar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -162,10 +165,10 @@ class BrokenSourcesMigrationFragment :
 					viewModel.checkedTargets(),
 				)
 			) {
-				Toast.makeText(requireContext(), R.string.broken_sources_migration_started, Toast.LENGTH_LONG).show()
+				Snackbar.make(requireView(), R.string.broken_sources_migration_started, Snackbar.LENGTH_LONG).show()
 				viewModel.clearSelection()
 			} else {
-				Toast.makeText(requireContext(), R.string.error_occurred, Toast.LENGTH_SHORT).show()
+				Snackbar.make(requireView(), R.string.error_occurred, Snackbar.LENGTH_SHORT).show()
 			}
 
 			MigrationStep.REVIEW -> viewModel.migrateReviewed()
@@ -196,10 +199,10 @@ class BrokenSourcesMigrationFragment :
 			viewModel.state.collect { backCallback.isEnabled = it.step != MigrationStep.SOURCES }
 		}
 		viewModel.onReviewMigrated.observeEvent(viewLifecycleOwner) { count ->
-			Toast.makeText(
-				requireContext(),
+			Snackbar.make(
+				requireView(),
 				resources.getQuantityString(R.plurals.manga_migrated, count, count),
-				Toast.LENGTH_LONG,
+				Snackbar.LENGTH_LONG,
 			).show()
 		}
 		addMenuProvider(object : MenuProvider {
@@ -223,6 +226,17 @@ class BrokenSourcesMigrationFragment :
 	}
 }
 
+private fun groupedCardShape(index: Int, count: Int): RoundedCornerShape {
+	val outer = 20.dp
+	val inner = 6.dp
+	return when {
+		count <= 1 -> RoundedCornerShape(outer)
+		index == 0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
+		index == count - 1 -> RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
+		else -> RoundedCornerShape(inner)
+	}
+}
+
 @Composable
 private fun BrokenSourcesMigrationScreen(
 	state: BrokenSourcesMigrationState,
@@ -239,6 +253,7 @@ private fun BrokenSourcesMigrationScreen(
 	onCancel: () -> Unit,
 	onConfirm: () -> Unit,
 ) {
+	val cs = MaterialTheme.colorScheme
 	// A background migration locks the setup steps; a review in progress is this screen's own work.
 	val isBusy = progress != null && state.step != MigrationStep.REVIEW
 	val unavailableSources = state.sources.filter(LibrarySourceOption::isUnavailable)
@@ -248,17 +263,30 @@ private fun BrokenSourcesMigrationScreen(
 		modifier = Modifier.fillMaxSize(),
 	) {
 		AnimatedVisibility(visible = state.isInfoVisible) {
-			Column {
-				Column(
-					modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+			Surface(
+				shape = RoundedCornerShape(20.dp),
+				color = cs.secondaryContainer.copy(alpha = 0.55f),
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 16.dp, vertical = 8.dp),
+			) {
+				Row(
+					modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+					verticalAlignment = Alignment.Top,
 				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_info),
+						contentDescription = null,
+						tint = cs.onSecondaryContainer,
+						modifier = Modifier.padding(top = 2.dp).size(18.dp),
+					)
+					Spacer(Modifier.width(12.dp))
 					Text(
 						text = stringResource(R.string.migrate_extensions_description),
 						style = MaterialTheme.typography.bodyMedium,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						color = cs.onSecondaryContainer,
 					)
 				}
-				HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 			}
 		}
 
@@ -300,15 +328,31 @@ private fun BrokenSourcesMigrationScreen(
 					contentAlignment = Alignment.Center,
 				) {
 					Column(horizontalAlignment = Alignment.CenterHorizontally) {
+						Surface(
+							shape = CircleShape,
+							color = cs.surfaceContainerHigh,
+							modifier = Modifier.size(72.dp),
+						) {
+							Box(contentAlignment = Alignment.Center) {
+								Icon(
+									painter = painterResource(R.drawable.ic_migrate),
+									contentDescription = null,
+									tint = cs.primary,
+									modifier = Modifier.size(32.dp),
+								)
+							}
+						}
+						Spacer(Modifier.height(16.dp))
 						Text(
 							text = stringResource(R.string.no_sources_to_migrate),
 							style = MaterialTheme.typography.titleMedium,
+							color = cs.onSurface,
 						)
-						Spacer(Modifier.height(8.dp))
+						Spacer(Modifier.height(6.dp))
 						Text(
 							text = stringResource(R.string.no_sources_to_migrate_summary),
 							style = MaterialTheme.typography.bodyMedium,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							color = cs.onSurfaceVariant,
 						)
 					}
 				}
@@ -317,9 +361,10 @@ private fun BrokenSourcesMigrationScreen(
 					modifier = Modifier
 						.fillMaxSize()
 						.nestedScroll(rememberNestedScrollInteropConnection()),
+					contentPadding = PaddingValues(bottom = 16.dp),
 				) {
 					if (unavailableSources.isNotEmpty()) {
-						item {
+						item(key = "header_recommended") {
 							SourceSectionHeader(
 								title = stringResource(R.string.recommended),
 								isChecked = unavailableSources.all { it.key in state.selectedSources },
@@ -327,36 +372,41 @@ private fun BrokenSourcesMigrationScreen(
 								topPadding = 8.dp,
 							)
 						}
-						items(unavailableSources, key = LibrarySourceOption::key) { source ->
+						itemsIndexed(unavailableSources, key = { _, s -> s.key }) { index, source ->
 							SourceCheckboxRow(
 								source = source,
 								imageLoader = imageLoader,
 								isChecked = source.key in state.selectedSources,
+								shape = groupedCardShape(index, unavailableSources.size),
 								onToggle = { onToggle(source.key) },
 								onOpenManga = { onOpenSource(source) },
 							)
-							SourceDivider()
+							if (index < unavailableSources.lastIndex) {
+								Spacer(Modifier.height(2.dp))
+							}
 						}
 					}
 					if (mihonSources.isNotEmpty()) {
-						item {
+						item(key = "header_mihon") {
 							SourceSectionHeader(
 								title = stringResource(R.string.mihon_sources),
-								topPadding = 28.dp,
+								topPadding = 20.dp,
 							)
 						}
-						items(mihonSources, key = LibrarySourceOption::key) { source ->
+						itemsIndexed(mihonSources, key = { _, s -> s.key }) { index, source ->
 							SourceCheckboxRow(
 								source = source,
 								imageLoader = imageLoader,
 								isChecked = source.key in state.selectedSources,
+								shape = groupedCardShape(index, mihonSources.size),
 								onToggle = { onToggle(source.key) },
 								onOpenManga = { onOpenSource(source) },
 							)
-							SourceDivider()
+							if (index < mihonSources.lastIndex) {
+								Spacer(Modifier.height(2.dp))
+							}
 						}
 					}
-					item { Spacer(Modifier.height(12.dp)) }
 				}
 			}
 			if (isBusy) {
@@ -375,12 +425,10 @@ private fun BrokenSourcesMigrationScreen(
 
 		val chosenCount = state.review.count { it.choice != null }
 		Surface(
-			tonalElevation = 3.dp,
-			shadowElevation = 6.dp,
-			color = MaterialTheme.colorScheme.surfaceContainer,
+			shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+			color = cs.surfaceContainerLow,
 		) {
 			Column(modifier = Modifier.navigationBarsPadding()) {
-				HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 				Button(
 					onClick = if (isBusy) onCancel else onConfirm,
 					enabled = isBusy || when (state.step) {
@@ -388,10 +436,11 @@ private fun BrokenSourcesMigrationScreen(
 						MigrationStep.TARGETS -> state.checkedTargets.isNotEmpty()
 						MigrationStep.REVIEW -> !state.isReviewSearching && !state.isMigrating && chosenCount > 0
 					},
+					shape = CircleShape,
 					colors = if (isBusy) {
 						ButtonDefaults.buttonColors(
-							containerColor = MaterialTheme.colorScheme.error,
-							contentColor = MaterialTheme.colorScheme.onError,
+							containerColor = cs.error,
+							contentColor = cs.onError,
 						)
 					} else {
 						ButtonDefaults.buttonColors()
@@ -402,13 +451,15 @@ private fun BrokenSourcesMigrationScreen(
 						.height(52.dp),
 				) {
 					Text(
-						when {
+						text = when {
 							isBusy -> stringResource(android.R.string.cancel)
 							state.step == MigrationStep.SOURCES -> stringResource(R.string.next)
 							state.step == MigrationStep.TARGETS && state.isManualReview -> stringResource(R.string.search)
 							state.step == MigrationStep.TARGETS -> stringResource(R.string.migrate)
 							else -> pluralStringResource(R.plurals.migrate_manga, chosenCount, chosenCount)
 						},
+						style = MaterialTheme.typography.titleSmall,
+						fontWeight = FontWeight.SemiBold,
 					)
 				}
 			}
@@ -426,6 +477,7 @@ private fun TargetList(
 	onMove: (Int, Int) -> Unit,
 	onManualReviewChange: (Boolean) -> Unit,
 ) {
+	val cs = MaterialTheme.colorScheme
 	val haptic = rememberHapticEffect()
 	var rowPitch by remember { mutableFloatStateOf(0f) }
 	var dragIndex by remember { mutableIntStateOf(-1) }
@@ -447,90 +499,107 @@ private fun TargetList(
 		modifier = Modifier
 			.fillMaxSize()
 			.nestedScroll(rememberNestedScrollInteropConnection())
-			.verticalScroll(rememberScrollState()),
+			.verticalScroll(rememberScrollState())
+			.padding(bottom = 16.dp),
 	) {
-		Row(
+		Surface(
+			shape = RoundedCornerShape(22.dp),
+			color = cs.surfaceContainer,
 			modifier = Modifier
 				.fillMaxWidth()
-				.clickable { onManualReviewChange(!state.isManualReview) }
-				.padding(start = 24.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-			verticalAlignment = Alignment.CenterVertically,
+				.padding(horizontal = 16.dp, vertical = 8.dp),
 		) {
-			Column(modifier = Modifier.weight(1f)) {
-				Text(
-					text = stringResource(R.string.review_before_migrating),
-					style = MaterialTheme.typography.bodyLarge,
-					color = MaterialTheme.colorScheme.onSurface,
-				)
-				Text(
-					text = stringResource(R.string.review_before_migrating_summary),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.clickable { onManualReviewChange(!state.isManualReview) }
+					.padding(horizontal = 16.dp, vertical = 14.dp),
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				Column(modifier = Modifier.weight(1f)) {
+					Text(
+						text = stringResource(R.string.review_before_migrating),
+						style = MaterialTheme.typography.bodyLarge,
+						color = cs.onSurface,
+					)
+					Text(
+						text = stringResource(R.string.review_before_migrating_summary),
+						style = MaterialTheme.typography.bodySmall,
+						color = cs.onSurfaceVariant,
+					)
+				}
+				Spacer(Modifier.width(12.dp))
+				SettingsSwitch(checked = state.isManualReview, onCheckedChange = onManualReviewChange)
 			}
-			Spacer(Modifier.width(12.dp))
-			SettingsSwitch(checked = state.isManualReview, onCheckedChange = onManualReviewChange)
 		}
-		HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 		SourceSectionHeader(
 			title = stringResource(R.string.migrate_search_in),
 			isChecked = state.checkedTargets.size == targets.size,
 			onToggle = onToggleAll,
-			topPadding = 16.dp,
+			topPadding = 12.dp,
 		)
 		targets.forEachIndexed { index, target ->
 			key(target.name) {
 				val isDragging = index == dragIndex
 				val slide = rememberReorderSlide(index, rowPitch, isDragging)
-				Column(
+				val isChecked = target.name in state.checkedTargets
+				Box(
 					modifier = Modifier
 						.zIndex(if (isDragging) 1f else 0f)
 						.graphicsLayer {
 							translationY = if (isDragging) dragOffset else slide.floatValue
 							shadowElevation = if (isDragging) 8.dp.toPx() else 0f
 						}
-						.background(MaterialTheme.colorScheme.surface)
-						.onSizeChanged { rowPitch = it.height.toFloat() },
+						.onSizeChanged { rowPitch = it.height.toFloat() }
+						.padding(horizontal = 16.dp, vertical = 2.dp),
 				) {
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 64.dp)
-							.clickable { onToggle(target.name) }
-							.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-						verticalAlignment = Alignment.CenterVertically,
+					Surface(
+						shape = groupedCardShape(index, targets.size),
+						color = when {
+							isDragging -> cs.surfaceContainerHighest
+							isChecked -> cs.secondaryContainer.copy(alpha = 0.42f)
+							else -> cs.surfaceContainer
+						},
+						modifier = Modifier.fillMaxWidth(),
 					) {
-						SourceIcon(title = target.title, source = target.source, iconUrl = null, imageLoader = imageLoader)
-						Spacer(Modifier.width(12.dp))
-						Text(
-							text = target.title,
-							style = MaterialTheme.typography.bodyLarge,
-							color = MaterialTheme.colorScheme.onSurface,
-							modifier = Modifier.weight(1f),
-						)
-						Checkbox(
-							checked = target.name in state.checkedTargets,
-							onCheckedChange = { onToggle(target.name) },
-						)
-						DragHandle(
-							onDragStart = {
-								dragIndex = index
-								dragOffset = 0f
-								haptic(HapticEffect.GESTURE_START)
-							},
-							onDrag = onDrag,
-							onDragEnd = {
-								dragIndex = -1
-								dragOffset = 0f
-								haptic(HapticEffect.GESTURE_END)
-							},
-						)
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.heightIn(min = 64.dp)
+								.clickable { onToggle(target.name) }
+								.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+							verticalAlignment = Alignment.CenterVertically,
+						) {
+							SourceIcon(title = target.title, source = target.source, iconUrl = null, imageLoader = imageLoader)
+							Spacer(Modifier.width(12.dp))
+							Text(
+								text = target.title,
+								style = MaterialTheme.typography.bodyLarge,
+								color = cs.onSurface,
+								modifier = Modifier.weight(1f),
+							)
+							Checkbox(
+								checked = isChecked,
+								onCheckedChange = { onToggle(target.name) },
+							)
+							DragHandle(
+								onDragStart = {
+									dragIndex = index
+									dragOffset = 0f
+									haptic(HapticEffect.GESTURE_START)
+								},
+								onDrag = onDrag,
+								onDragEnd = {
+									dragIndex = -1
+									dragOffset = 0f
+									haptic(HapticEffect.GESTURE_END)
+								},
+							)
+						}
 					}
-					SourceDivider()
 				}
 			}
 		}
-		Spacer(Modifier.height(12.dp))
 	}
 }
 
@@ -541,37 +610,47 @@ private fun ReviewList(
 	imageLoader: ImageLoader,
 	onPick: (ReviewItem) -> Unit,
 ) {
+	val cs = MaterialTheme.colorScheme
 	Column(modifier = Modifier.fillMaxSize()) {
 		if (state.isReviewSearching) {
 			val done = state.review.count { it.candidates != null }
-			Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-				Text(
-					text = stringResource(R.string.migration_searching, done, state.reviewTotal),
-					style = MaterialTheme.typography.titleSmall,
-					color = MaterialTheme.colorScheme.onSurface,
-				)
-				Spacer(Modifier.height(10.dp))
-				if (state.reviewTotal > 0) {
-					LinearProgressIndicator(
-						progress = { done.toFloat() / state.reviewTotal },
-						modifier = Modifier.fillMaxWidth(),
+			Surface(
+				shape = RoundedCornerShape(20.dp),
+				color = cs.surfaceContainerHigh,
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 16.dp, vertical = 8.dp),
+			) {
+				Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+					Text(
+						text = stringResource(R.string.migration_searching, done, state.reviewTotal),
+						style = MaterialTheme.typography.titleSmall,
+						color = cs.onSurface,
 					)
-				} else {
-					LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+					Spacer(Modifier.height(10.dp))
+					if (state.reviewTotal > 0) {
+						LinearProgressIndicator(
+							progress = { done.toFloat() / state.reviewTotal },
+							modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+						)
+					} else {
+						LinearProgressIndicator(
+							modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+						)
+					}
 				}
 			}
-			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 		}
 		LazyColumn(
 			modifier = Modifier
 				.fillMaxSize()
 				.nestedScroll(rememberNestedScrollInteropConnection()),
+			contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+			verticalArrangement = Arrangement.spacedBy(8.dp),
 		) {
-			items(state.review, key = { it.seed.id }) { item ->
+			itemsIndexed(state.review, key = { _, it -> it.seed.id }) { _, item ->
 				ReviewRow(item = item, imageLoader = imageLoader, onClick = { onPick(item) })
-				SourceDivider()
 			}
-			item { Spacer(Modifier.height(12.dp)) }
 		}
 	}
 }
@@ -583,73 +662,97 @@ private fun ReviewRow(
 	onClick: () -> Unit,
 ) {
 	val context = LocalContext.current
+	val cs = MaterialTheme.colorScheme
 	val shown = item.choice ?: item.seed
-	Row(
-		modifier = Modifier
-			.fillMaxWidth()
-			.heightIn(min = 72.dp)
-			.clickable(enabled = !item.candidates.isNullOrEmpty(), onClick = onClick)
-			.padding(horizontal = 16.dp, vertical = 8.dp),
-		verticalAlignment = Alignment.CenterVertically,
+	Surface(
+		shape = RoundedCornerShape(18.dp),
+		color = cs.surfaceContainer,
+		modifier = Modifier.fillMaxWidth(),
 	) {
-		AsyncImage(
-			model = remember(shown.coverUrl, shown.source) {
-				ImageRequest.Builder(context)
-					.data(shown.coverUrl)
-					.mangaSourceExtra(shown.source)
-					.build()
-			},
-			imageLoader = imageLoader,
-			contentDescription = null,
-			contentScale = ContentScale.Crop,
+		Row(
 			modifier = Modifier
-				.width(40.dp)
-				.height(56.dp)
-				.clip(RoundedCornerShape(6.dp)),
-		)
-		Spacer(Modifier.width(12.dp))
-		Column(modifier = Modifier.weight(1f)) {
-			Text(
-				text = item.seed.title,
-				style = MaterialTheme.typography.bodyLarge,
-				color = MaterialTheme.colorScheme.onSurface,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
-			)
-			val choice = item.choice
-			Text(
-				text = when {
-					item.candidates == null -> item.seed.source.getTitle(context)
-					choice != null -> {
-						val chapters = choice.chaptersCount()
-						"${item.seed.source.getTitle(context)} → ${choice.source.getTitle(context)} · " +
-							pluralStringResource(R.plurals.chapters, chapters, chapters)
-					}
-
-					item.candidates.isEmpty() -> stringResource(R.string.nothing_found)
-					else -> stringResource(R.string.skipped)
+				.fillMaxWidth()
+				.heightIn(min = 76.dp)
+				.clickable(enabled = !item.candidates.isNullOrEmpty(), onClick = onClick)
+				.padding(horizontal = 12.dp, vertical = 10.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			AsyncImage(
+				model = remember(shown.coverUrl, shown.source) {
+					ImageRequest.Builder(context)
+						.data(shown.coverUrl)
+						.mangaSourceExtra(shown.source)
+						.build()
 				},
-				style = MaterialTheme.typography.bodySmall,
-				color = if (item.candidates != null && choice == null) {
-					MaterialTheme.colorScheme.error
-				} else {
-					MaterialTheme.colorScheme.onSurfaceVariant
-				},
-				maxLines = 2,
-				overflow = TextOverflow.Ellipsis,
+				imageLoader = imageLoader,
+				contentDescription = null,
+				contentScale = ContentScale.Crop,
+				modifier = Modifier
+					.width(44.dp)
+					.height(62.dp)
+					.clip(RoundedCornerShape(10.dp))
+					.background(cs.surfaceContainerHighest),
 			)
-		}
-		if (item.candidates == null) {
 			Spacer(Modifier.width(12.dp))
-			LoadingIndicator(modifier = Modifier.size(32.dp))
+			Column(modifier = Modifier.weight(1f)) {
+				Text(
+					text = item.seed.title,
+					style = MaterialTheme.typography.bodyLarge,
+					color = cs.onSurface,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+				Spacer(Modifier.height(2.dp))
+				val choice = item.choice
+				Text(
+					text = when {
+						item.candidates == null -> item.seed.source.getTitle(context)
+						choice != null -> {
+							val chapters = choice.chaptersCount()
+							"${item.seed.source.getTitle(context)} → ${choice.source.getTitle(context)} · " +
+								pluralStringResource(R.plurals.chapters, chapters, chapters)
+						}
+
+						item.candidates.isEmpty() -> stringResource(R.string.nothing_found)
+						else -> stringResource(R.string.skipped)
+					},
+					style = MaterialTheme.typography.bodySmall,
+					color = if (item.candidates != null && choice == null) {
+						cs.error
+					} else {
+						cs.onSurfaceVariant
+					},
+					maxLines = 2,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
+			if (item.candidates == null) {
+				Spacer(Modifier.width(12.dp))
+				LoadingIndicator(modifier = Modifier.size(30.dp))
+			} else if (!item.candidates.isEmpty()) {
+				Spacer(Modifier.width(8.dp))
+				Icon(
+					painter = painterResource(R.drawable.ic_chevron_right),
+					contentDescription = null,
+					tint = cs.onSurfaceVariant,
+					modifier = Modifier.size(16.dp),
+				)
+			}
 		}
 	}
 }
 
 @Composable
 private fun MigrationProgressBanner(progress: AutoFixService.Progress) {
-	Column {
-		Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+	val cs = MaterialTheme.colorScheme
+	Surface(
+		shape = RoundedCornerShape(22.dp),
+		color = cs.surfaceContainerHigh,
+		modifier = Modifier
+			.fillMaxWidth()
+			.padding(horizontal = 16.dp, vertical = 8.dp),
+	) {
+		Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
 			Row(
 				modifier = Modifier.fillMaxWidth(),
 				verticalAlignment = Alignment.CenterVertically,
@@ -657,28 +760,35 @@ private fun MigrationProgressBanner(progress: AutoFixService.Progress) {
 				Text(
 					text = stringResource(R.string.migration_in_progress),
 					style = MaterialTheme.typography.titleSmall,
-					// This screen has no Surface root, so LocalContentColor is still the black default.
-					color = MaterialTheme.colorScheme.onSurface,
+					color = cs.onSurface,
 					modifier = Modifier.weight(1f),
 				)
-				Text(
-					text = stringResource(
-						R.string.migration_progress_pattern,
-						progress.done,
-						progress.total,
-					),
-					style = MaterialTheme.typography.labelLarge,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+				Surface(
+					shape = CircleShape,
+					color = cs.primaryContainer,
+				) {
+					Text(
+						text = stringResource(
+							R.string.migration_progress_pattern,
+							progress.done,
+							progress.total,
+						),
+						style = MaterialTheme.typography.labelMedium,
+						color = cs.onPrimaryContainer,
+						modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+					)
+				}
 			}
 			Spacer(Modifier.height(10.dp))
 			if (progress.total > 0) {
 				LinearProgressIndicator(
 					progress = { progress.done.toFloat() / progress.total },
-					modifier = Modifier.fillMaxWidth(),
+					modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
 				)
 			} else {
-				LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+				LinearProgressIndicator(
+					modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+				)
 			}
 			Spacer(Modifier.height(8.dp))
 			Text(
@@ -688,10 +798,9 @@ private fun MigrationProgressBanner(progress: AutoFixService.Progress) {
 					progress.failed,
 				),
 				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				color = cs.onSurfaceVariant,
 			)
 		}
-		HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 	}
 }
 
@@ -717,7 +826,7 @@ internal fun SourceSectionHeader(
 		Text(
 			text = title,
 			style = MaterialTheme.typography.titleSmall,
-			fontWeight = FontWeight.SemiBold,
+			fontWeight = FontWeight.Medium,
 			color = MaterialTheme.colorScheme.primary,
 		)
 		if (isChecked != null && onToggle != null) {
@@ -750,9 +859,9 @@ private fun SourceIcon(
 	}
 	Box(
 		modifier = Modifier
-			.width(40.dp)
-			.height(40.dp)
-			.clip(RoundedCornerShape(8.dp)),
+			.width(42.dp)
+			.height(42.dp)
+			.clip(RoundedCornerShape(12.dp)),
 	) {
 		if (source == null) {
 			Image(
@@ -790,57 +899,76 @@ private fun SourceCheckboxRow(
 	source: LibrarySourceOption,
 	imageLoader: ImageLoader,
 	isChecked: Boolean,
+	shape: RoundedCornerShape,
 	onToggle: () -> Unit,
 	onOpenManga: () -> Unit,
 ) {
-	Row(
+	val cs = MaterialTheme.colorScheme
+	Surface(
+		shape = shape,
+		color = if (isChecked) cs.secondaryContainer.copy(alpha = 0.42f) else cs.surfaceContainer,
 		modifier = Modifier
 			.fillMaxWidth()
-			.heightIn(min = 64.dp)
-			.clickable(onClick = onToggle)
-			.padding(horizontal = 16.dp, vertical = 8.dp),
-		verticalAlignment = Alignment.CenterVertically,
+			.padding(horizontal = 16.dp),
 	) {
-		SourceIcon(
-			title = source.title,
-			source = if (source.isUnavailable) {
-				null
-			} else {
-				remember(source.iconSourceKey, source.title) { MangaSource(source.iconSourceKey, source.title) }
-			},
-			iconUrl = source.iconUrl,
-			imageLoader = imageLoader,
-		)
-		Spacer(Modifier.width(12.dp))
-		Column(modifier = Modifier.weight(1f)) {
-			Text(
-				text = source.title,
-				style = MaterialTheme.typography.bodyLarge,
-				color = MaterialTheme.colorScheme.onSurface,
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = 68.dp)
+				.clickable(onClick = onToggle)
+				.padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			SourceIcon(
+				title = source.title,
+				source = if (source.isUnavailable) {
+					null
+				} else {
+					remember(source.iconSourceKey, source.title) { MangaSource(source.iconSourceKey, source.title) }
+				},
+				iconUrl = source.iconUrl,
+				imageLoader = imageLoader,
 			)
-			Row(
-				modifier = Modifier.clickable(onClick = onOpenManga),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
+			Spacer(Modifier.width(12.dp))
+			Column(modifier = Modifier.weight(1f)) {
 				Text(
-					text = pluralStringResource(R.plurals.manga_count, source.mangaCount, source.mangaCount),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.primary,
+					text = source.title,
+					style = MaterialTheme.typography.bodyLarge,
+					color = cs.onSurface,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
 				)
-				Spacer(Modifier.width(4.dp))
-				Icon(
-					painter = painterResource(R.drawable.ic_chevron_right),
-					contentDescription = null,
-					tint = MaterialTheme.colorScheme.primary,
-					modifier = Modifier.width(8.dp).height(12.dp),
-				)
+				Spacer(Modifier.height(4.dp))
+				Surface(
+					shape = CircleShape,
+					color = cs.surfaceContainerHighest,
+					modifier = Modifier.clip(CircleShape).clickable(onClick = onOpenManga),
+				) {
+					Row(
+						modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Text(
+							text = pluralStringResource(R.plurals.manga_count, source.mangaCount, source.mangaCount),
+							style = MaterialTheme.typography.labelSmall,
+							color = cs.primary,
+						)
+						Spacer(Modifier.width(4.dp))
+						Icon(
+							painter = painterResource(R.drawable.ic_chevron_right),
+							contentDescription = null,
+							tint = cs.primary,
+							modifier = Modifier.width(7.dp).height(10.dp),
+						)
+					}
+				}
 			}
+			Spacer(Modifier.width(8.dp))
+			Checkbox(
+				checked = isChecked,
+				onCheckedChange = { onToggle() },
+			)
 		}
-		Spacer(Modifier.width(12.dp))
-		Checkbox(
-			checked = isChecked,
-			onCheckedChange = { onToggle() },
-		)
 	}
 }
 

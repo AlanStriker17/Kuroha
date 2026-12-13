@@ -75,10 +75,6 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 			.addDelegate(ListItemType.FOOTER_LOADING, loadingFooterAD())
 			.addDelegate(ListItemType.STATE_LOADING, loadingStateAD())
 		with(viewBinding.recyclerView) {
-			roundTopCorners(
-				radius = resources.getDimension(R.dimen.tile_corner),
-				extraInset = resources.getDimensionPixelOffset(R.dimen.list_spacing_normal),
-			)
 			setHasFixedSize(true)
 			addItemDecoration(TypedListSpacingDecoration(context, addHorizontalPadding = false))
 			adapter = listAdapter
@@ -111,10 +107,12 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
 		val barsInsets = insets.systemBarsInsets
+		val basePad = resources.getDimensionPixelOffset(R.dimen.list_spacing_normal)
 		viewBinding.recyclerView.updatePadding(
-			left = barsInsets.left,
-			right = barsInsets.right,
-			bottom = barsInsets.bottom,
+			left = barsInsets.left + basePad,
+			right = barsInsets.right + basePad,
+			top = basePad,
+			bottom = barsInsets.bottom + basePad,
 		)
 		viewBinding.appbar.updatePadding(
 			left = barsInsets.left,

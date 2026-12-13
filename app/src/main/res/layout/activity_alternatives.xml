@@ -32,17 +32,22 @@
 			android:id="@+id/progressSources"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="16dp"
+			android:layout_marginBottom="4dp"
 			android:indeterminate="true"
 			android:visibility="gone"
 			app:hideAnimationBehavior="escape"
-			app:showAnimationBehavior="inward" />
+			app:showAnimationBehavior="inward"
+			app:trackCornerRadius="4dp"
+			app:trackThickness="4dp" />
 
 		<HorizontalScrollView
 			android:id="@+id/scrollViewSummary"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:clipToPadding="false"
-			android:paddingHorizontal="12dp"
+			android:paddingHorizontal="16dp"
+			android:paddingBottom="4dp"
 			android:scrollbars="none">
 
 			<org.koitharu.kotatsu.core.ui.widgets.ChipsView
@@ -50,7 +55,7 @@
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:paddingVertical="4dp"
-				app:chipStyle="@style/Widget.Kotatsu.Chip.Filter"
+				app:chipStyle="@style/Widget.Kotatsu.Expressive.Chip.Filter"
 				app:singleLine="true"
 				tools:ignore="SpeakableTextPresentCheck" />
 

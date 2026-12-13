@@ -644,7 +644,30 @@
 		<item name="android:includeFontPadding">false</item>
 	</style>
 
+	<style name="ShapeAppearanceOverlay.Kotatsu.Snackbar" parent="">
+		<item name="cornerFamily">rounded</item>
+		<item name="cornerSize">20dp</item>
+	</style>
+
+	<style name="Widget.Kotatsu.Expressive.Snackbar" parent="Widget.Material3.Snackbar">
+		<item name="backgroundTint">?attr/colorSurfaceContainerHighest</item>
+		<item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Kotatsu.Snackbar</item>
+		<item name="elevation">6dp</item>
+		<item name="actionTextColorAlpha">1.0</item>
+	</style>
+
+	<style name="Widget.Kotatsu.Expressive.Snackbar.TextView" parent="Widget.Material3.Snackbar.TextView">
+		<item name="android:textColor">?attr/colorOnSurface</item>
+		<item name="fontFamily">@font/google_sans_regular</item>
+		<item name="android:fontFamily">@font/google_sans_regular</item>
+		<item name="android:textSize">14sp</item>
+		<item name="android:includeFontPadding">false</item>
+	</style>
+
 	<style name="Widget.Kotatsu.Expressive.Button.Text.Snackbar" parent="Widget.Material3Expressive.Button.TextButton.Snackbar">
+		<item name="android:textColor">?attr/colorPrimary</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
 		<item name="android:includeFontPadding">false</item>
 	</style>
 
