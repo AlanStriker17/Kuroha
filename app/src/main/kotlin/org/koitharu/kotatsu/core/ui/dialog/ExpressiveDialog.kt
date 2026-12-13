@@ -97,7 +97,7 @@ private val HeaderIconSize = 36.dp
 private val CornerIconSize = 22.dp
 private val PillButtonHeight = 56.dp
 private val DialogHorizontalMargin = 24.dp
-private val DialogMaxWidth = 420.dp
+private val DialogMaxWidth = 440.dp
 private val CardPadding = 24.dp
 
 /**
@@ -217,8 +217,8 @@ fun ExpressiveDialogCard(
 			shape = RoundedCornerShape(CornerButtonSize / 2 + CardPadding),
 			color = colors.surfaceContainer,
 			modifier = Modifier
-				.fillMaxWidth()
 				.widthIn(max = DialogMaxWidth)
+				.fillMaxWidth()
 				// Taps on the card itself stop here instead of reaching the outside handler above.
 				.pointerInput(Unit) { detectTapGestures { } },
 		) {

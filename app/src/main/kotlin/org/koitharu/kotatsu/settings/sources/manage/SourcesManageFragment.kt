@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.SearchView
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.FilledTonalButton
@@ -271,11 +273,16 @@ private fun SourcesManageScreen(
 		filtered.filter { !it.isEnabled }.map { it.source }
 	}
 
-	Column(
-		modifier = Modifier
-			.fillMaxSize()
-			.navigationBarsPadding(),
+	Box(
+		modifier = Modifier.fillMaxSize(),
+		contentAlignment = Alignment.TopCenter,
 	) {
+		Column(
+			modifier = Modifier
+				.widthIn(max = 760.dp)
+				.fillMaxSize()
+				.navigationBarsPadding(),
+		) {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -421,5 +428,6 @@ private fun SourcesManageScreen(
 			}
 		}
 		Spacer(Modifier.height(4.dp))
+		}
 	}
 }

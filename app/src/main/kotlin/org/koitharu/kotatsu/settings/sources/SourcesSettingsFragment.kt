@@ -51,6 +51,8 @@ import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.compose.rememberIntPref
 import org.koitharu.kotatsu.settings.compose.rememberStringPref
+import org.koitharu.kotatsu.settings.sources.catalog.SourcesCatalogFragment
+import org.koitharu.kotatsu.settings.sources.catalog.stores.ExtensionStoresFragment
 import org.koitharu.kotatsu.settings.sources.manage.SourcesManageFragment
 import org.koitharu.kotatsu.settings.sources.migration.BrokenSourcesMigrationFragment
 import rikka.shizuku.Shizuku
@@ -106,8 +108,30 @@ class SourcesSettingsFragment : BaseComposeSettingsFragment(R.string.sources_and
 							isFromRoot = false,
 						)
 					},
-					onOpenCatalog = { router.openSourcesCatalog() },
-					onOpenStores = { router.openExtensionStores() },
+					onOpenCatalog = {
+						val settingsActivity = activity as? SettingsActivity
+						if (settingsActivity != null) {
+							settingsActivity.openFragment(
+								SourcesCatalogFragment::class.java,
+								null,
+								isFromRoot = false,
+							)
+						} else {
+							router.openSourcesCatalog()
+						}
+					},
+					onOpenStores = {
+						val settingsActivity = activity as? SettingsActivity
+						if (settingsActivity != null) {
+							settingsActivity.openFragment(
+								ExtensionStoresFragment::class.java,
+								null,
+								isFromRoot = false,
+							)
+						} else {
+							router.openExtensionStores()
+						}
+					},
 					onOpenMigration = {
 						(activity as? SettingsActivity)?.openFragment(
 							BrokenSourcesMigrationFragment::class.java,

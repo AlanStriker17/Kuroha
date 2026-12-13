@@ -368,8 +368,8 @@ private fun FeedQuickFilterRow(
 		contentPadding = PaddingValues(start = startPadding, end = endPadding, top = 2.dp, bottom = 6.dp),
 		horizontalArrangement = Arrangement.spacedBy(8.dp),
 		modifier = Modifier
-			.fillMaxWidth()
-			.widthIn(max = maxAllowedWidth),
+			.widthIn(max = maxAllowedWidth)
+			.fillMaxWidth(),
 	) {
 		item(key = "unread_chip") {
 			val label = if (unreadCount > 0) {

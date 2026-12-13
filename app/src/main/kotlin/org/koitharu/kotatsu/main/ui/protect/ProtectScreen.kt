@@ -91,8 +91,8 @@ fun ProtectScreen(
 		// Top: identity + PIN entry.
 		Column(
 			modifier = Modifier
-				.fillMaxWidth()
-				.widthIn(max = 400.dp),
+				.widthIn(max = 400.dp)
+				.fillMaxWidth(),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
 			Box(
@@ -153,8 +153,8 @@ fun ProtectScreen(
 		// Bottom: actions.
 		Column(
 			modifier = Modifier
-				.fillMaxWidth()
-				.widthIn(max = 400.dp),
+				.widthIn(max = 400.dp)
+				.fillMaxWidth(),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
 			Button(

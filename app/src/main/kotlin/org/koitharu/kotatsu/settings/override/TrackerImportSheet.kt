@@ -86,6 +86,7 @@ fun TrackerImportSheet(
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+		sheetMaxWidth = 560.dp,
 		shape = RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER),
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 	) {
