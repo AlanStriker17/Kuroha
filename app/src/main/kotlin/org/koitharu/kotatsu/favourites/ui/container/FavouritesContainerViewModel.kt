@@ -47,6 +47,13 @@ class FavouritesContainerViewModel @Inject constructor(
 	val isEmpty = categories.map { it.isEmpty() }
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, false)
 
+	val isPillTabsEnabled = settings.observeAsFlow(AppSettings.KEY_LIBRARY_PILL_TABS) { isLibraryPillTabsEnabled }
+		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, settings.isLibraryPillTabsEnabled)
+
+	fun setPillTabsEnabled(enabled: Boolean) {
+		settings.isLibraryPillTabsEnabled = enabled
+	}
+
 	private fun List<FavouriteCategory>.toUi(
 		showAll: Boolean,
 		showTracking: Boolean,

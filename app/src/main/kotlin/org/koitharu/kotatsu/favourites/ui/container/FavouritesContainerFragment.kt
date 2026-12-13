@@ -6,23 +6,29 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewStub
 import android.view.animation.AnimationUtils
-import android.widget.TextView
 import androidx.appcompat.view.ActionMode
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.children
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.tabs.TabLayoutMediator
+import com.google.android.material.color.MaterialColors
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.BaseFragment
+import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.ui.util.ActionModeListener
 import org.koitharu.kotatsu.core.ui.util.RecyclerViewOwner
 import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
@@ -32,15 +38,15 @@ import org.koitharu.kotatsu.core.util.ext.findCurrentPagerFragment
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.recyclerView
-import org.koitharu.kotatsu.core.util.ext.setTabsEnabled
 import org.koitharu.kotatsu.core.util.ext.setTextAndVisible
-import org.koitharu.kotatsu.databinding.FragmentFavouritesContainerBinding
+import org.koitharu.kotatsu.databinding.FragmentLibraryContainerBinding
+import org.koitharu.kotatsu.databinding.ItemEmptyStateBinding
 import org.koitharu.kotatsu.main.ui.MainNavigationDelegate.TabTransition
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
-import org.koitharu.kotatsu.databinding.ItemEmptyStateBinding
+import org.koitharu.kotatsu.settings.compose.KurohaTheme
 
 @AndroidEntryPoint
-class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBinding>(),
+class FavouritesContainerFragment : BaseFragment<FragmentLibraryContainerBinding>(),
 	ActionModeListener,
 	RecyclerViewOwner,
 	ViewStub.OnInflateListener,
@@ -53,27 +59,62 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	var isTabsAttachDeferred = false
 	private var pendingTabsEnter: Runnable? = null
 
+	private var selectedTabIndex by mutableIntStateOf(0)
+	private var pagerPosition by mutableFloatStateOf(0f)
+	private var isActionModeActive by mutableStateOf(false)
+
+	private val pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
+		override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+			pagerPosition = position + positionOffset
+		}
+
+		override fun onPageSelected(position: Int) {
+			selectedTabIndex = position
+		}
+	}
+
 	override val recyclerView: RecyclerView?
 		get() = (findCurrentFragment() as? RecyclerViewOwner)?.recyclerView
 
 	override fun onCreateViewBinding(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
-	) = FragmentFavouritesContainerBinding.inflate(inflater, container, false)
+	) = FragmentLibraryContainerBinding.inflate(inflater, container, false)
 
-	override fun onViewBindingCreated(binding: FragmentFavouritesContainerBinding, savedInstanceState: Bundle?) {
+	override fun onViewBindingCreated(binding: FragmentLibraryContainerBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)
 		val pagerAdapter = FavouritesContainerAdapter(this)
 		binding.pager.adapter = pagerAdapter
 		binding.pager.offscreenPageLimit = 1
 		binding.pager.recyclerView?.isNestedScrollingEnabled = false
-		TabLayoutMediator(
-			binding.tabs,
-			binding.pager,
-			FavouritesTabConfigurationStrategy(pagerAdapter, viewModel, router),
-		).attach()
-		binding.tabs.addOnLayoutChangeListener(alignTabsToCovers)
-		binding.pager.addOnLayoutChangeListener(alignTabsToCovers)
+		binding.pager.registerOnPageChangeCallback(pageChangeCallback)
+		selectedTabIndex = binding.pager.currentItem
+		pagerPosition = binding.pager.currentItem.toFloat()
+
+		binding.tabs.apply {
+			setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(viewLifecycleOwner))
+			setContent {
+				KurohaTheme {
+					val items by viewModel.categories.collectAsState()
+					val usePillTabs by viewModel.isPillTabsEnabled.collectAsState()
+					LibraryCategoryTabs(
+						items = items,
+						selectedIndex = selectedTabIndex,
+						pagerPositionProvider = { pagerPosition },
+						usePillStyle = usePillTabs,
+						enabled = !isActionModeActive,
+						onSelectIndex = { idx ->
+							viewBinding?.pager?.setCurrentItem(idx, true)
+						},
+						onEditCategory = { id -> router.openFavoriteCategoryEdit(id) },
+						onDeleteCategory = { id -> confirmDeleteCategory(id) },
+						onHideCategory = { id -> viewModel.hide(id) },
+						onManageCategories = { router.openFavoriteCategories() },
+					)
+				}
+			}
+		}
+
 		binding.stubEmpty.setOnInflateListener(this)
 		if (!isHidden && !isTabsAttachDeferred) {
 			attachTabsToAppBar()
@@ -81,11 +122,13 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		actionModeDelegate.addListener(this)
 		viewModel.categories.observe(viewLifecycleOwner, pagerAdapter)
 		viewModel.isEmpty.observe(viewLifecycleOwner, ::onEmptyStateChanged)
-		addMenuProvider(FavouritesContainerMenuProvider(router, this))
+		viewModel.isPillTabsEnabled.observe(viewLifecycleOwner, ::onTabStyleChanged)
+		addMenuProvider(FavouritesContainerMenuProvider(router, this, viewModel))
 		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(binding.pager))
 	}
 
 	override fun onDestroyView() {
+		viewBinding?.pager?.unregisterOnPageChangeCallback(pageChangeCallback)
 		cancelPendingTabsEnter()
 		detachTabsFromAppBar()
 		actionModeDelegate.removeListener(this)
@@ -111,17 +154,13 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	}
 
 	override fun onActionModeStarted(mode: ActionMode) {
-		viewBinding?.run {
-			pager.isUserInputEnabled = false
-			tabs.setTabsEnabled(false)
-		}
+		isActionModeActive = true
+		viewBinding?.pager?.isUserInputEnabled = false
 	}
 
 	override fun onActionModeFinished(mode: ActionMode) {
-		viewBinding?.run {
-			pager.isUserInputEnabled = true
-			tabs.setTabsEnabled(true)
-		}
+		isActionModeActive = false
+		viewBinding?.pager?.isUserInputEnabled = true
 	}
 
 	override fun onInflate(stub: ViewStub?, inflated: View) {
@@ -148,40 +187,28 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		}
 	}
 
-	// Shifts the tab strip so the first tab's indicator starts where the leftmost grid cover's
-	// rounded corner ends. Window coordinates, so insets/nav rail/app-bar reparenting are all covered.
-	// Translations are left out: the tab-switch animation slides the strip and the pages separately, and
-	// a layout pass mid-slide would otherwise bake that offset into the padding for good.
-	// The inset goes on the inner tab strip, not the TabLayout: TabLayout stretches the strip to its own
-	// full width, so TabLayout padding would add a phantom scroll range and the selected-tab centring
-	// would slide the strip left on every swipe even when all categories fit.
-	private val alignTabsToCovers = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-		val binding = viewBinding ?: return@OnLayoutChangeListener
-		val tabs = binding.tabs
-		val list = recyclerView ?: return@OnLayoutChangeListener
-		val strip = tabs.getChildAt(0) as? ViewGroup ?: return@OnLayoutChangeListener
-		val firstTab = strip.getChildAt(0) as? ViewGroup ?: return@OnLayoutChangeListener
-		// The content-width indicator spans the label, which the tab view centres.
-		val label = firstTab.children.firstOrNull { it is TextView && it.isVisible } ?: return@OnLayoutChangeListener
-		val res = tabs.resources
-		// The pager, not the page: pages slide sideways mid-swipe, the pager doesn't.
-		val coverStraightX = binding.pager.layoutX() + list.paddingLeft +
-			res.getDimensionPixelOffset(R.dimen.grid_spacing_outer) +
-			res.getDimensionPixelOffset(R.dimen.cover_corner_large)
-		// ponytail: clamped at 0; a label narrower than the tab's min width can't reach further left.
-		val padding = (coverStraightX - tabs.layoutX() - tabs.paddingLeft -
-			(firstTab.left - strip.paddingLeft) - label.left).coerceAtLeast(0)
-		if (padding != strip.paddingLeft) strip.updatePadding(left = padding)
+	private fun onTabStyleChanged(usePillTabs: Boolean) {
+		val pager = viewBinding?.pager ?: return
+		if (usePillTabs) {
+			pager.background = null
+		} else {
+			pager.setBackgroundColor(
+				MaterialColors.getColor(
+					pager,
+					com.google.android.material.R.attr.colorSurfaceContainerLow,
+				),
+			)
+		}
 	}
 
-	private fun View.layoutX(): Int {
-		var x = left
-		var parent = parent
-		while (parent is View) {
-			x += parent.left - parent.scrollX
-			parent = parent.parent
-		}
-		return x
+	private fun confirmDeleteCategory(categoryId: Long) {
+		buildAlertDialog(requireContext(), isCentered = true) {
+			setMessage(R.string.categories_delete_confirm)
+			setTitle(R.string.remove_category)
+			setIcon(R.drawable.ic_delete)
+			setNegativeButton(android.R.string.cancel, null)
+			setPositiveButton(R.string.remove) { _, _ -> viewModel.deleteCategory(categoryId) }
+		}.show()
 	}
 
 	fun showGenreFilterSheet() {

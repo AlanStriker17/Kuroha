@@ -2107,4 +2107,5 @@ Optional — skip it and you appear as anon.</string>
 	<string name="delete_category_confirm">Delete "%1$s"? Manga in this category will remain in your library.</string>
 	<string name="sort_categories_az">Sort A–Z</string>
 	<string name="show_all_tabs">Show all tabs</string>
+	<string name="library_pill_tabs">Pill toggle tabs</string>
 </resources>

@@ -11,10 +11,15 @@ import org.koitharu.kotatsu.favourites.ui.list.FavouritesFilterSortSheet
 class FavouritesContainerMenuProvider(
 	private val router: AppRouter,
 	private val fragment: FavouritesContainerFragment,
+	private val viewModel: FavouritesContainerViewModel,
 ) : MenuProvider {
 
 	override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 		menuInflater.inflate(R.menu.opt_favourites_container, menu)
+	}
+
+	override fun onPrepareMenu(menu: Menu) {
+		menu.findItem(R.id.action_pill_tabs)?.isChecked = viewModel.isPillTabsEnabled.value
 	}
 
 	override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
@@ -25,6 +30,12 @@ class FavouritesContainerMenuProvider(
 
 			R.id.action_manage -> {
 				router.openFavoriteCategories()
+			}
+
+			R.id.action_pill_tabs -> {
+				val next = !menuItem.isChecked
+				menuItem.isChecked = next
+				viewModel.setPillTabsEnabled(next)
 			}
 
 			else -> return false
