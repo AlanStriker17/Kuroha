@@ -29,6 +29,8 @@
 			android:layout_height="wrap_content"
 			android:background="?attr/colorSurfaceContainer"
 			app:allowRgb565="true"
+			app:crossfadeEnabled="false"
+			app:placeholderDrawable="@android:color/transparent"
 			app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Kotatsu.Cover.Large"
 			tools:ignore="ContentDescription"
 			tools:src="@tools:sample/backgrounds/scenic[5]" />

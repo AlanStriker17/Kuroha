@@ -22,11 +22,11 @@ data class MangaDetailedListModel(
 	override fun getChangePayload(previousState: ListModel): Any? = when {
 		previousState !is MangaDetailedListModel || !isSameManga(previousState.manga) -> null
 
-		previousState.progress != progress -> PAYLOAD_PROGRESS_CHANGED
 		previousState.isFavorite != isFavorite ||
 			previousState.isSaved != isSaved ||
 			previousState.isPinned != isPinned -> PAYLOAD_ANYTHING_CHANGED
 
 		else -> super.getChangePayload(previousState)
+			?: if (previousState.progress != progress) PAYLOAD_PROGRESS_CHANGED else null
 	}
 }
