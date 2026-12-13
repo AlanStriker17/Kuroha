@@ -306,6 +306,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 		filterOptions: Set<ListFilterOption>,
 		limit: Int,
 		searchQuery: String = "",
+		offset: Int = 0,
 	): Flow<List<MangaWithTags>> {
 		val whereClauses = ArrayList<String>()
 		whereClauses.add("EXISTS(SELECT 1 FROM scrobblings WHERE scrobblings.manga_id = manga.manga_id)")
@@ -321,7 +322,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 			}
 		}
 		val orderBy = getTrackingOrderBy(order)
-		val sql = "SELECT manga.* FROM manga WHERE ${whereClauses.joinToString(" AND ")} GROUP BY manga.manga_id ORDER BY $orderBy LIMIT $limit"
+		val sql = "SELECT manga.* FROM manga WHERE ${whereClauses.joinToString(" AND ")} GROUP BY manga.manga_id ORDER BY $orderBy LIMIT $limit" + if (offset > 0) " OFFSET $offset" else ""
 		return observeTrackingImpl(SimpleSQLiteQuery(sql))
 	}
 

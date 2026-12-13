@@ -333,26 +333,14 @@ class FavouritesListViewModel @Inject constructor(
 	}
 
 	private fun observePage(query: FavouritesPageQuery, page: Int): Flow<List<Manga>> {
-		return if (categoryId == ID_TRACKING) {
-			// The tracking query has no OFFSET support yet (see observeTracking in FavouritesDao),
-			// so fetch the prefix and slice the requested page out of it here.
-			repository.observeAll(
-				categoryId,
-				query.order,
-				query.filters,
-				(page + 1) * PAGE_SIZE,
-				query.searchQuery,
-			).map { items -> items.drop(page * PAGE_SIZE) }
-		} else {
-			repository.observeAll(
-				categoryId,
-				query.order,
-				query.filters,
-				PAGE_SIZE,
-				query.searchQuery,
-				offset = page * PAGE_SIZE,
-			)
-		}
+		return repository.observeAll(
+			categoryId,
+			query.order,
+			query.filters,
+			PAGE_SIZE,
+			query.searchQuery,
+			offset = page * PAGE_SIZE,
+		)
 	}
 
 	/**
