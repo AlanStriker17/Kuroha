@@ -117,8 +117,7 @@ fun <T> PillSegmentedToggle(
 
 	val expandEqual = !scrollable && fillWidth
 	val trackModifier = when {
-		scrollable -> modifier.horizontalScroll(scrollState)
-		fillWidth -> modifier.fillMaxWidth()
+		fillWidth && !scrollable -> modifier.fillMaxWidth()
 		else -> modifier
 	}
 
@@ -129,6 +128,7 @@ fun <T> PillSegmentedToggle(
 	) {
 		Layout(
 			modifier = Modifier
+				.then(if (scrollable) Modifier.horizontalScroll(scrollState) else Modifier)
 				.then(if (expandEqual) Modifier.fillMaxWidth() else Modifier)
 				.padding(3.dp)
 				.graphicsLayer()

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.DropdownMenu
@@ -28,16 +27,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -130,7 +129,7 @@ internal fun LibraryCategoryTabs(
 			}
 		}
 	} else {
-		DockedShelfCategoryTabs(
+		RefinedPrimaryCategoryTabs(
 			items = items,
 			labels = labels,
 			selectedIndex = selectedIndex.coerceIn(0, items.lastIndex),
@@ -155,7 +154,7 @@ private fun FavouriteTabModel.isCustomOrAll(): Boolean =
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DockedShelfCategoryTabs(
+private fun RefinedPrimaryCategoryTabs(
 	items: List<FavouriteTabModel>,
 	labels: List<String>,
 	selectedIndex: Int,
@@ -176,25 +175,26 @@ private fun DockedShelfCategoryTabs(
 	val scrollState = rememberScrollState()
 	val tabLefts = remember(items.size) { IntArray(items.size) }
 	val tabWidths = remember(items.size) { IntArray(items.size) }
+	val textWidths = remember(items.size) { IntArray(items.size) }
 	val interactionSources = remember(items.size) { List(items.size) { MutableInteractionSource() } }
 
-	val tabFillColor = cs.surfaceContainerLow
-	val strokeColor = cs.outlineVariant.copy(alpha = 0.65f)
-	val activeTextColor = cs.onSurface
-	val inactiveTextColor = cs.onSurfaceVariant.copy(alpha = 0.78f)
+	val indicatorColor = cs.primary
+	val dividerColor = cs.outlineVariant.copy(alpha = 0.55f)
+	val activeTextColor = cs.primary
+	val inactiveTextColor = cs.onSurfaceVariant.copy(alpha = 0.8f)
 	val baseTextStyle = MaterialTheme.typography.titleSmall
 	val tabTextStyle = remember(baseTextStyle) {
 		baseTextStyle.copy(fontWeight = FontWeight.Medium)
 	}
 
-	val topInsetPx = with(density) { 6.dp.toPx() }
-	val topRadiusPx = with(density) { 12.dp.toPx() }
-	val bottomFilletPx = with(density) { 10.dp.toPx() }
-	val strokePx = with(density) { 1.dp.toPx() }
+	val indicatorHeightPx = with(density) { 3.dp.toPx() }
+	val indicatorRadiusPx = with(density) { 3.dp.toPx() }
+	val minIndicatorWidthPx = with(density) { 24.dp.toPx() }
+	val dividerHeightPx = with(density) { 1.dp.toPx() }
 	val edgeFadePx = with(density) { 24.dp.toPx() }
-	val sidePadPx = with(density) { 14.dp.roundToPx() }
-	val fillPath = remember { Path() }
-	val borderPath = remember { Path() }
+	val sidePadPx = with(density) { 8.dp.roundToPx() }
+	val tabHorizontalPadPx = with(density) { 14.dp.toPx() }
+	val indicatorPath = remember { Path() }
 
 	LaunchedEffect(selectedIndex, items.size) {
 		if (selectedIndex in tabLefts.indices && scrollState.viewportSize > 0) {
@@ -207,7 +207,7 @@ private fun DockedShelfCategoryTabs(
 	BoxWithConstraints(
 		modifier = Modifier
 			.fillMaxWidth()
-			.height(46.dp)
+			.height(44.dp)
 			.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
 			.drawWithContent {
 				drawContent()
@@ -242,84 +242,64 @@ private fun DockedShelfCategoryTabs(
 		Layout(
 			modifier = Modifier
 				.fillMaxWidth()
-				.height(46.dp)
+				.height(44.dp)
 				.horizontalScroll(scrollState)
 				.drawBehind {
+					// 1. Subtle bottom hairline divider spanning full width
+					drawRect(
+						color = dividerColor,
+						topLeft = Offset(0f, size.height - dividerHeightPx),
+						size = Size(size.width, dividerHeightPx),
+					)
+
 					if (items.isEmpty()) return@drawBehind
 					val maxIdx = (items.size - 1).coerceAtLeast(0)
 					val pos = pagerPositionProvider().coerceIn(0f, maxIdx.toFloat())
 					val i0 = floor(pos).toInt().coerceIn(0, maxIdx)
 					val i1 = ceil(pos).toInt().coerceIn(0, maxIdx)
 					val frac = pos - i0
-					val l0 = tabLefts[i0].toFloat()
-					val l1 = tabLefts[i1].toFloat()
+
 					val w0 = tabWidths[i0].toFloat()
 					val w1 = tabWidths[i1].toFloat()
 					if (w0 <= 0f || w1 <= 0f) return@drawBehind
 
-					val rawLeft = l0 + (l1 - l0) * frac
-					val drawW = w0 + (w1 - w0) * frac
-					val tabLeft = if (layoutDirection == LayoutDirection.Rtl) {
+					val indW0 = (if (textWidths[i0] > 0) textWidths[i0].toFloat() else (w0 - tabHorizontalPadPx * 2f))
+						.coerceIn(minIndicatorWidthPx, w0)
+					val indW1 = (if (textWidths[i1] > 0) textWidths[i1].toFloat() else (w1 - tabHorizontalPadPx * 2f))
+						.coerceIn(minIndicatorWidthPx, w1)
+
+					val c0 = tabLefts[i0].toFloat() + w0 * 0.5f
+					val c1 = tabLefts[i1].toFloat() + w1 * 0.5f
+					val rawCenter = c0 + (c1 - c0) * frac
+					val drawW = indW0 + (indW1 - indW0) * frac
+					val rawLeft = rawCenter - drawW * 0.5f
+					val indLeft = if (layoutDirection == LayoutDirection.Rtl) {
 						size.width - rawLeft - drawW
 					} else {
 						rawLeft
 					}
-					val tabRight = tabLeft + drawW
-					val bottomY = size.height
-					val strokeY = bottomY - strokePx * 0.5f
-					val topY = topInsetPx.coerceAtMost(bottomY - 4f)
-					val rTop = topRadiusPx.coerceAtMost((drawW * 0.45f).coerceAtLeast(1f))
-					val availH = (bottomY - topY - rTop).coerceAtLeast(0f)
-					val rBotL = bottomFilletPx.coerceAtMost(availH).coerceAtMost(tabLeft.coerceAtLeast(0f))
-					val rBotR = bottomFilletPx.coerceAtMost(availH).coerceAtMost((size.width - tabRight).coerceAtLeast(0f))
+					val indBottom = size.height - dividerHeightPx
+					val indTop = (indBottom - indicatorHeightPx).coerceAtLeast(0f)
 
-					// 1. Fill raised folder tab (merges seamlessly into the grid surface below)
-					fillPath.reset()
-					fillPath.moveTo(tabLeft - rBotL, bottomY)
-					fillPath.quadraticTo(tabLeft, bottomY, tabLeft, bottomY - rBotL)
-					fillPath.lineTo(tabLeft, topY + rTop)
-					fillPath.quadraticTo(tabLeft, topY, tabLeft + rTop, topY)
-					fillPath.lineTo(tabRight - rTop, topY)
-					fillPath.quadraticTo(tabRight, topY, tabRight, topY + rTop)
-					fillPath.lineTo(tabRight, bottomY - rBotR)
-					fillPath.quadraticTo(tabRight, bottomY, tabRight + rBotR, bottomY)
-					fillPath.close()
-					drawPath(path = fillPath, color = tabFillColor)
-
-					// 2. Continuous hairline border: baseline -> concave fillet -> tab top -> concave fillet -> baseline
-					borderPath.reset()
-					borderPath.moveTo(0f, strokeY)
-					if (tabLeft - rBotL > 0f) {
-						borderPath.lineTo(tabLeft - rBotL, strokeY)
-					}
-					borderPath.quadraticTo(tabLeft, strokeY, tabLeft, strokeY - rBotL)
-					borderPath.lineTo(tabLeft, topY + rTop)
-					borderPath.quadraticTo(tabLeft, topY, tabLeft + rTop, topY)
-					borderPath.lineTo(tabRight - rTop, topY)
-					borderPath.quadraticTo(tabRight, topY, tabRight, topY + rTop)
-					borderPath.lineTo(tabRight, strokeY - rBotR)
-					borderPath.quadraticTo(tabRight, strokeY, tabRight + rBotR, strokeY)
-					if (tabRight + rBotR < size.width) {
-						borderPath.lineTo(size.width, strokeY)
-					}
-					drawPath(
-						path = borderPath,
-						color = strokeColor,
-						style = Stroke(
-							width = strokePx,
-							cap = StrokeCap.Round,
-							join = StrokeJoin.Round,
+					// 2. M3E top-rounded primary indicator matched to label width
+					indicatorPath.reset()
+					indicatorPath.addRoundRect(
+						RoundRect(
+							rect = Rect(indLeft, indTop, indLeft + drawW, indBottom),
+							topLeft = CornerRadius(indicatorRadiusPx, indicatorRadiusPx),
+							topRight = CornerRadius(indicatorRadiusPx, indicatorRadiusPx),
+							bottomRight = CornerRadius.Zero,
+							bottomLeft = CornerRadius.Zero,
 						),
 					)
+					drawPath(path = indicatorPath, color = indicatorColor)
 				},
 			content = {
 				items.forEachIndexed { index, item ->
 					Box(
 						contentAlignment = Alignment.Center,
 						modifier = Modifier
-							.padding(top = 6.dp)
-							.heightIn(min = 40.dp)
-							.widthIn(min = 52.dp)
+							.heightIn(min = 44.dp)
 							.combinedClickable(
 								enabled = enabled,
 								interactionSource = interactionSources[index],
@@ -339,7 +319,7 @@ private fun DockedShelfCategoryTabs(
 									}
 								},
 							)
-							.padding(horizontal = 18.dp),
+							.padding(horizontal = 14.dp),
 					) {
 						BasicText(
 							text = labels[index],
@@ -347,6 +327,9 @@ private fun DockedShelfCategoryTabs(
 							color = {
 								val progress = (1f - abs(pagerPositionProvider() - index)).coerceIn(0f, 1f)
 								lerp(inactiveTextColor, activeTextColor, progress)
+							},
+							onTextLayout = { layoutResult ->
+								textWidths[index] = layoutResult.size.width
 							},
 							maxLines = 1,
 							softWrap = false,

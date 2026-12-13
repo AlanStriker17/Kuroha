@@ -23,7 +23,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.color.MaterialColors
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
@@ -122,7 +121,6 @@ class FavouritesContainerFragment : BaseFragment<FragmentLibraryContainerBinding
 		actionModeDelegate.addListener(this)
 		viewModel.categories.observe(viewLifecycleOwner, pagerAdapter)
 		viewModel.isEmpty.observe(viewLifecycleOwner, ::onEmptyStateChanged)
-		viewModel.isPillTabsEnabled.observe(viewLifecycleOwner, ::onTabStyleChanged)
 		addMenuProvider(FavouritesContainerMenuProvider(router, this, viewModel))
 		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(binding.pager))
 	}
@@ -184,20 +182,6 @@ class FavouritesContainerFragment : BaseFragment<FragmentLibraryContainerBinding
 			pager.isGone = isEmpty
 			tabs.isGone = isEmpty
 			stubEmpty.isVisible = isEmpty
-		}
-	}
-
-	private fun onTabStyleChanged(usePillTabs: Boolean) {
-		val pager = viewBinding?.pager ?: return
-		if (usePillTabs) {
-			pager.background = null
-		} else {
-			pager.setBackgroundColor(
-				MaterialColors.getColor(
-					pager,
-					com.google.android.material.R.attr.colorSurfaceContainerLow,
-				),
-			)
 		}
 	}
 
