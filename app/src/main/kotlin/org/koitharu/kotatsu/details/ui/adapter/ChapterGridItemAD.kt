@@ -1,7 +1,7 @@
 package org.koitharu.kotatsu.details.ui.adapter
 
 import android.content.res.ColorStateList
-import android.graphics.Typeface
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.isVisible
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
@@ -27,7 +27,8 @@ fun chapterGridItemAD(
 	AdapterDelegateClickListenerAdapter(this, clickListener).attach(itemView)
 	val isExpressive = context.getThemeResId(R.attr.detailsChapterGridItemStyle, 0) ==
 		R.style.Widget_Kotatsu_Details_ChapterGridCard_Expressive
-	val titleTypeface = binding.textViewTitle.typeface
+	val fontRegular = ResourcesCompat.getFont(context, R.font.google_sans_regular)
+	val fontMedium = ResourcesCompat.getFont(context, R.font.google_sans_medium)
 
 	val expressiveColors = if (isExpressive) {
 		binding.imageViewNew.imageTintList = ColorStateList.valueOf(
@@ -68,17 +69,14 @@ fun chapterGridItemAD(
 				item.isUnread -> 2
 				else -> 3
 			}
-			val isBold = item.isCurrent || item.isNew
-			val visualKey = (stateIndex shl 1) or (if (isBold) 1 else 0)
+			val isEmphasized = item.isCurrent || item.isNew
+			val visualKey = (stateIndex shl 1) or (if (isEmphasized) 1 else 0)
 			if (lastVisualState != visualKey) {
 				lastVisualState = visualKey
 				val (containerColor, contentColor, tint) = expressiveColors[stateIndex]
 				binding.root.setCardBackgroundColor(containerColor)
 				binding.textViewTitle.setTextColor(contentColor)
-				binding.textViewTitle.setTypeface(
-					titleTypeface,
-					if (isBold) Typeface.BOLD else Typeface.NORMAL,
-				)
+				binding.textViewTitle.typeface = if (isEmphasized) fontMedium else fontRegular
 				binding.imageViewCurrent.imageTintList = tint
 				binding.imageViewBookmarked.imageTintList = tint
 				binding.imageViewDownloaded.imageTintList = tint
@@ -94,17 +92,17 @@ fun chapterGridItemAD(
 				when (visualKey) {
 					0 -> {
 						binding.textViewTitle.setTextColor(textColorPrimary)
-						binding.textViewTitle.setTypeface(titleTypeface, Typeface.BOLD)
+						binding.textViewTitle.typeface = fontMedium
 					}
 
 					1 -> {
 						binding.textViewTitle.setTextColor(textColorPrimary)
-						binding.textViewTitle.setTypeface(titleTypeface, Typeface.NORMAL)
+						binding.textViewTitle.typeface = fontRegular
 					}
 
 					else -> {
 						binding.textViewTitle.setTextColor(textColorHint)
-						binding.textViewTitle.setTypeface(titleTypeface, Typeface.NORMAL)
+						binding.textViewTitle.typeface = fontRegular
 					}
 				}
 			}

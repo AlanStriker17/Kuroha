@@ -3,6 +3,9 @@ package org.koitharu.kotatsu.discover.data
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -34,6 +37,7 @@ class AniListDiscoverClient @Inject constructor(
 ) {
 
 	private val pageCache = ConcurrentHashMap<String, CachedList>()
+	private val rateLimiter = Semaphore(MAX_CONCURRENT_REQUESTS)
 
 	fun invalidate() {
 		pageCache.clear()
@@ -95,9 +99,18 @@ class AniListDiscoverClient @Inject constructor(
 			put("perPage", clampedPerPage)
 			put("sort", JSONArray().put(sort))
 			when (type) {
-				ContentType.MANGA -> put("country", "JP")
-				ContentType.MANHWA -> put("country", "KR")
-				ContentType.MANHUA -> put("country", "CN")
+				ContentType.MANGA -> {
+					put("country", "JP")
+					put("format", "MANGA")
+				}
+				ContentType.MANHWA -> {
+					put("country", "KR")
+					put("format", "MANGA")
+				}
+				ContentType.MANHUA -> {
+					put("country", "CN")
+					put("format", "MANGA")
+				}
 				ContentType.ONE_SHOT -> put("format", "ONE_SHOT")
 				else -> Unit
 			}
@@ -128,10 +141,11 @@ class AniListDiscoverClient @Inject constructor(
 
 	suspend fun fetchRecommendations(
 		title: String,
+		type: ContentType? = null,
 		perPage: Int = 18,
 		force: Boolean = false,
 	): List<Manga> {
-		val key = "rec|${title.lowercase()}|$perPage"
+		val key = "rec|${title.lowercase()}|${type?.name}|$perPage"
 		if (!force) {
 			pageCache[key]?.takeIf { it.isFresh() }?.let { return it.items }
 		}
@@ -153,7 +167,10 @@ class AniListDiscoverClient @Inject constructor(
 				for (i in 0 until nodes.length()) {
 					val rec = nodes.optJSONObject(i)?.optJSONObject("mediaRecommendation") ?: continue
 					if (rec.optBoolean("isAdult", false)) continue
-					if (rec.optString("format") == "NOVEL") continue
+					val format = rec.optString("format")
+					if (format == "NOVEL") continue
+					if (rec.optString("status") == "NOT_YET_RELEASED") continue
+					if (type != null && !matchesRequestedType(rec, type)) continue
 					rec.toManga()?.let(::add)
 				}
 			}
@@ -164,17 +181,50 @@ class AniListDiscoverClient @Inject constructor(
 		return list
 	}
 
+	private fun matchesRequestedType(rec: JSONObject, type: ContentType): Boolean {
+		val format = rec.optString("format")
+		val country = rec.optString("countryOfOrigin")
+		return when (type) {
+			ContentType.MANGA -> country == "JP" && format != "ONE_SHOT"
+			ContentType.MANHWA -> country == "KR" && format != "ONE_SHOT"
+			ContentType.MANHUA -> country == "CN" && format != "ONE_SHOT"
+			ContentType.ONE_SHOT -> format == "ONE_SHOT"
+			else -> true
+		}
+	}
+
 	private suspend fun executeQuery(
 		payload: JSONObject,
 		parse: (JSONObject) -> List<Manga>,
 	): List<Manga> = runCatchingCancellable {
-		val request = Request.Builder()
-			.url(ENDPOINT)
-			.post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
-			.header("Accept", "application/json")
-			.build()
-		val json = okHttp.newCall(request).await().parseJson()
-		parse(json)
+		val bodyString = payload.toString()
+		for (attempt in 0..MAX_RATE_LIMIT_RETRIES) {
+			var retryDelayMs = 0L
+			val parsed = rateLimiter.withPermit {
+				val request = Request.Builder()
+					.url(ENDPOINT)
+					.post(bodyString.toRequestBody(JSON_MEDIA_TYPE))
+					.header("Accept", "application/json")
+					.build()
+				val response = okHttp.newCall(request).await()
+				if (response.code == 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+					val retryAfterSec = response.header("Retry-After")?.toLongOrNull()
+					retryDelayMs = ((retryAfterSec ?: 1L) * 1000L + 300L).coerceIn(600L, 3_000L)
+					response.close()
+					null
+				} else {
+					val json = response.parseJson()
+					parse(json)
+				}
+			}
+			if (parsed != null) {
+				return@runCatchingCancellable parsed
+			}
+			if (retryDelayMs > 0L) {
+				delay(retryDelayMs)
+			}
+		}
+		emptyList()
 	}.onFailure {
 		it.printStackTraceDebug()
 	}.getOrDefault(emptyList())
@@ -254,6 +304,8 @@ class AniListDiscoverClient @Inject constructor(
 		private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 		private const val CACHE_TTL_MS = 15 * 60_000L
 		private const val MAX_PER_PAGE = 50
+		private const val MAX_CONCURRENT_REQUESTS = 2
+		private const val MAX_RATE_LIMIT_RETRIES = 2
 		private const val ANILIST_ID_OFFSET = 9_100_000_000L
 		private val HTML_TAG_REGEX = Regex("<[^>]+>")
 
@@ -277,6 +329,7 @@ class AniListDiscoverClient @Inject constructor(
 		private const val MEDIA_FIELDS = """
 			id
 			format
+			countryOfOrigin
 			status
 			isAdult
 			averageScore
@@ -295,6 +348,7 @@ class AniListDiscoverClient @Inject constructor(
 						type: MANGA,
 						isAdult: false,
 						format_not: NOVEL,
+						status_not: NOT_YET_RELEASED,
 						sort: ${'$'}sort,
 						countryOfOrigin: ${'$'}country,
 						format: ${'$'}format,

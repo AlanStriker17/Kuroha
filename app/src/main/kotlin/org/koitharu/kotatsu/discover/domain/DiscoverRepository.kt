@@ -102,9 +102,10 @@ class DiscoverRepository @Inject constructor(
 		emit(DiscoverSection(items, isFinal = true))
 	}
 
-	fun observeLike(seed: Manga, force: Boolean): Flow<DiscoverSection> = flow {
+	fun observeLike(seed: Manga, type: ContentType?, force: Boolean): Flow<DiscoverSection> = flow {
 		val items = anilist.fetchRecommendations(
 			title = seed.title,
+			type = type,
 			perPage = ROW_SIZE,
 			force = force,
 		).applyReaderFilters()
@@ -126,35 +127,62 @@ class DiscoverRepository @Inject constructor(
 			DiscoverWindow.MONTH -> "SCORE_DESC"
 		}
 		val genres = listOfNotNull(filter.genre)
-		val items = anilist.fetchMediaPages(
+		var items = anilist.fetchMediaPages(
 			sort = sort,
 			type = filter.type,
 			genres = genres,
 			count = TOP_SIZE,
 			force = force,
 		).applyReaderFilters(excludeKnown = false)
+		if (items.isEmpty() && sort != "POPULARITY_DESC") {
+			items = anilist.fetchMediaPages(
+				sort = "POPULARITY_DESC",
+				type = filter.type,
+				genres = genres,
+				count = TOP_SIZE,
+				force = force,
+			).applyReaderFilters(excludeKnown = false)
+		}
 		emit(DiscoverSection(items, isFinal = true))
 	}
 
 	fun observeNewFinds(filter: DiscoverFilter, force: Boolean): Flow<DiscoverSection> = flow {
 		val genres = listOfNotNull(filter.genre)
-		val items = anilist.fetchMedia(
+		var items = anilist.fetchMedia(
 			sort = "START_DATE_DESC",
 			type = filter.type,
 			genres = genres,
 			perPage = ROW_SIZE,
 			force = force,
 		).applyReaderFilters()
+		if (items.isEmpty()) {
+			items = anilist.fetchMedia(
+				sort = "POPULARITY_DESC",
+				type = filter.type,
+				genres = genres,
+				perPage = ROW_SIZE,
+				force = force,
+			).applyReaderFilters()
+		}
 		emit(DiscoverSection(items, isFinal = true))
 	}
 
-	suspend fun getForYou(filter: DiscoverFilter): List<Manga> {
+	suspend fun getForYou(filter: DiscoverFilter, force: Boolean = false): List<Manga> {
 		if (filter.genre != null) {
-			return anilist.fetchMedia(
+			val trending = anilist.fetchMedia(
 				sort = "TRENDING_DESC",
 				type = filter.type,
 				genres = listOf(filter.genre),
 				perPage = ROW_SIZE,
+				force = force,
+			).applyReaderFilters()
+			if (trending.isNotEmpty()) return trending
+			return anilist.fetchMedia(
+				sort = "POPULARITY_DESC",
+				type = filter.type,
+				genres = listOf(filter.genre),
+				perPage = ROW_SIZE,
+				force = force,
 			).applyReaderFilters()
 		}
 		val own = runCatchingCancellable { profiles.get().taste }.getOrDefault(emptyMap())
@@ -168,11 +196,20 @@ class DiscoverRepository @Inject constructor(
 			.distinct()
 			.take(FOR_YOU_GENRES)
 		if (topGenres.size <= 1) {
-			return anilist.fetchMedia(
+			val trending = anilist.fetchMedia(
 				sort = "TRENDING_DESC",
 				type = filter.type,
 				genres = topGenres,
 				perPage = ROW_SIZE,
+				force = force,
+			).applyReaderFilters()
+			if (trending.isNotEmpty()) return trending
+			return anilist.fetchMedia(
+				sort = "POPULARITY_DESC",
+				type = filter.type,
+				genres = topGenres,
+				perPage = ROW_SIZE,
+				force = force,
 			).applyReaderFilters()
 		}
 		val lists = coroutineScope {
@@ -183,13 +220,22 @@ class DiscoverRepository @Inject constructor(
 						type = filter.type,
 						genres = listOf(genre),
 						perPage = FOR_YOU_PER_GENRE,
+						force = force,
 					)
 				}
 			}.awaitAll()
 		}
-		return DiscoverRanking.interleave(lists)
+		val merged = DiscoverRanking.interleave(lists)
 			.distinctBy { DiscoverRanking.titleKey(it.title) }
 			.applyReaderFilters()
+		if (merged.isNotEmpty()) return merged
+		return anilist.fetchMedia(
+			sort = "POPULARITY_DESC",
+			type = filter.type,
+			genres = emptyList(),
+			perPage = ROW_SIZE,
+			force = force,
+		).applyReaderFilters()
 	}
 
 	/**

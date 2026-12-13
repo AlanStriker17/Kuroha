@@ -29,6 +29,7 @@ import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.BaseActivityEntryPoint
 import org.koitharu.kotatsu.core.ui.util.ActionModeDelegate
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import com.google.android.material.R as materialR
 
 abstract class BaseAdaptiveSheet<B : ViewBinding> : AppCompatDialogFragment(),
@@ -98,7 +99,11 @@ abstract class BaseAdaptiveSheet<B : ViewBinding> : AppCompatDialogFragment(),
 		} else {
 			BottomSheetDialogImpl(context, theme)
 		}
-		actionModeDelegate = ActionModeDelegate().also {
+		actionModeDelegate = ActionModeDelegate(
+			backgroundColorResolver = {
+				(activity ?: context).getThemeColor(materialR.attr.colorSurfaceContainerLow)
+			},
+		).also {
 			dialog.onBackPressedDispatcher.addCallback(it)
 		}
 		return dialog

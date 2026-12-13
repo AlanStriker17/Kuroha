@@ -2,16 +2,21 @@ package org.koitharu.kotatsu.core.ui.util
 
 import android.annotation.SuppressLint
 import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.ActionBarContextView
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import org.koitharu.kotatsu.R
@@ -207,6 +212,27 @@ class ActionModeDelegate(
 		// Wrap the close "X" in a tonal circle to match the back buttons in the rest of the app.
 		findViewById<ImageView?>(androidx.appcompat.R.id.action_mode_close_button)
 			?.applyTonalIconButtonStyle()
+		// Center the selection count vertically and apply Google Sans Flex consistently.
+		findViewById<TextView?>(androidx.appcompat.R.id.action_bar_subtitle)?.apply {
+			typeface = ResourcesCompat.getFont(context, R.font.google_sans_regular)
+			includeFontPadding = false
+			if (text.isNullOrEmpty() && isVisible) {
+				isVisible = false
+			}
+		}
+		findViewById<TextView?>(androidx.appcompat.R.id.action_bar_title)?.apply {
+			typeface = ResourcesCompat.getFont(context, R.font.google_sans_medium)
+			includeFontPadding = false
+			gravity = Gravity.CENTER_VERTICAL
+			(parent as? LinearLayout)?.let { titleParent ->
+				titleParent.gravity = Gravity.CENTER_VERTICAL
+				val lp = titleParent.layoutParams
+				if (lp != null && lp.height != ViewGroup.LayoutParams.MATCH_PARENT) {
+					lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+					titleParent.layoutParams = lp
+				}
+			}
+		}
 		// Group the selection actions into the same tonal pill used by the regular top bars.
 		if (installLayoutHooks) {
 			applyTonalActionMenuStyle()

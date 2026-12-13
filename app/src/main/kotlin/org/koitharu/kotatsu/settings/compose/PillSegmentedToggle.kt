@@ -61,6 +61,7 @@ fun <T> PillSegmentedToggle(
 	onSelect: (T) -> Unit,
 	modifier: Modifier = Modifier,
 	scrollable: Boolean = false,
+	fillWidth: Boolean = true,
 ) {
 	if (options.isEmpty()) return
 	val cs = MaterialTheme.colorScheme
@@ -79,10 +80,11 @@ fun <T> PillSegmentedToggle(
 		)
 	}
 
-	val trackModifier = if (scrollable) {
-		modifier.horizontalScroll(rememberScrollState())
-	} else {
-		modifier.fillMaxWidth()
+	val expandEqual = !scrollable && fillWidth
+	val trackModifier = when {
+		scrollable -> modifier.horizontalScroll(rememberScrollState())
+		fillWidth -> modifier.fillMaxWidth()
+		else -> modifier
 	}
 
 	Surface(
@@ -92,7 +94,7 @@ fun <T> PillSegmentedToggle(
 	) {
 		Layout(
 			modifier = Modifier
-				.then(if (scrollable) Modifier else Modifier.fillMaxWidth())
+				.then(if (expandEqual) Modifier.fillMaxWidth() else Modifier)
 				.padding(3.dp)
 				.drawBehind {
 					if (options.isEmpty()) return@drawBehind
@@ -147,7 +149,7 @@ fun <T> PillSegmentedToggle(
 									onSelect(value)
 								}
 							}
-							.padding(horizontal = if (scrollable) 16.dp else 12.dp, vertical = 8.dp),
+							.padding(horizontal = if (expandEqual) 12.dp else 16.dp, vertical = 8.dp),
 					) {
 						Text(
 							text = label,
@@ -166,7 +168,7 @@ fun <T> PillSegmentedToggle(
 			if (count == 0) {
 				return@Layout layout(0, 0) {}
 			}
-			val placeables = if (!scrollable && constraints.hasBoundedWidth) {
+			val placeables = if (expandEqual && constraints.hasBoundedWidth) {
 				val baseW = constraints.maxWidth / count
 				val rem = constraints.maxWidth - baseW * count
 				measurables.mapIndexed { idx, m ->
@@ -191,7 +193,7 @@ fun <T> PillSegmentedToggle(
 				tabWidths[idx] = p.width
 				x += p.width
 			}
-			val totalWidth = if (!scrollable && constraints.hasBoundedWidth) {
+			val totalWidth = if (expandEqual && constraints.hasBoundedWidth) {
 				constraints.maxWidth
 			} else {
 				x

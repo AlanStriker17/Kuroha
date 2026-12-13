@@ -1,9 +1,9 @@
 package org.koitharu.kotatsu.details.ui.adapter
 
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.isVisible
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
@@ -39,6 +39,8 @@ fun chapterListItemAD(
 	val textColorPrimary = context.getThemeColorStateList(android.R.attr.textColorPrimary)
 	val textColorSecondary = context.getThemeColorStateList(materialR.attr.colorOnSurfaceVariant)
 	val textColorHint = context.getThemeColorStateList(android.R.attr.textColorHint)
+	val fontRegular = ResourcesCompat.getFont(context, R.font.google_sans_regular)
+	val fontMedium = ResourcesCompat.getFont(context, R.font.google_sans_medium)
 	val iconNew = ContextCompat.getDrawable(context, R.drawable.ic_new)
 	val currentIndicatorDrawable = GradientDrawable().apply {
 		shape = GradientDrawable.RECTANGLE
@@ -73,8 +75,8 @@ fun chapterListItemAD(
 					}
 					binding.textViewTitle.setTextColor(accent)
 					binding.textViewDescription.setTextColor(accent)
-					binding.textViewTitle.typeface = Typeface.DEFAULT_BOLD
-					binding.textViewDescription.typeface = Typeface.DEFAULT_BOLD
+					binding.textViewTitle.typeface = fontMedium
+					binding.textViewDescription.typeface = fontMedium
 					binding.textViewTitle.textSize = 16.5f
 				}
 			}
@@ -88,8 +90,8 @@ fun chapterListItemAD(
 					binding.viewCurrentIndicator.isVisible = false
 					binding.textViewTitle.setTextColor(textColorPrimary)
 					binding.textViewDescription.setTextColor(textColorSecondary)
-					binding.textViewTitle.typeface = Typeface.DEFAULT
-					binding.textViewDescription.typeface = Typeface.DEFAULT
+					binding.textViewTitle.typeface = fontRegular
+					binding.textViewDescription.typeface = fontRegular
 					binding.textViewTitle.textSize = 15.5f
 				}
 				val targetStart = if (item.isNew) iconNew else null
@@ -110,8 +112,8 @@ fun chapterListItemAD(
 					}
 					binding.textViewTitle.setTextColor(textColorHint)
 					binding.textViewDescription.setTextColor(textColorHint)
-					binding.textViewTitle.typeface = Typeface.DEFAULT
-					binding.textViewDescription.typeface = Typeface.DEFAULT
+					binding.textViewTitle.typeface = fontRegular
+					binding.textViewDescription.typeface = fontRegular
 					binding.textViewTitle.textSize = 15.5f
 				}
 			}

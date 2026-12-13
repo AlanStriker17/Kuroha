@@ -122,26 +122,36 @@ class DiscoverViewModel @Inject constructor(
 		.distinctUntilChanged { old, new -> old === new }
 		.shared()
 
+	private val settledFilter: Flow<DiscoverFilter> = filter
+		.debounce { if (it == DiscoverFilter()) 0L else FILTER_DEBOUNCE_MS }
+		.distinctUntilChanged()
+		.shared()
+
 	private val isNewTopRefresh = refreshGate()
 
-	private val top: Flow<DiscoverSection> = combine(window, filter, refreshes, ::Triple)
+	private val top: Flow<DiscoverSection> = combine(window, settledFilter, refreshes, ::Triple)
 		.flatMapLatest { (window, filter, refresh) -> repository.observeTop(window, filter, isNewTopRefresh(refresh)).loading() }
 		.shared()
 
 	private val isNewFindsRefresh = refreshGate()
 
-	private val newFinds: Flow<DiscoverSection> = combine(filter, refreshes, ::Pair)
+	private val newFinds: Flow<DiscoverSection> = combine(settledFilter, refreshes, ::Pair)
 		.flatMapLatest { (filter, refresh) -> repository.observeNewFinds(filter, isNewFindsRefresh(refresh)).loading() }
 		.shared()
 
-	private val forYou: Flow<List<Manga>> = combine(filter, refreshes, ::Pair)
-		.flatMapLatest { (filter, _) -> flow { emit(repository.getForYou(filter)) } }
+	private val isNewForYouRefresh = refreshGate()
+
+	private val forYou: Flow<DiscoverSection> = combine(settledFilter, refreshes, ::Pair)
+		.flatMapLatest { (filter, refresh) ->
+			val force = isNewForYouRefresh(refresh)
+			flow { emit(DiscoverSection(repository.getForYou(filter, force), isFinal = true)) }.loading()
+		}
 		.shared()
 
 	/** The rows of what the reader keeps coming back to. A genre picked up top already says what to show. */
 	private val isNewCategoryRefresh = refreshGate()
 
-	private val categoryRows: Flow<List<Pair<ReaderCategory, DiscoverSection>>> = combine(filter, refreshes, ::Pair)
+	private val categoryRows: Flow<List<Pair<ReaderCategory, DiscoverSection>>> = combine(settledFilter, refreshes, ::Pair)
 		.flatMapLatest { (filter, refresh) ->
 			val force = isNewCategoryRefresh(refresh)
 			repository.observeCategories().flatMapLatest { categories ->
@@ -161,7 +171,7 @@ class DiscoverViewModel @Inject constructor(
 	/** "Because you read" rows. They appear when they are ready, as there may turn out to be nothing to show. */
 	private val isNewLikeRefresh = refreshGate()
 
-	private val likeRows: Flow<List<Pair<Manga, DiscoverSection>>> = combine(filter, refreshes, ::Pair)
+	private val likeRows: Flow<List<Pair<Manga, DiscoverSection>>> = combine(settledFilter, refreshes, ::Pair)
 		.flatMapLatest { (filter, refresh) ->
 			val force = isNewLikeRefresh(refresh)
 			flow { emit(repository.getLikeSeeds()) }.flatMapLatest { seeds ->
@@ -170,12 +180,8 @@ class DiscoverViewModel @Inject constructor(
 				} else {
 					combine(
 						seeds.map { seed ->
-							repository.observeLike(seed, force).loading().map { section ->
-								seed to section.copy(
-									manga = section.manga.filter { manga ->
-										DiscoverRanking.matchesType(manga, filter.type, (manga.source.unwrap() as? ParserMangaSource)?.contentType)
-									},
-								)
+							repository.observeLike(seed, filter.type, force).loading().map { section ->
+								seed to section
 							}
 						},
 					) { it.toList() }
@@ -286,7 +292,7 @@ class DiscoverViewModel @Inject constructor(
 	}
 
 	private suspend fun buildForYou(snapshot: ForYouSnapshot): List<ListModel> = buildList {
-		val forYou = snapshot.forYou
+		val forYou = snapshot.forYou.manga
 		val finds = snapshot.finds
 		val rows = snapshot.rows
 		// Each row leaves out what a row above has already shown: repeating a cover wastes the space
@@ -460,14 +466,14 @@ class DiscoverViewModel @Inject constructor(
 
 	private class ForYouSnapshot(
 		val setting: ForYouSetting,
-		val forYou: List<Manga>,
+		val forYou: DiscoverSection,
 		val finds: DiscoverSection,
 		val rows: List<Pair<ReaderCategory, DiscoverSection>>,
 		val likes: List<Pair<Manga, DiscoverSection>>,
 	) {
 		/** Nothing more is on its way, so this is worth drawing right away. */
 		val isSettled: Boolean
-			get() = finds.isFinal && rows.all { (_, section) -> section.isFinal } && likes.all { (_, section) -> section.isFinal }
+			get() = forYou.isFinal && finds.isFinal && rows.all { (_, section) -> section.isFinal } && likes.all { (_, section) -> section.isFinal }
 	}
 
 	private companion object {
@@ -476,6 +482,7 @@ class DiscoverViewModel @Inject constructor(
 		const val PLACEHOLDERS = 9
 		const val KEEP_RUNNING_MS = 0L
 		const val REDRAW_DELAY_MS = 120L
+		const val FILTER_DEBOUNCE_MS = 200L
 		const val MAX_KEPT_MODELS = 1000
 	}
 }

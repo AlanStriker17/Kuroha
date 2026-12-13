@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -383,61 +384,28 @@ private fun DiscoverFilterBar(
 		horizontalArrangement = Arrangement.SpaceBetween,
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		// Left: sleek segmented pill switcher (For you | Top)
-		Surface(
-			shape = CircleShape,
-			color = cs.surfaceContainerHigh,
-		) {
-			Row(
-				modifier = Modifier.padding(3.dp),
-				horizontalArrangement = Arrangement.spacedBy(2.dp),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				DiscoverTab.entries.forEach { tab ->
-					val selected = tab == state.tab
-					val bg by animateColorAsState(
-						targetValue = if (selected) cs.primary else cs.surfaceContainerHigh,
-						label = "tabSegBg",
-					)
-					val fg by animateColorAsState(
-						targetValue = if (selected) cs.onPrimary else cs.onSurfaceVariant,
-						label = "tabSegFg",
-					)
-					Box(
-						modifier = Modifier
-							.clip(CircleShape)
-							.background(bg)
-							.clickable {
-								haptic(HapticEffect.CONFIRM)
-								onSelectTab(tab)
-							}
-							.padding(horizontal = 14.dp, vertical = 7.dp),
-						contentAlignment = Alignment.Center,
-					) {
-						Text(
-							text = stringResource(tab.titleRes),
-							style = MaterialTheme.typography.labelLarge,
-							fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-							color = fg,
-							maxLines = 1,
-						)
-					}
-				}
-			}
-		}
+		// Left: M3E gliding segmented capsule (For you | Top)
+		val tabOptions = DiscoverTab.entries.map { it to stringResource(it.titleRes) }
+		org.koitharu.kotatsu.settings.compose.PillSegmentedToggle(
+			options = tabOptions,
+			selected = state.tab,
+			onSelect = onSelectTab,
+			fillWidth = false,
+		)
 
 		Spacer(Modifier.width(8.dp))
 
-		// Right: compact M3 Filter pill button (+ quick clear when active)
+		// Right: M3E Filter pill button matching the segmented capsule height & surface
 		Row(
 			horizontalArrangement = Arrangement.spacedBy(6.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Surface(
 				shape = CircleShape,
-				color = if (hasActiveFilters) cs.primary else cs.surfaceContainerHigh,
-				contentColor = if (hasActiveFilters) cs.onPrimary else cs.onSurface,
+				color = if (hasActiveFilters) cs.primary else cs.surfaceContainer,
+				contentColor = if (hasActiveFilters) cs.onPrimary else cs.onSurfaceVariant,
 				modifier = Modifier
+					.heightIn(min = 44.dp)
 					.clip(CircleShape)
 					.clickable {
 						haptic(HapticEffect.CONFIRM)
@@ -445,7 +413,7 @@ private fun DiscoverFilterBar(
 					},
 			) {
 				Row(
-					modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+					modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
 					verticalAlignment = Alignment.CenterVertically,
 					horizontalArrangement = Arrangement.spacedBy(6.dp),
 				) {
@@ -457,7 +425,7 @@ private fun DiscoverFilterBar(
 					Text(
 						text = filterLabel,
 						style = MaterialTheme.typography.labelLarge,
-						fontWeight = if (hasActiveFilters) FontWeight.Bold else FontWeight.Medium,
+						fontWeight = FontWeight.SemiBold,
 						maxLines = 1,
 						overflow = TextOverflow.Ellipsis,
 					)
@@ -467,10 +435,10 @@ private fun DiscoverFilterBar(
 			if (hasActiveFilters) {
 				Surface(
 					shape = CircleShape,
-					color = cs.surfaceContainerHighest,
+					color = cs.surfaceContainer,
 					contentColor = cs.onSurfaceVariant,
 					modifier = Modifier
-						.size(34.dp)
+						.size(44.dp)
 						.clip(CircleShape)
 						.clickable {
 							haptic(HapticEffect.CONFIRM)
