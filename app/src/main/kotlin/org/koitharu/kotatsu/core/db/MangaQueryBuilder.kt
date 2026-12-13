@@ -15,6 +15,7 @@ class MangaQueryBuilder(
 	private var groupBy: String? = null
 	private var extraJoins: String? = null
 	private var limit: Int = 0
+	private var offset: Int = 0
 
 	fun filters(options: Collection<ListFilterOption>) = apply {
 		filterOptions = options
@@ -34,6 +35,10 @@ class MangaQueryBuilder(
 
 	fun limit(limit: Int) = apply {
 		this@MangaQueryBuilder.limit = limit
+	}
+
+	fun offset(offset: Int) = apply {
+		this@MangaQueryBuilder.offset = offset
 	}
 
 	fun join(join: String?) = apply {
@@ -96,6 +101,10 @@ class MangaQueryBuilder(
 		if (limit > 0) {
 			append(" LIMIT ")
 			append(limit)
+			if (offset > 0) {
+				append(" OFFSET ")
+				append(offset)
+			}
 		}
 	}.let { SimpleSQLiteQuery(it) }
 

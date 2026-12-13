@@ -90,7 +90,8 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 		filterOptions: Set<ListFilterOption>,
 		limit: Int,
 		searchQuery: String = "",
-	): Flow<List<FavouriteManga>> = observeAll(0L, order, filterOptions, limit, searchQuery)
+		offset: Int = 0,
+	): Flow<List<FavouriteManga>> = observeAll(0L, order, filterOptions, limit, searchQuery, offset)
 
 	@Transaction
 	@Query("SELECT * FROM favourites WHERE deleted_at = 0 ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
@@ -112,6 +113,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 		filterOptions: Set<ListFilterOption>,
 		limit: Int,
 		searchQuery: String = "",
+		offset: Int = 0,
 	): Flow<List<FavouriteManga>> = observeAllImpl(
 		MangaQueryBuilder(TABLE_FAVOURITES, this)
 			.join("LEFT JOIN manga ON favourites.manga_id = manga.manga_id")
@@ -128,6 +130,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 			.groupBy("favourites.manga_id")
 			.orderBy(getOrderBy(order))
 			.limit(limit)
+			.offset(offset)
 			.build(),
 	)
 
