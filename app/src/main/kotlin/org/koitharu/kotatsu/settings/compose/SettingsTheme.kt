@@ -43,49 +43,51 @@ private fun weightOf(weight: Int) = FontVariation.Settings(FontVariation.weight(
 @Composable
 private fun kurohaTypography(family: FontFamily = GoogleSans): Typography = remember(family) {
 	val noPadding = PlatformTextStyle(includeFontPadding = false)
+	// Pixel stock Android 16 Material 3 Expressive Settings scale: balanced Regular (400) and
+	// Medium (500) Google Sans weights without overly bold headers or overly thin row titles.
 	Typography(
 		displayLarge = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Bold,
-			fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.02).sp,
+			fontFamily = family, fontWeight = FontWeight.Normal,
+			fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.25).sp,
 			platformStyle = noPadding,
 		),
 		displayMedium = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Bold,
+			fontFamily = family, fontWeight = FontWeight.Normal,
 			fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		displaySmall = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Bold,
+			fontFamily = family, fontWeight = FontWeight.Normal,
 			fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		headlineLarge = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Bold,
+			fontFamily = family, fontWeight = FontWeight.Medium,
 			fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		headlineMedium = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Bold,
+			fontFamily = family, fontWeight = FontWeight.Medium,
 			fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		headlineSmall = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Bold,
+			fontFamily = family, fontWeight = FontWeight.Medium,
 			fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		titleLarge = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Bold,
+			fontFamily = family, fontWeight = FontWeight.Medium,
 			fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		titleMedium = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Normal,
-			fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.15.sp,
+			fontFamily = family, fontWeight = FontWeight.Medium,
+			fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		titleSmall = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Normal,
+			fontFamily = family, fontWeight = FontWeight.Medium,
 			fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp,
 			platformStyle = noPadding,
 		),
@@ -96,7 +98,7 @@ private fun kurohaTypography(family: FontFamily = GoogleSans): Typography = reme
 		),
 		bodyMedium = TextStyle(
 			fontFamily = family, fontWeight = FontWeight.Normal,
-			fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.25.sp,
+			fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp,
 			platformStyle = noPadding,
 		),
 		bodySmall = TextStyle(
@@ -106,7 +108,7 @@ private fun kurohaTypography(family: FontFamily = GoogleSans): Typography = reme
 		),
 		labelLarge = TextStyle(
 			fontFamily = family, fontWeight = FontWeight.Medium,
-			fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.15.sp,
+			fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp,
 			platformStyle = noPadding,
 		),
 		labelMedium = TextStyle(

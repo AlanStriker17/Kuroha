@@ -261,7 +261,6 @@ private fun UpdateBanner(onClick: () -> Unit) {
 				Text(
 					text = stringResource(R.string.app_update_available),
 					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.SemiBold,
 					color = cs.onPrimaryContainer,
 				)
 				Text(

@@ -380,6 +380,6 @@ private fun textColor(enabled: Boolean): Color {
 
 @Composable
 private fun secondaryTextColor(enabled: Boolean): Color {
-	val base = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+	val base = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
 	return if (enabled) base else base.copy(alpha = 0.38f)
 }

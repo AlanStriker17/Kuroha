@@ -1049,10 +1049,10 @@
 		<item name="collapsedTitleTextAppearance">@style/TextAppearance.Kotatsu.CollapsedTitle</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.CollapsedTitle" parent="TextAppearance.Kotatsu.TitleLarge">
-		<item name="android:fontFamily">@font/google_sans_display_bold</item>
-		<item name="fontFamily">@font/google_sans_display_bold</item>
-		<item name="android:textFontWeight" ns0:targetApi="p">800</item>
-		<item name="android:textStyle">bold</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:textFontWeight" ns0:targetApi="p">500</item>
+		<item name="android:textStyle">normal</item>
 	</style>
 	<style name="Widget.Kotatsu.Button.ExtensionAction" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
 		<item name="backgroundTint">@color/bg_extension_action_button</item>
