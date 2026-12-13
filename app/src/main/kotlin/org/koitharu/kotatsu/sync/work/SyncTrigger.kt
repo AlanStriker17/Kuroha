@@ -1,12 +1,15 @@
 package org.koitharu.kotatsu.sync.work
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.core.util.ext.connectivityManager
@@ -34,9 +37,14 @@ class SyncTrigger @Inject constructor(
 
 	private var foregroundLoop: Job? = null
 
+	private val initialized = AtomicBoolean(false)
+
 	/** Must be called on the main thread. */
 	fun init() {
-		ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+		if (!initialized.compareAndSet(false, true)) return
+		Handler(Looper.getMainLooper()).post {
+			ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+		}
 	}
 
 	override fun onStart(owner: LifecycleOwner) {
