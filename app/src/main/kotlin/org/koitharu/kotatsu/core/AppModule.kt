@@ -37,6 +37,8 @@ import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaAutoResolveCoordinato
 import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler
 import org.koitharu.kotatsu.core.image.AvifImageDecoder
 import org.koitharu.kotatsu.core.image.CbzFetcher
+import org.koitharu.kotatsu.core.image.DebugCompositeEventListener
+import org.koitharu.kotatsu.core.image.DebugImageMetricsListener
 import org.koitharu.kotatsu.core.image.MihonImageFetcher
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.core.image.JxlImageDecoder
@@ -132,7 +134,13 @@ interface AppModule {
 				.decoderCoroutineContext(Dispatchers.IO.limitedParallelism(3))
 				.diskCache(diskCacheFactory)
 				.allowRgb565(context.isLowRamDevice())
-				.eventListener(captchaHandler)
+				.eventListener(
+					if (BuildConfig.DEBUG) {
+						DebugCompositeEventListener(captchaHandler, DebugImageMetricsListener())
+					} else {
+						captchaHandler
+					},
+				)
 				.components {
 					// Must precede OkHttpNetworkFetcherFactory so Mihon-source covers/posters are
 					// fetched through the extension's own HttpSource.client + headers.
