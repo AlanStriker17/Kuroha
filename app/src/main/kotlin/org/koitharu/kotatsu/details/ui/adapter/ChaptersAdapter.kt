@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.details.ui.adapter
 
 import android.content.Context
+import androidx.recyclerview.widget.RecyclerView
 import org.koitharu.kotatsu.core.ui.BaseListAdapter
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.ui.list.fastscroll.FastScroller
@@ -17,9 +18,18 @@ class ChaptersAdapter(
 	private var hasVolumes = false
 
 	init {
+		setHasStableIds(true)
 		addDelegate(ListItemType.HEADER, listHeaderAD(null))
 		addDelegate(ListItemType.CHAPTER_LIST, chapterListItemAD(onItemClickListener))
 		addDelegate(ListItemType.CHAPTER_GRID, chapterGridItemAD(onItemClickListener))
+	}
+
+	override fun getItemId(position: Int): Long {
+		return when (val item = items.getOrNull(position)) {
+			is ChapterListItem -> item.chapter.id
+			is ListHeader -> Long.MIN_VALUE
+			else -> RecyclerView.NO_ID
+		}
 	}
 
 	override suspend fun emit(value: List<ListModel>?) {
