@@ -13,6 +13,7 @@ import androidx.appcompat.view.ActionMode
 import androidx.collection.ArraySet
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import coil3.ImageLoader
@@ -248,7 +249,8 @@ abstract class MangaListFragment :
 			return
 		}
 		val layoutManager = recyclerView.layoutManager ?: return
-		val lastVisible = layoutManager.findLastVisibleItemPosition()
+		val linearLayoutManager = layoutManager as? LinearLayoutManager ?: return
+		val lastVisible = linearLayoutManager.findLastVisibleItemPosition()
 		if (lastVisible == RecyclerView.NO_POSITION || submittedModels.isEmpty()) {
 			return
 		}

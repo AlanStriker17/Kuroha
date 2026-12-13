@@ -218,7 +218,7 @@ open class CoilImageView @JvmOverloads constructor(
 	 * decode region, listener, and target. These do not affect cache keys, so cover prefetch
 	 * requests omit them while bound covers layer them on via this function.
 	 */
-	protected fun ImageRequest.Builder.applyViewOptions() {
+	protected fun ImageRequest.Builder.applyViewOptions(): ImageRequest.Builder {
 		lifecycle(findViewTreeLifecycleOwner())
 		val crossfadeDuration = if (crossfadeDurationFactor > 0f && context.isAnimationsEnabled) {
 			(context.getAnimationDuration(R.integer.config_defaultAnimTime) * crossfadeDurationFactor).toInt()
@@ -243,6 +243,7 @@ open class CoilImageView @JvmOverloads constructor(
 		}
 		listener(this@CoilImageView)
 		target(this@CoilImageView)
+		return this
 	}
 
 	private fun ImageRequest.Builder.setupPlaceholders() {
