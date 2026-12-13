@@ -8,12 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
@@ -46,7 +42,7 @@ fun LibraryLayout(
         TopAppBar(
             title = { Text(title) },
             navigationIcon = {
-                IconButton(onClick = {}) { Icon(ArrowBack, contentDescription = null) }
+                IconButton(onClick = {}) { Text("\u2190", style = MaterialTheme.typography.titleLarge) }
             },
             actions = {
                 SearchBar(
@@ -57,8 +53,8 @@ fun LibraryLayout(
                     onActiveChange = {},
                     placeholder = { Text("Search Library") },
                 ) {}
-                IconButton(onClick = onFilterClick) { Icon(Icons.Default.Menu, contentDescription = null) }
-                IconButton(onClick = onOverflowClick) { Icon(MoreVert, contentDescription = null) }
+                IconButton(onClick = onFilterClick) { Text("Filter", style = MaterialTheme.typography.labelMedium) }
+                IconButton(onClick = onOverflowClick) { Text("\u22EE", style = MaterialTheme.typography.titleLarge) }
             },
         )
         LazyRow(
