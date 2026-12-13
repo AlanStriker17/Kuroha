@@ -2,6 +2,10 @@ package org.koitharu.kotatsu.settings.compose
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -9,25 +13,46 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.R
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Borderless Material 3 Expressive pill-style segmented toggle matching Kuroha's
- * pill navigation & filter toggles (no outlined borders).
+ * Borderless Material 3 Expressive segmented capsule with a spring-animated gliding inner pill
+ * and subtle mid-flight horizontal stretch.
+ *
+ * When [scrollable] is false (default), segments share equal width across [fillMaxWidth].
+ * When [scrollable] is true, each segment sizes to its label and the capsule scrolls horizontally.
  */
 @Composable
 fun <T> PillSegmentedToggle(
@@ -35,53 +60,146 @@ fun <T> PillSegmentedToggle(
 	selected: T,
 	onSelect: (T) -> Unit,
 	modifier: Modifier = Modifier,
+	scrollable: Boolean = false,
 ) {
+	if (options.isEmpty()) return
 	val cs = MaterialTheme.colorScheme
+	val motion = MaterialTheme.motionScheme
+	val haptic = LocalHapticFeedback.current
+	val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+	val animatedPos = remember(options.size) { Animatable(selectedIndex.toFloat()) }
+	val stretchMaxPx = with(LocalDensity.current) { 6.dp.toPx() }
+	val tabLefts = remember(options.size) { IntArray(options.size) }
+	val tabWidths = remember(options.size) { IntArray(options.size) }
+
+	LaunchedEffect(selectedIndex) {
+		animatedPos.animateTo(
+			targetValue = selectedIndex.toFloat(),
+			animationSpec = motion.defaultSpatialSpec(),
+		)
+	}
+
+	val trackModifier = if (scrollable) {
+		modifier.horizontalScroll(rememberScrollState())
+	} else {
+		modifier.fillMaxWidth()
+	}
+
 	Surface(
 		shape = CircleShape,
-		color = cs.surfaceContainerHighest,
-		modifier = modifier.fillMaxWidth(),
+		color = cs.surfaceContainer,
+		modifier = trackModifier,
 	) {
-		Row(
+		Layout(
 			modifier = Modifier
-				.fillMaxWidth()
-				.padding(4.dp),
-			horizontalArrangement = Arrangement.spacedBy(4.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			options.forEach { (value, label) ->
-				val isSelected = value == selected
-				val containerColor by animateColorAsState(
-					targetValue = if (isSelected) cs.primary else Color.Transparent,
-					animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-					label = "pillToggleContainer",
-				)
-				val contentColor by animateColorAsState(
-					targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
-					animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-					label = "pillToggleContent",
-				)
-				Surface(
-					onClick = { onSelect(value) },
-					shape = CircleShape,
-					color = containerColor,
-					contentColor = contentColor,
-					modifier = Modifier
-						.weight(1f)
-						.heightIn(min = 40.dp),
-				) {
+				.then(if (scrollable) Modifier else Modifier.fillMaxWidth())
+				.padding(3.dp)
+				.drawBehind {
+					if (options.isEmpty()) return@drawBehind
+					val maxIdx = (options.size - 1).coerceAtLeast(0)
+					val pos = animatedPos.value.coerceIn(0f, maxIdx.toFloat())
+					val i0 = floor(pos).toInt().coerceIn(0, maxIdx)
+					val i1 = ceil(pos).toInt().coerceIn(0, maxIdx)
+					val frac = pos - i0
+					val l0 = tabLefts[i0].toFloat()
+					val l1 = tabLefts[i1].toFloat()
+					val w0 = tabWidths[i0].toFloat()
+					val w1 = tabWidths[i1].toFloat()
+					if (w0 <= 0f || w1 <= 0f) return@drawBehind
+
+					val baseLeft = l0 + (l1 - l0) * frac
+					val baseWidth = w0 + (w1 - w0) * frac
+					val stretch = sin(frac * PI).toFloat() * stretchMaxPx
+					val rawLeft = (baseLeft - stretch * 0.5f).coerceAtLeast(0f)
+					val drawWidth = (baseWidth + stretch).coerceAtMost(size.width - rawLeft)
+					val drawLeft = if (layoutDirection == LayoutDirection.Rtl) {
+						size.width - rawLeft - drawWidth
+					} else {
+						rawLeft
+					}
+					val r = size.height * 0.5f
+					drawRoundRect(
+						color = cs.primary,
+						topLeft = Offset(drawLeft, 0f),
+						size = Size(drawWidth, size.height),
+						cornerRadius = CornerRadius(r, r),
+					)
+				},
+			content = {
+				options.forEachIndexed { index, (value, label) ->
+					val isSelected = index == selectedIndex
+					val textColor by animateColorAsState(
+						targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+						animationSpec = motion.fastEffectsSpec(),
+						label = "pillToggleTextColor",
+					)
 					Box(
 						contentAlignment = Alignment.Center,
-						modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+						modifier = Modifier
+							.heightIn(min = 38.dp)
+							.clip(CircleShape)
+							.clickable(
+								interactionSource = remember { MutableInteractionSource() },
+								indication = null,
+							) {
+								if (!isSelected) {
+									haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+									onSelect(value)
+								}
+							}
+							.padding(horizontal = if (scrollable) 16.dp else 12.dp, vertical = 8.dp),
 					) {
 						Text(
 							text = label,
 							style = MaterialTheme.typography.labelLarge,
-							fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+							fontWeight = FontWeight.SemiBold,
+							color = textColor,
 							maxLines = 1,
+							softWrap = false,
 							overflow = TextOverflow.Ellipsis,
 						)
 					}
+				}
+			},
+		) { measurables, constraints ->
+			val count = measurables.size
+			if (count == 0) {
+				return@Layout layout(0, 0) {}
+			}
+			val placeables = if (!scrollable && constraints.hasBoundedWidth) {
+				val baseW = constraints.maxWidth / count
+				val rem = constraints.maxWidth - baseW * count
+				measurables.mapIndexed { idx, m ->
+					val w = baseW + if (idx < rem) 1 else 0
+					m.measure(
+						Constraints(
+							minWidth = w,
+							maxWidth = w,
+							minHeight = constraints.minHeight,
+							maxHeight = constraints.maxHeight,
+						),
+					)
+				}
+			} else {
+				val childConstraints = constraints.copy(minWidth = 0)
+				measurables.map { it.measure(childConstraints) }
+			}
+			val height = placeables.maxOfOrNull { it.height } ?: 0
+			var x = 0
+			placeables.forEachIndexed { idx, p ->
+				tabLefts[idx] = x
+				tabWidths[idx] = p.width
+				x += p.width
+			}
+			val totalWidth = if (!scrollable && constraints.hasBoundedWidth) {
+				constraints.maxWidth
+			} else {
+				x
+			}
+			layout(totalWidth, height) {
+				placeables.forEachIndexed { idx, p ->
+					val y = ((height - p.height) * 0.5f).roundToInt()
+					p.placeRelative(tabLefts[idx], y)
 				}
 			}
 		}

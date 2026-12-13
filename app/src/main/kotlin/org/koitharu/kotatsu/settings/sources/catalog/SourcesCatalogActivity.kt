@@ -313,54 +313,19 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 								}
 								page.id to label
 							}
-							if (options.size <= 3) {
-								PillSegmentedToggle(
-									options = options,
-									selected = selectedPageId,
-									onSelect = { pageId ->
-										selectedPageId = pageId
-										viewModel.selectPage(pageId)
-										val idx = pages.indexOfFirst { it.id == pageId }
-										if (idx >= 0 && viewBinding.pager.currentItem != idx) {
-											viewBinding.pager.setCurrentItem(idx, true)
-										}
-									},
-								)
-							} else {
-								Row(
-									horizontalArrangement = Arrangement.spacedBy(8.dp),
-									modifier = Modifier
-										.fillMaxWidth()
-										.horizontalScroll(rememberScrollState()),
-								) {
-									options.forEach { (pageId, label) ->
-										val isSelected = pageId == selectedPageId
-										val cs = MaterialTheme.colorScheme
-										Surface(
-											onClick = {
-												selectedPageId = pageId
-												viewModel.selectPage(pageId)
-												val idx = pages.indexOfFirst { it.id == pageId }
-												if (idx >= 0 && viewBinding.pager.currentItem != idx) {
-													viewBinding.pager.setCurrentItem(idx, true)
-												}
-											},
-											shape = CircleShape,
-											color = if (isSelected) cs.primary else cs.surfaceContainerHigh,
-											contentColor = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
-										) {
-											Text(
-												text = label,
-												style = MaterialTheme.typography.labelLarge,
-												fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-												maxLines = 1,
-												overflow = TextOverflow.Ellipsis,
-												modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-											)
-										}
+							PillSegmentedToggle(
+								options = options,
+								selected = selectedPageId,
+								scrollable = options.size > 3,
+								onSelect = { pageId ->
+									selectedPageId = pageId
+									viewModel.selectPage(pageId)
+									val idx = pages.indexOfFirst { it.id == pageId }
+									if (idx >= 0 && viewBinding.pager.currentItem != idx) {
+										viewBinding.pager.setCurrentItem(idx, true)
 									}
-								}
-							}
+								},
+							)
 						}
 					}
 				}

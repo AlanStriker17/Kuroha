@@ -28,11 +28,12 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.prefs.ColorScheme
 import org.koitharu.kotatsu.core.ui.BaseActivityEntryPoint
+import org.koitharu.kotatsu.core.ui.ThemeSwitchCoverActivity
 import org.koitharu.kotatsu.core.ui.applyUiScale
-import org.koitharu.kotatsu.core.util.ext.applyNightMode
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.settings.compose.KurohaTheme
+import org.koitharu.kotatsu.settings.compose.ThemeModeChoice
 
 @AndroidEntryPoint
 class OnboardingActivity : AppCompatActivity() {
@@ -135,19 +136,33 @@ class OnboardingActivity : AppCompatActivity() {
 					locales = locales,
 					types = types,
 					actions = OnboardingActions(
-						onThemeChange = { mode ->
-							viewModel.setTheme(mode)
-							applyNightMode(mode)
+						onThemeChoiceSelected = { choice ->
+							val targetMode = when (choice) {
+								ThemeModeChoice.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+								ThemeModeChoice.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+								ThemeModeChoice.DARK, ThemeModeChoice.BLACK -> AppCompatDelegate.MODE_NIGHT_YES
+							}
+							val targetAmoled = choice == ThemeModeChoice.BLACK
+							val modeChanged = selectedTheme != targetMode
+							val amoledChanged = isAmoledEnabled != targetAmoled
+							if (modeChanged || amoledChanged) {
+								ThemeSwitchCoverActivity.switchTheme(
+									activity = this@OnboardingActivity,
+									mode = targetMode,
+									needsRecreate = amoledChanged,
+									onBeforeApply = {
+										if (amoledChanged) viewModel.setAmoledTheme(targetAmoled)
+										if (modeChanged) viewModel.setTheme(targetMode)
+									},
+									onRecreate = { recreate() },
+								)
+							}
 						},
 						onColorSchemeChange = { name ->
 							ColorScheme.entries.find { it.name == name }?.let {
 								viewModel.setColorScheme(it)
 								recreate()
 							}
-						},
-						onAmoledChange = { enabled ->
-							viewModel.setAmoledTheme(enabled)
-							recreate()
 						},
 						onSelectDestination = { router.openDirectoriesSettings() },
 						onPermissionInstall = { requestInstallPermission() },

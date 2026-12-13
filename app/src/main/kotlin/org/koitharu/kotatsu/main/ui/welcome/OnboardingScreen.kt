@@ -101,6 +101,8 @@ import org.koitharu.kotatsu.filter.ui.model.FilterProperty
 import org.koitharu.kotatsu.parsers.model.ContentType
 import org.koitharu.kotatsu.settings.compose.ColorSchemePickerRow
 import org.koitharu.kotatsu.settings.compose.PillSegmentedToggle
+import org.koitharu.kotatsu.settings.compose.ThemeModeChoice
+import org.koitharu.kotatsu.settings.compose.ThemeModePickerItem
 import org.koitharu.kotatsu.settings.compose.SettingsSwitch
 import java.util.Locale
 
@@ -143,9 +145,8 @@ data class OnboardingPermissions(
 )
 
 data class OnboardingActions(
-	val onThemeChange: (Int) -> Unit,
+	val onThemeChoiceSelected: (ThemeModeChoice) -> Unit,
 	val onColorSchemeChange: (String) -> Unit,
-	val onAmoledChange: (Boolean) -> Unit,
 	val onSelectDestination: () -> Unit,
 	val onPermissionInstall: () -> Unit,
 	val onPermissionNotifications: () -> Unit,
@@ -633,29 +634,23 @@ private fun AppearanceSlide(
 		modifier = Modifier.fillMaxWidth(),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 	) {
-		Surface(
-			shape = CARD_SHAPE,
-			color = MaterialTheme.colorScheme.surfaceContainerLow,
-			modifier = Modifier.fillMaxWidth(),
-		) {
-			Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-				Text(
-					text = stringResource(R.string.theme),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.SemiBold,
-				)
-				val options = listOf(
-					AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM to stringResource(R.string.onboarding_theme_system),
-					AppCompatDelegate.MODE_NIGHT_NO to stringResource(R.string.onboarding_theme_light),
-					AppCompatDelegate.MODE_NIGHT_YES to stringResource(R.string.onboarding_theme_dark),
-				)
-				PillSegmentedToggle(
-					options = options,
-					selected = selectedTheme,
-					onSelect = actions.onThemeChange,
-				)
-			}
+		val selectedThemeChoice = when (selectedTheme) {
+			AppCompatDelegate.MODE_NIGHT_NO -> ThemeModeChoice.LIGHT
+			AppCompatDelegate.MODE_NIGHT_YES -> if (isAmoledEnabled) ThemeModeChoice.BLACK else ThemeModeChoice.DARK
+			else -> ThemeModeChoice.SYSTEM
 		}
+		val themeLabels = listOf(
+			stringResource(R.string.onboarding_theme_system),
+			stringResource(R.string.onboarding_theme_light),
+			stringResource(R.string.onboarding_theme_dark),
+			stringResource(R.string.black_dark_theme),
+		)
+		ThemeModePickerItem(
+			selected = selectedThemeChoice,
+			labels = themeLabels,
+			onSelected = actions.onThemeChoiceSelected,
+			shape = CARD_SHAPE,
+		)
 
 		ColorSchemePickerRow(
 			title = stringResource(R.string.color_scheme),
@@ -663,29 +658,6 @@ private fun AppearanceSlide(
 			onValueChange = actions.onColorSchemeChange,
 			shape = CARD_SHAPE,
 		)
-
-		Surface(
-			shape = CARD_SHAPE,
-			color = MaterialTheme.colorScheme.surfaceContainerLow,
-			modifier = Modifier.fillMaxWidth(),
-		) {
-			Row(
-				modifier = Modifier
-					.fillMaxWidth()
-					.padding(horizontal = 16.dp, vertical = 14.dp),
-				horizontalArrangement = Arrangement.SpaceBetween,
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Text(
-					text = stringResource(R.string.amoled_theme),
-					style = MaterialTheme.typography.titleMedium,
-				)
-				SettingsSwitch(
-					checked = isAmoledEnabled,
-					onCheckedChange = actions.onAmoledChange,
-				)
-			}
-		}
 	}
 }
 
