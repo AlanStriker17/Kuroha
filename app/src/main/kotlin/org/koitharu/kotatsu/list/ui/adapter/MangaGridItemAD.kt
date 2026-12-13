@@ -14,6 +14,7 @@ import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import org.koitharu.kotatsu.core.util.ext.setTooltipCompat
 import org.koitharu.kotatsu.databinding.ItemMangaGridBinding
+import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_ANYTHING_CHANGED
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_PROGRESS_CHANGED
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.model.MangaGridModel
@@ -62,49 +63,56 @@ fun mangaGridItemAD(
 	var lastExactSize: Size? = null
 
 	bind { payloads ->
-		if (lastTooltipId != item.id || payloads.isEmpty()) {
-			lastTooltipId = item.id
-			itemView.setTooltipCompat(item.getSummary(context))
-		}
-		val coverMargin = if (item.isGridSpacingIncreased) gridMarginIncreased else gridMargin
-		val lp = itemView.layoutParams as ViewGroup.MarginLayoutParams
-		if (
-			lp.leftMargin != coverMargin ||
-			lp.topMargin != coverMargin ||
-			lp.rightMargin != coverMargin ||
-			lp.bottomMargin != coverMargin
+		if (payloads.isNotEmpty() &&
+			PAYLOAD_PROGRESS_CHANGED in payloads &&
+			PAYLOAD_ANYTHING_CHANGED !in payloads
 		) {
-			lp.setMargins(coverMargin, coverMargin, coverMargin, coverMargin)
-			itemView.layoutParams = lp
-		}
-		val isTitleOverCover = item.isTitleOverCover && !item.isTitleHidden
-		val isTitleBelowCover = !item.isTitleHidden && !isTitleOverCover
-		if (isTitleOverCover) {
-			binding.textViewTitleOverlay.text = item.title
-		} else if (isTitleBelowCover) {
-			binding.textViewTitle.text = item.title
-		}
-		binding.textViewTitleOverlay.isVisible = isTitleOverCover
-		binding.viewScrim.isVisible = isTitleOverCover
-		binding.textViewTitle.isVisible = isTitleBelowCover
-		binding.corners.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in payloads)
-		binding.corners.imageViewPin.isVisible = item.isPinned
-		binding.corners.iconsView.setMangaBadges(item.isSaved, item.isFavorite)
-		// Load at a stable size derived from the grid cell width (not the transient measured view
-		// size), so covers in the ViewPager2-hosted grids stay sharp after rotation/settling.
-		val coverWidth = sizeResolver.cellWidth - coverMargin * 2
-		if (coverWidth != lastCoverWidth) {
-			lastCoverWidth = coverWidth
-			lastExactSize = if (coverWidth > 0) {
-				Size(coverWidth, coverWidth * 18 / 13)
-			} else {
-				null
+			binding.corners.progressView.setProgress(item.progress, true)
+		} else {
+			if (lastTooltipId != item.id || payloads.isEmpty()) {
+				lastTooltipId = item.id
+				itemView.setTooltipCompat(item.getSummary(context))
 			}
+			val coverMargin = if (item.isGridSpacingIncreased) gridMarginIncreased else gridMargin
+			val lp = itemView.layoutParams as ViewGroup.MarginLayoutParams
+			if (
+				lp.leftMargin != coverMargin ||
+				lp.topMargin != coverMargin ||
+				lp.rightMargin != coverMargin ||
+				lp.bottomMargin != coverMargin
+			) {
+				lp.setMargins(coverMargin, coverMargin, coverMargin, coverMargin)
+				itemView.layoutParams = lp
+			}
+			val isTitleOverCover = item.isTitleOverCover && !item.isTitleHidden
+			val isTitleBelowCover = !item.isTitleHidden && !isTitleOverCover
+			if (isTitleOverCover) {
+				binding.textViewTitleOverlay.text = item.title
+			} else if (isTitleBelowCover) {
+				binding.textViewTitle.text = item.title
+			}
+			binding.textViewTitleOverlay.isVisible = isTitleOverCover
+			binding.viewScrim.isVisible = isTitleOverCover
+			binding.textViewTitle.isVisible = isTitleBelowCover
+			binding.corners.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in payloads)
+			binding.corners.imageViewPin.isVisible = item.isPinned
+			binding.corners.iconsView.setMangaBadges(item.isSaved, item.isFavorite)
+			// Load at a stable size derived from the grid cell width (not the transient measured view
+			// size), so covers in the ViewPager2-hosted grids stay sharp after rotation/settling.
+			val coverWidth = sizeResolver.cellWidth - coverMargin * 2
+			if (coverWidth != lastCoverWidth) {
+				lastCoverWidth = coverWidth
+				lastExactSize = if (coverWidth > 0) {
+					Size(coverWidth, coverWidth * 18 / 13)
+				} else {
+					null
+				}
+			}
+			binding.imageViewCover.exactImageSize = lastExactSize
+			binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
+			binding.corners.badge.number = item.counter
+			binding.corners.badge.isVisible = item.counter > 0
 		}
-		binding.imageViewCover.exactImageSize = lastExactSize
-		binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
-		binding.corners.badge.number = item.counter
-		binding.corners.badge.isVisible = item.counter > 0
 	}
 }
 

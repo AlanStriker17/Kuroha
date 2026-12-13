@@ -410,7 +410,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 		ListSortOrder.TRACKING_STATUS -> "CASE LOWER(IFNULL((SELECT status FROM scrobblings WHERE scrobblings.manga_id = manga.manga_id LIMIT 1), '')) WHEN 'reading' THEN 1 WHEN 'current' THEN 1 WHEN 'watching' THEN 1 WHEN 'rereading' THEN 2 WHEN 'repeating' THEN 2 WHEN 'rewatching' THEN 2 WHEN 'plan_to_read' THEN 3 WHEN 'planned' THEN 3 WHEN 'planning' THEN 3 WHEN 'on_hold' THEN 4 WHEN 'paused' THEN 4 WHEN 'completed' THEN 5 WHEN 'dropped' THEN 6 ELSE 7 END ASC, manga.title ASC"
 
 		else -> throw IllegalArgumentException("Sort order $sortOrder is not supported")
-	}
+	} + ", favourites.manga_id ASC"
 
 	/**
 	 * Matches anything that identifies an entry on this screen: title, source, or the category it is

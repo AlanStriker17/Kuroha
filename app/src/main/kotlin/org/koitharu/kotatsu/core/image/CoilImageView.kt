@@ -83,7 +83,7 @@ open class CoilImageView @JvmOverloads constructor(
 	private var cachedPlaceholderImage: Image? = null
 	private var cachedErrorImage: Image? = null
 	private var cachedFallbackImage: Image? = null
-	private val defaultViewSizeResolver = ViewSizeResolver(this)
+	protected val defaultViewSizeResolver = ViewSizeResolver(this)
 
 	private var currentRequest: Disposable? = null
 	private var currentImageData: Any = NullRequestData
@@ -203,6 +203,22 @@ open class CoilImageView @JvmOverloads constructor(
 	}
 
 	protected open fun newRequestBuilder() = ImageRequest.Builder(context).apply {
+		applyViewOptions()
+		size(
+			exactImageSize?.let {
+				SizeResolver(it)
+			} ?: defaultViewSizeResolver,
+		)
+		scale(scaleType.toCoilScale())
+		allowRgb565(allowRgb565)
+	}
+
+	/**
+	 * Display-only request options tied to this view: lifecycle, crossfade, placeholders,
+	 * decode region, listener, and target. These do not affect cache keys, so cover prefetch
+	 * requests omit them while bound covers layer them on via this function.
+	 */
+	protected fun ImageRequest.Builder.applyViewOptions(): ImageRequest.Builder {
 		lifecycle(findViewTreeLifecycleOwner())
 		val crossfadeDuration = if (crossfadeDurationFactor > 0f && context.isAnimationsEnabled) {
 			(context.getAnimationDuration(R.integer.config_defaultAnimTime) * crossfadeDurationFactor).toInt()
@@ -225,15 +241,9 @@ open class CoilImageView @JvmOverloads constructor(
 		if (decodeRegion) {
 			decodeRegion(0)
 		}
-		size(
-			exactImageSize?.let {
-				SizeResolver(it)
-			} ?: defaultViewSizeResolver,
-		)
-		scale(scaleType.toCoilScale())
 		listener(this@CoilImageView)
-		allowRgb565(allowRgb565)
 		target(this@CoilImageView)
+		return this
 	}
 
 	private fun ImageRequest.Builder.setupPlaceholders() {
@@ -242,7 +252,7 @@ open class CoilImageView @JvmOverloads constructor(
 		fallback(cachedFallbackImage)
 	}
 
-	private fun ScaleType.toCoilScale(): Scale = if (this == ScaleType.CENTER_CROP) {
+	protected fun ScaleType.toCoilScale(): Scale = if (this == ScaleType.CENTER_CROP) {
 		Scale.FILL
 	} else {
 		Scale.FIT

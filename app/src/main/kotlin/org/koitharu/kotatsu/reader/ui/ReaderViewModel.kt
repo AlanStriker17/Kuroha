@@ -87,7 +87,7 @@ import java.time.Instant
 import javax.inject.Inject
 
 private const val BOUNDS_PAGE_OFFSET = 2
-private const val PREFETCH_LIMIT = 10
+private const val PREFETCH_LIMIT = 6
 private const val MAX_DETAILS_VERIFICATION_RETRIES = 2L
 private const val NEIGHBOUR_WAIT_MS = 1500L
 
@@ -425,6 +425,7 @@ class ReaderViewModel @Inject constructor(
             }
             if (pageLoader.isPrefetchApplicable()) {
                 pageLoader.prefetch(pages.trySublist(upperPos + 1, upperPos + PREFETCH_LIMIT))
+                pageLoader.prefetch(pages.trySublist(lowerPos - PREFETCH_LIMIT, lowerPos))
             }
         }
     }

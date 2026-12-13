@@ -21,6 +21,9 @@ class BadgeView @JvmOverloads constructor(
 
 	var number: Int = 0
 		set(value) {
+			if (field == value) {
+				return
+			}
 			field = value
 			updateText()
 		}

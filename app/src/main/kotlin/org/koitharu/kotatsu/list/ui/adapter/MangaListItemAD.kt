@@ -26,17 +26,30 @@ fun mangaListItemAD(
 	}
 
 	var lastTooltipId = Long.MIN_VALUE
+	var lastItem: MangaCompactListModel? = null
 
 	bind { payloads ->
+		val prev = lastItem
+		lastItem = item
 		if (lastTooltipId != item.id || payloads.isEmpty()) {
 			lastTooltipId = item.id
 			itemView.setTooltipCompat(item.getSummary(context))
 		}
-		binding.textViewTitle.text = item.title
-		binding.textViewSubtitle.textAndVisible = item.subtitle
-		binding.imageViewPin.isVisible = item.isPinned
-		binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
-		binding.badge.number = item.counter
-		binding.badge.isVisible = item.counter > 0
+		if (prev == null || prev.title != item.title) {
+			binding.textViewTitle.text = item.title
+		}
+		if (prev == null || prev.subtitle != item.subtitle) {
+			binding.textViewSubtitle.textAndVisible = item.subtitle
+		}
+		if (prev == null || prev.isPinned != item.isPinned) {
+			binding.imageViewPin.isVisible = item.isPinned
+		}
+		if (prev == null || prev.coverUrl != item.coverUrl || prev.manga != item.manga) {
+			binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
+		}
+		if (prev == null || prev.counter != item.counter) {
+			binding.badge.number = item.counter
+			binding.badge.isVisible = item.counter > 0
+		}
 	}
 }
