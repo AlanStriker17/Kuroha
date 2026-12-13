@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.list.ui
 
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
@@ -15,11 +16,16 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import coil3.ImageLoader
+import coil3.request.Disposable
+import coil3.size.Scale
+import coil3.size.Size
+import coil3.size.SizeResolver
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
+import org.koitharu.kotatsu.core.image.buildCoverRequest
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -37,6 +43,7 @@ import org.koitharu.kotatsu.core.util.ShareHelper
 import org.koitharu.kotatsu.core.util.ext.addMenuProvider
 import org.koitharu.kotatsu.core.util.ext.consumeAll
 import org.koitharu.kotatsu.core.util.ext.findAppCompatDelegate
+import org.koitharu.kotatsu.core.util.ext.isAnimatedImage
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.roundTopCorners
@@ -50,6 +57,7 @@ import org.koitharu.kotatsu.list.ui.adapter.MangaListListener
 import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import org.koitharu.kotatsu.list.ui.model.ListHeader
 import org.koitharu.kotatsu.list.ui.model.ListModel
+import org.koitharu.kotatsu.list.ui.model.MangaGridModel
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.list.ui.size.DynamicItemSizeResolver
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
@@ -76,6 +84,10 @@ abstract class MangaListFragment :
 
 	private var listAdapter: MangaListAdapter? = null
 	private var paginationListener: PaginationScrollListener? = null
+	private val coverPrefetchDisposables = mutableListOf<Disposable>()
+	private var itemSizeResolver: DynamicItemSizeResolver? = null
+	private var currentListMode: ListMode? = null
+	private var submittedModels: List<ListModel> = emptyList()
 	private var selectionController: ListSelectionController? = null
 	private var spanResolver: GridSpanResolver? = null
 	private val spanSizeLookup = SpanSizeLookup()
@@ -115,6 +127,19 @@ abstract class MangaListFragment :
 			checkNotNull(selectionController).attachToRecyclerView(this)
 			addItemDecoration(TypedListSpacingDecoration(context, false))
 			addOnScrollListener(checkNotNull(paginationListener))
+			addOnScrollListener(object : RecyclerView.OnScrollListener() {
+				override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+					super.onScrolled(recyclerView, dx, dy)
+					prefetchUpcomingCovers()
+				}
+
+				override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+					super.onScrollStateChanged(recyclerView, newState)
+					if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+						prefetchUpcomingCovers()
+					}
+				}
+			})
 			fastScroller.setFastScrollListener(this@MangaListFragment)
 		}
 		with(binding.swipeRefreshLayout) {
@@ -147,6 +172,8 @@ abstract class MangaListFragment :
 	}
 
 	override fun onDestroyView() {
+		cancelCoverPrefetch()
+		submittedModels = emptyList()
 		listAdapter = null
 		paginationListener = null
 		selectionController = null
@@ -191,10 +218,100 @@ abstract class MangaListFragment :
 	}
 
 	private suspend fun onListChanged(list: List<ListModel>) {
+		submittedModels = list
 		listAdapter?.emit(list)
 		spanSizeLookup.invalidateCache()
 		viewBinding?.recyclerView?.let {
 			paginationListener?.postInvalidate(it)
+		}
+		prefetchUpcomingCovers()
+	}
+
+	private fun cancelCoverPrefetch() {
+		coverPrefetchDisposables.forEach { it.dispose() }
+		coverPrefetchDisposables.clear()
+	}
+
+	/**
+	 * Warms the Coil caches with covers just beyond the last visible item, using the same shared
+	 * request builder and target sizes as binding, so later binds hit the memory cache instead of
+	 * decoding mid-fling. Grid and compact list only: detailed-list width comes from a
+	 * ConstraintLayout ratio, so its measured size cannot be reproduced exactly here.
+	 */
+	private fun prefetchUpcomingCovers() {
+		val recyclerView = viewBinding?.recyclerView ?: return
+		if (recyclerView.scrollState != RecyclerView.SCROLL_STATE_IDLE) {
+			return
+		}
+		val mode = currentListMode ?: return
+		if (mode == ListMode.DETAILED_LIST) {
+			return
+		}
+		val layoutManager = recyclerView.layoutManager ?: return
+		val lastVisible = layoutManager.findLastVisibleItemPosition()
+		if (lastVisible == RecyclerView.NO_POSITION || submittedModels.isEmpty()) {
+			return
+		}
+		val endPosition = minOf(lastVisible + COVER_PREFETCH_COUNT, submittedModels.lastIndex)
+		if (endPosition <= lastVisible) {
+			return
+		}
+		val context = context ?: return
+		coverPrefetchDisposables.removeAll { it.job?.isCompleted == true }
+		val seenUrls = HashSet<String>()
+		for (position in (lastVisible + 1)..endPosition) {
+			val model = submittedModels.getOrNull(position) as? MangaListModel ?: continue
+			val coverUrl = model.coverUrl ?: continue
+			if (!seenUrls.add(coverUrl)) {
+				continue
+			}
+			val sizeResolver: SizeResolver
+			val allowRgb565: Boolean
+			val applyTrim: Boolean
+			when (mode) {
+				ListMode.GRID, ListMode.COVER_ONLY -> {
+					val gridModel = model as? MangaGridModel ?: continue
+					val resolver = itemSizeResolver ?: return
+					val margin = resources.getDimensionPixelOffset(
+						if (gridModel.isGridSpacingIncreased) {
+							R.dimen.grid_spacing_outer_large
+						} else {
+							R.dimen.grid_spacing_outer
+						},
+					)
+					val coverWidth = resolver.cellWidth - margin * 2
+					if (coverWidth <= 0) {
+						continue
+					}
+					sizeResolver = SizeResolver(Size(coverWidth, coverWidth * 18 / 13))
+					allowRgb565 = true
+					applyTrim = false
+				}
+
+				ListMode.LIST -> {
+					val coverSize = Math.round(
+						TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 48f, resources.displayMetrics),
+					)
+					if (coverSize <= 0) {
+						continue
+					}
+					sizeResolver = SizeResolver(Size(coverSize, coverSize))
+					allowRgb565 = false
+					applyTrim = !coverUrl.isAnimatedImage()
+				}
+
+				else -> return
+			}
+			val request = buildCoverRequest(
+				context = context,
+				coverUrl = coverUrl,
+				manga = model.manga,
+				sizeResolver = sizeResolver,
+				scale = Scale.FILL,
+				allowRgb565 = allowRgb565,
+				applyTrim = applyTrim,
+			).build()
+			coverPrefetchDisposables += coil.enqueue(request)
 		}
 	}
 
@@ -222,9 +339,11 @@ abstract class MangaListFragment :
 	}
 
 	protected open fun onCreateAdapter(): MangaListAdapter {
+		val resolver = DynamicItemSizeResolver(resources, viewLifecycleOwner, settings, adjustWidth = false)
+		itemSizeResolver = resolver
 		return MangaListAdapter(
 			listener = this,
-			sizeResolver = DynamicItemSizeResolver(resources, viewLifecycleOwner, settings, adjustWidth = false),
+			sizeResolver = resolver,
 		)
 	}
 
@@ -253,6 +372,8 @@ abstract class MangaListFragment :
 	}
 
 	private fun onListModeChanged(mode: ListMode) {
+		cancelCoverPrefetch()
+		currentListMode = mode
 		spanSizeLookup.invalidateCache()
 		with(requireViewBinding().recyclerView) {
 			if (mode == ListMode.GRID || mode == ListMode.COVER_ONLY) {
@@ -394,5 +515,9 @@ abstract class MangaListFragment :
 			invalidateSpanGroupIndexCache()
 			invalidateSpanIndexCache()
 		}
+	}
+
+	private companion object {
+		const val COVER_PREFETCH_COUNT = 10
 	}
 }
