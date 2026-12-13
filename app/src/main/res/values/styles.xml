@@ -675,33 +675,33 @@
 		since the .ttf on its own always renders its default instance.
 	-->
 	<style name="TextAppearance.Kotatsu.Sans.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
-		<item name="fontFamily">@font/google_sans_bold</item>
-		<item name="android:fontFamily">@font/google_sans_bold</item>
+		<item name="fontFamily">@font/google_sans_regular</item>
+		<item name="android:fontFamily">@font/google_sans_regular</item>
 	</style>
 
 	<style name="TextAppearance.Kotatsu.Sans.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
-		<item name="fontFamily">@font/google_sans_bold</item>
-		<item name="android:fontFamily">@font/google_sans_bold</item>
+		<item name="fontFamily">@font/google_sans_regular</item>
+		<item name="android:fontFamily">@font/google_sans_regular</item>
 	</style>
 
 	<style name="TextAppearance.Kotatsu.Sans.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
-		<item name="fontFamily">@font/google_sans_bold</item>
-		<item name="android:fontFamily">@font/google_sans_bold</item>
+		<item name="fontFamily">@font/google_sans_regular</item>
+		<item name="android:fontFamily">@font/google_sans_regular</item>
 	</style>
 
 	<style name="TextAppearance.Kotatsu.Sans.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
-		<item name="fontFamily">@font/google_sans_bold</item>
-		<item name="android:fontFamily">@font/google_sans_bold</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
 	</style>
 
 	<style name="TextAppearance.Kotatsu.Sans.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
-		<item name="fontFamily">@font/google_sans_bold</item>
-		<item name="android:fontFamily">@font/google_sans_bold</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
 	</style>
 
 	<style name="TextAppearance.Kotatsu.Sans.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
-		<item name="fontFamily">@font/google_sans_bold</item>
-		<item name="android:fontFamily">@font/google_sans_bold</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
 	</style>
 
 	<style name="TextAppearance.Kotatsu.Sans.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
@@ -1122,10 +1122,10 @@
 		<item name="android:letterSpacing">0</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.Toolbar.Title" parent="TextAppearance.Material3.TitleLarge">
-		<item name="android:fontFamily">@font/google_sans_display_bold</item>
-		<item name="fontFamily">@font/google_sans_display_bold</item>
-		<item name="android:textFontWeight" ns0:targetApi="p">800</item>
-		<item name="android:textStyle">bold</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:textFontWeight" ns0:targetApi="p">500</item>
+		<item name="android:textStyle">normal</item>
 		<item name="android:textSize">22sp</item>
 		<item name="android:lineHeight" ns0:targetApi="p">28sp</item>
 		<item name="lineHeight">28sp</item>
@@ -1144,8 +1144,8 @@
 		<item name="popupMenuBackground">@drawable/m3_menu_background</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
-		<item name="android:fontFamily">@font/google_sans</item>
-		<item name="fontFamily">@font/google_sans</item>
+		<item name="android:fontFamily">@font/google_sans_regular</item>
+		<item name="fontFamily">@font/google_sans_regular</item>
 		<item name="android:textFontWeight" ns0:targetApi="p">400</item>
 		<item name="android:textSize">57sp</item>
 		<item name="android:lineHeight" ns0:targetApi="p">64sp</item>
@@ -1153,8 +1153,8 @@
 		<item name="android:letterSpacing">-0.00438</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
-		<item name="android:fontFamily">@font/google_sans</item>
-		<item name="fontFamily">@font/google_sans</item>
+		<item name="android:fontFamily">@font/google_sans_regular</item>
+		<item name="fontFamily">@font/google_sans_regular</item>
 		<item name="android:textFontWeight" ns0:targetApi="p">400</item>
 		<item name="android:textSize">45sp</item>
 		<item name="android:lineHeight" ns0:targetApi="p">52sp</item>
@@ -1162,8 +1162,8 @@
 		<item name="android:letterSpacing">0</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
-		<item name="android:fontFamily">@font/google_sans</item>
-		<item name="fontFamily">@font/google_sans</item>
+		<item name="android:fontFamily">@font/google_sans_regular</item>
+		<item name="fontFamily">@font/google_sans_regular</item>
 		<item name="android:textFontWeight" ns0:targetApi="p">400</item>
 		<item name="android:textSize">36sp</item>
 		<item name="android:lineHeight" ns0:targetApi="p">44sp</item>
@@ -1171,37 +1171,37 @@
 		<item name="android:letterSpacing">0</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
-		<item name="android:fontFamily">@font/google_sans_semibold</item>
-		<item name="fontFamily">@font/google_sans_semibold</item>
-		<item name="android:textFontWeight" ns0:targetApi="p">600</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:textFontWeight" ns0:targetApi="p">500</item>
 		<item name="android:textSize">32sp</item>
 		<item name="android:lineHeight" ns0:targetApi="p">40sp</item>
 		<item name="lineHeight">40sp</item>
 		<item name="android:letterSpacing">0</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
-		<item name="android:fontFamily">@font/google_sans_semibold</item>
-		<item name="fontFamily">@font/google_sans_semibold</item>
-		<item name="android:textFontWeight" ns0:targetApi="p">600</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:textFontWeight" ns0:targetApi="p">500</item>
 		<item name="android:textSize">28sp</item>
 		<item name="android:lineHeight" ns0:targetApi="p">36sp</item>
 		<item name="lineHeight">36sp</item>
 		<item name="android:letterSpacing">0</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
-		<item name="android:fontFamily">@font/google_sans_semibold</item>
-		<item name="fontFamily">@font/google_sans_semibold</item>
-		<item name="android:textFontWeight" ns0:targetApi="p">600</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:textFontWeight" ns0:targetApi="p">500</item>
 		<item name="android:textSize">24sp</item>
 		<item name="android:lineHeight" ns0:targetApi="p">32sp</item>
 		<item name="lineHeight">32sp</item>
 		<item name="android:letterSpacing">0</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
-		<item name="android:fontFamily">@font/google_sans_display_bold</item>
-		<item name="fontFamily">@font/google_sans_display_bold</item>
-		<item name="android:textFontWeight" ns0:targetApi="p">800</item>
-		<item name="android:textStyle">bold</item>
+		<item name="android:fontFamily">@font/google_sans_medium</item>
+		<item name="fontFamily">@font/google_sans_medium</item>
+		<item name="android:textFontWeight" ns0:targetApi="p">500</item>
+		<item name="android:textStyle">normal</item>
 		<item name="android:textSize">22sp</item>
 		<item name="android:lineHeight" ns0:targetApi="p">28sp</item>
 		<item name="lineHeight">28sp</item>
@@ -1210,11 +1210,11 @@
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
 		<item name="android:fontFamily">@font/google_sans_medium</item>
 		<item name="fontFamily">@font/google_sans_medium</item>
-		<item name="android:textFontWeight" ns0:targetApi="p">500</item>
+		<item name="android:textFontWeight" ns0:targetApi="p">440</item>
 		<item name="android:textSize">16sp</item>
-		<item name="android:lineHeight" ns0:targetApi="p">24sp</item>
-		<item name="lineHeight">24sp</item>
-		<item name="android:letterSpacing">0.00938</item>
+		<item name="android:lineHeight" ns0:targetApi="p">22sp</item>
+		<item name="lineHeight">22sp</item>
+		<item name="android:letterSpacing">0</item>
 	</style>
 	<style xmlns:ns0="http://schemas.android.com/tools" name="TextAppearance.Kotatsu.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
 		<item name="android:fontFamily">@font/google_sans_medium</item>

@@ -41,7 +41,7 @@ val GoogleSans: FontFamily
 private fun weightOf(weight: Int) = FontVariation.Settings(FontVariation.weight(weight))
 
 @Composable
-private fun kurohaTypography(family: FontFamily = GoogleSans): Typography = remember(family) {
+internal fun kurohaTypography(family: FontFamily = GoogleSans): Typography = remember(family) {
 	val noPadding = PlatformTextStyle(includeFontPadding = false)
 	// Pixel stock Android 16 Material 3 Expressive Settings scale: balanced Regular (400) and
 	// Medium (500) Google Sans weights without overly bold headers or overly thin row titles.
@@ -82,7 +82,7 @@ private fun kurohaTypography(family: FontFamily = GoogleSans): Typography = reme
 			platformStyle = noPadding,
 		),
 		titleMedium = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Medium,
+			fontFamily = family, fontWeight = FontWeight(440),
 			fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
