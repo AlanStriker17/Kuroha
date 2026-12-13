@@ -23,61 +23,59 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.main.ui.nav.composeColorSchemeFromTheme
 
 /**
- * Google Sans variable font with clean geometric letterforms across standard Material 3 weights.
+ * Google Sans variable font singleton with clean geometric letterforms across standard Material 3 weights.
  */
 @OptIn(ExperimentalTextApi::class)
-val GoogleSans: FontFamily
-	@Composable
-	get() = remember {
-		FontFamily(
-			Font(R.font.google_sans, weight = FontWeight.Normal, variationSettings = weightOf(400)),
-			Font(R.font.google_sans, weight = FontWeight(440), variationSettings = weightOf(440)),
-			Font(R.font.google_sans, weight = FontWeight.Medium, variationSettings = weightOf(500)),
-			Font(R.font.google_sans, weight = FontWeight.SemiBold, variationSettings = weightOf(600)),
-			Font(R.font.google_sans, weight = FontWeight.Bold, variationSettings = weightOf(700)),
-		)
-	}
+val GoogleSans: FontFamily by lazy {
+	FontFamily(
+		Font(R.font.google_sans, weight = FontWeight.Normal, variationSettings = weightOf(400)),
+		Font(R.font.google_sans, weight = FontWeight(440), variationSettings = weightOf(440)),
+		Font(R.font.google_sans, weight = FontWeight.Medium, variationSettings = weightOf(500)),
+		Font(R.font.google_sans, weight = FontWeight.SemiBold, variationSettings = weightOf(600)),
+		Font(R.font.google_sans, weight = FontWeight.Bold, variationSettings = weightOf(700)),
+	)
+}
 
 private fun weightOf(weight: Int) = FontVariation.Settings(FontVariation.weight(weight))
 
-@Composable
-internal fun kurohaTypography(family: FontFamily = GoogleSans): Typography = remember(family) {
+internal val KurohaTypography: Typography by lazy {
+	val family = GoogleSans
 	val noPadding = PlatformTextStyle(includeFontPadding = false)
-	// Pixel stock Android 16 Material 3 Expressive Settings scale: balanced Regular (400) and
-	// Medium (500) Google Sans weights without overly bold headers or overly thin row titles.
+	// Topmost page & toolbar headings stay Bold; section headings stay Medium (500);
+	// row titles use 440 optical weight; body/summaries stay Regular (400).
 	Typography(
 		displayLarge = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Normal,
+			fontFamily = family, fontWeight = FontWeight.Bold,
 			fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.25).sp,
 			platformStyle = noPadding,
 		),
 		displayMedium = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Normal,
+			fontFamily = family, fontWeight = FontWeight.Bold,
 			fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		displaySmall = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Normal,
+			fontFamily = family, fontWeight = FontWeight.Bold,
 			fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		headlineLarge = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Medium,
+			fontFamily = family, fontWeight = FontWeight.Bold,
 			fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		headlineMedium = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Medium,
+			fontFamily = family, fontWeight = FontWeight.Bold,
 			fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		headlineSmall = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Medium,
+			fontFamily = family, fontWeight = FontWeight.Bold,
 			fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
 		titleLarge = TextStyle(
-			fontFamily = family, fontWeight = FontWeight.Medium,
+			fontFamily = family, fontWeight = FontWeight.Bold,
 			fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp,
 			platformStyle = noPadding,
 		),
@@ -156,13 +154,11 @@ fun KurohaTheme(content: @Composable () -> Unit) {
 	val isDark = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
 		Configuration.UI_MODE_NIGHT_YES
 	val scheme = remember(ctx, isDark) { composeColorSchemeFromTheme(ctx, isDark) }
-	val family = GoogleSans
-	val typography = kurohaTypography(family)
 	MaterialExpressiveTheme(
 		colorScheme = scheme,
 		motionScheme = MotionScheme.expressive(),
 		shapes = KurohaShapes,
-		typography = typography,
+		typography = KurohaTypography,
 		content = content,
 	)
 }

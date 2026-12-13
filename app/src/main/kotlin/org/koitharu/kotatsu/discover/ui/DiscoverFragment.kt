@@ -385,7 +385,14 @@ private fun DiscoverFilterBar(
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		// Left: M3E gliding segmented capsule (For you | Top)
-		val tabOptions = DiscoverTab.entries.map { it to stringResource(it.titleRes) }
+		val forYouLabel = stringResource(DiscoverTab.FOR_YOU.titleRes)
+		val topLabel = stringResource(DiscoverTab.TOP.titleRes)
+		val tabOptions = remember(forYouLabel, topLabel) {
+			listOf(
+				DiscoverTab.FOR_YOU to forYouLabel,
+				DiscoverTab.TOP to topLabel,
+			)
+		}
 		org.koitharu.kotatsu.settings.compose.PillSegmentedToggle(
 			options = tabOptions,
 			selected = state.tab,

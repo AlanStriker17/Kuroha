@@ -282,8 +282,9 @@ private fun SourcesManageScreen(
 				.padding(horizontal = 16.dp, vertical = 10.dp),
 			verticalArrangement = Arrangement.spacedBy(10.dp),
 		) {
+			val tabOptions = remember { ManageSourcesTab.entries.map { it to it.label } }
 			PillSegmentedToggle(
-				options = ManageSourcesTab.entries.map { it to it.label },
+				options = tabOptions,
 				selected = effectiveTab,
 				onSelect = { statusFilter = it },
 			)
@@ -324,8 +325,9 @@ private fun SourcesManageScreen(
 				verticalAlignment = Alignment.CenterVertically,
 				modifier = Modifier.fillMaxWidth(),
 			) {
+				val enabledCount = remember(sources) { sources.count { it.isEnabled } }
 				Text(
-					text = "${filtered.size} shown • ${sources.count { it.isEnabled }}/${sources.size} enabled",
+					text = "${filtered.size} shown • $enabledCount/${sources.size} enabled",
 					style = MaterialTheme.typography.bodySmall,
 					color = cs.onSurfaceVariant,
 					modifier = Modifier.weight(1f),

@@ -1,7 +1,6 @@
 package org.koitharu.kotatsu.settings.compose
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,7 +22,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +34,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -40,8 +46,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -51,7 +59,11 @@ import kotlin.math.sin
  * Borderless Material 3 Expressive segmented capsule with a spring-animated gliding inner pill
  * and subtle mid-flight horizontal stretch.
  *
- * When [scrollable] is false (default), segments share equal width across [fillMaxWidth].
+ * All per-frame motion (pill glide, elastic stretch, and label color crossfade) runs purely in
+ * the draw phase with zero recompositions per frame, and [onSelect] is dispatched after the first
+ * animation frame commits so heavy downstream list updates never stall the initial glide.
+ *
+ * When [scrollable] is false (default) and [fillWidth] is true, segments share equal width across [fillMaxWidth].
  * When [scrollable] is true, each segment sizes to its label and the capsule scrolls horizontally.
  */
 @Composable
@@ -67,15 +79,27 @@ fun <T> PillSegmentedToggle(
 	val cs = MaterialTheme.colorScheme
 	val motion = MaterialTheme.motionScheme
 	val haptic = LocalHapticFeedback.current
-	val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
-	val animatedPos = remember(options.size) { Animatable(selectedIndex.toFloat()) }
+	val scope = rememberCoroutineScope()
+	val externalSelectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+	var targetIndex by remember(options.size) { mutableIntStateOf(externalSelectedIndex) }
+	val animatedPos = remember(options.size) { Animatable(externalSelectedIndex.toFloat()) }
 	val stretchMaxPx = with(LocalDensity.current) { 6.dp.toPx() }
 	val tabLefts = remember(options.size) { IntArray(options.size) }
 	val tabWidths = remember(options.size) { IntArray(options.size) }
+	val interactionSources = remember(options.size) { List(options.size) { MutableInteractionSource() } }
+	val activeColor = cs.onPrimary
+	val inactiveColor = cs.onSurfaceVariant
+	val pillColor = cs.primary
+	val labelStyle = MaterialTheme.typography.labelLarge
+	val semiBoldLabelStyle = remember(labelStyle) { labelStyle.copy(fontWeight = FontWeight.SemiBold) }
 
-	LaunchedEffect(selectedIndex) {
+	LaunchedEffect(externalSelectedIndex) {
+		targetIndex = externalSelectedIndex
+	}
+
+	LaunchedEffect(targetIndex) {
 		animatedPos.animateTo(
-			targetValue = selectedIndex.toFloat(),
+			targetValue = targetIndex.toFloat(),
 			animationSpec = motion.defaultSpatialSpec(),
 		)
 	}
@@ -96,6 +120,7 @@ fun <T> PillSegmentedToggle(
 			modifier = Modifier
 				.then(if (expandEqual) Modifier.fillMaxWidth() else Modifier)
 				.padding(3.dp)
+				.graphicsLayer()
 				.drawBehind {
 					if (options.isEmpty()) return@drawBehind
 					val maxIdx = (options.size - 1).coerceAtLeast(0)
@@ -121,7 +146,7 @@ fun <T> PillSegmentedToggle(
 					}
 					val r = size.height * 0.5f
 					drawRoundRect(
-						color = cs.primary,
+						color = pillColor,
 						topLeft = Offset(drawLeft, 0f),
 						size = Size(drawWidth, size.height),
 						cornerRadius = CornerRadius(r, r),
@@ -129,33 +154,33 @@ fun <T> PillSegmentedToggle(
 				},
 			content = {
 				options.forEachIndexed { index, (value, label) ->
-					val isSelected = index == selectedIndex
-					val textColor by animateColorAsState(
-						targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
-						animationSpec = motion.fastEffectsSpec(),
-						label = "pillToggleTextColor",
-					)
 					Box(
 						contentAlignment = Alignment.Center,
 						modifier = Modifier
 							.heightIn(min = 38.dp)
 							.clip(CircleShape)
 							.clickable(
-								interactionSource = remember { MutableInteractionSource() },
+								interactionSource = interactionSources[index],
 								indication = null,
 							) {
-								if (!isSelected) {
+								if (index != targetIndex) {
 									haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-									onSelect(value)
+									targetIndex = index
+									scope.launch {
+										withFrameNanos { }
+										onSelect(value)
+									}
 								}
 							}
 							.padding(horizontal = if (expandEqual) 12.dp else 16.dp, vertical = 8.dp),
 					) {
-						Text(
+						BasicText(
 							text = label,
-							style = MaterialTheme.typography.labelLarge,
-							fontWeight = FontWeight.SemiBold,
-							color = textColor,
+							style = semiBoldLabelStyle,
+							color = {
+								val progress = (1f - abs(animatedPos.value - index)).coerceIn(0f, 1f)
+								lerp(inactiveColor, activeColor, progress)
+							},
 							maxLines = 1,
 							softWrap = false,
 							overflow = TextOverflow.Ellipsis,

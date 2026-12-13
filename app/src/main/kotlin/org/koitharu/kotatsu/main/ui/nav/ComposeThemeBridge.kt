@@ -17,12 +17,13 @@ import com.google.android.material.R as materialR
  * subtree without falling back to default purple-tinted Material baseline tokens.
  */
 fun composeColorSchemeFromTheme(context: Context, isDark: Boolean): ColorScheme {
+	val tv = TypedValue()
+	val theme = context.theme
+	val resources = context.resources
 	fun c(attr: Int, fallback: Color): Color {
-		val tv = TypedValue()
-		val resolved = context.theme.resolveAttribute(attr, tv, true)
-		if (!resolved) return fallback
+		if (!theme.resolveAttribute(attr, tv, true)) return fallback
 		val argb = if (tv.resourceId != 0) {
-			ResourcesCompat.getColor(context.resources, tv.resourceId, context.theme)
+			ResourcesCompat.getColor(resources, tv.resourceId, theme)
 		} else {
 			tv.data
 		}

@@ -6,8 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import org.koitharu.kotatsu.settings.compose.GoogleSans
-import org.koitharu.kotatsu.settings.compose.kurohaTypography
+import org.koitharu.kotatsu.settings.compose.KurohaTypography
 
 /**
  * MaterialTheme wrapper for Compose subtrees hosted inside the existing View hierarchy, so they
@@ -21,7 +20,7 @@ fun FloatingNavTheme(content: @Composable () -> Unit) {
 	val scheme = remember(context, isDark) { composeColorSchemeFromTheme(context, isDark) }
 	MaterialTheme(
 		colorScheme = scheme,
-		typography = kurohaTypography(GoogleSans),
+		typography = KurohaTypography,
 		content = content,
 	)
 }

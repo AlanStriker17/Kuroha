@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.core.ui.util
 
 import android.annotation.SuppressLint
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.View
@@ -213,19 +214,26 @@ class ActionModeDelegate(
 		findViewById<ImageView?>(androidx.appcompat.R.id.action_mode_close_button)
 			?.applyTonalIconButtonStyle()
 		// Center the selection count vertically and apply Google Sans Flex consistently.
+		// Cache resolved Typefaces per process and skip re-styling unchanged views on pre-draw ticks.
 		findViewById<TextView?>(androidx.appcompat.R.id.action_bar_subtitle)?.apply {
-			typeface = ResourcesCompat.getFont(context, R.font.google_sans_regular)
-			includeFontPadding = false
+			val regular = cachedRegularFont ?: ResourcesCompat.getFont(context, R.font.google_sans_regular)
+				.also { cachedRegularFont = it }
+			if (typeface !== regular) typeface = regular
+			if (includeFontPadding) includeFontPadding = false
 			if (text.isNullOrEmpty() && isVisible) {
 				isVisible = false
 			}
 		}
 		findViewById<TextView?>(androidx.appcompat.R.id.action_bar_title)?.apply {
-			typeface = ResourcesCompat.getFont(context, R.font.google_sans_medium)
-			includeFontPadding = false
-			gravity = Gravity.CENTER_VERTICAL
+			val medium = cachedMediumFont ?: ResourcesCompat.getFont(context, R.font.google_sans_medium)
+				.also { cachedMediumFont = it }
+			if (typeface !== medium) typeface = medium
+			if (includeFontPadding) includeFontPadding = false
+			if (gravity != Gravity.CENTER_VERTICAL) gravity = Gravity.CENTER_VERTICAL
 			(parent as? LinearLayout)?.let { titleParent ->
-				titleParent.gravity = Gravity.CENTER_VERTICAL
+				if (titleParent.gravity != Gravity.CENTER_VERTICAL) {
+					titleParent.gravity = Gravity.CENTER_VERTICAL
+				}
 				val lp = titleParent.layoutParams
 				if (lp != null && lp.height != ViewGroup.LayoutParams.MATCH_PARENT) {
 					lp.height = ViewGroup.LayoutParams.MATCH_PARENT
@@ -259,6 +267,8 @@ class ActionModeDelegate(
 
 	private companion object {
 		private const val ACTION_MODE_EXIT_CLEANUP_DELAY_MS = 500L
+		private var cachedRegularFont: Typeface? = null
+		private var cachedMediumFont: Typeface? = null
 	}
 
 	private inner class ListenerLifecycleObserver(

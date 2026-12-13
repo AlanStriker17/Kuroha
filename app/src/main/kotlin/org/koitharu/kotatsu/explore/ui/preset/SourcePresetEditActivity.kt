@@ -346,11 +346,16 @@ private fun SourcePresetEditScreen(
 						modifier = Modifier.fillMaxWidth(),
 					)
 
-					val engineOptions = listOf(
-						EngineFilter.ALL to stringResource(R.string.preset_engine_all),
-						EngineFilter.KOTATSU to stringResource(R.string.preset_engine_kotatsu),
-						EngineFilter.MIHON to stringResource(R.string.preset_engine_mihon),
-					)
+					val allLabel = stringResource(R.string.preset_engine_all)
+					val kotatsuLabel = stringResource(R.string.preset_engine_kotatsu)
+					val mihonLabel = stringResource(R.string.preset_engine_mihon)
+					val engineOptions = remember(allLabel, kotatsuLabel, mihonLabel) {
+						listOf(
+							EngineFilter.ALL to allLabel,
+							EngineFilter.KOTATSU to kotatsuLabel,
+							EngineFilter.MIHON to mihonLabel,
+						)
+					}
 					PillSegmentedToggle(
 						options = engineOptions,
 						selected = engineFilter,
