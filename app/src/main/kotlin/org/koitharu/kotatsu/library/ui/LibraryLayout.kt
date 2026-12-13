@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -44,7 +46,7 @@ fun LibraryLayout(
         TopAppBar(
             title = { Text(title) },
             navigationIcon = {
-                IconButton(onClick = {}) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
+                IconButton(onClick = {}) { Icon(ArrowBack, contentDescription = null) }
             },
             actions = {
                 SearchBar(
@@ -55,8 +57,8 @@ fun LibraryLayout(
                     onActiveChange = {},
                     placeholder = { Text("Search Library") },
                 ) {}
-                IconButton(onClick = onFilterClick) { Icon(Icons.Default.FilterList, contentDescription = null) }
-                IconButton(onClick = onOverflowClick) { Icon(Icons.Default.MoreVert, contentDescription = null) }
+                IconButton(onClick = onFilterClick) { Icon(Icons.Default.Menu, contentDescription = null) }
+                IconButton(onClick = onOverflowClick) { Icon(MoreVert, contentDescription = null) }
             },
         )
         LazyRow(
