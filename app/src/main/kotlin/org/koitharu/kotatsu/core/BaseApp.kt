@@ -91,7 +91,11 @@ open class BaseApp : Application(), Configuration.Provider {
 			return
 		}
 		// Before anything gets to ask which sources there are: the answer is in the parsers kept from the last run
-		parsersUpdater.start(this)
+		processLifecycleScope.launch(Dispatchers.Default) {
+			parsersUpdater.start(this@BaseApp)
+			workScheduleManager.init()
+			dismissalConsent.start()
+		}
 		appLogger.setEnabled(settings.isVerboseLoggingEnabled)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 			processLifecycleScope.launch(Dispatchers.Default) { applyNightMode(settings.theme) }
@@ -111,8 +115,6 @@ open class BaseApp : Application(), Configuration.Provider {
 			setupDatabaseObservers()
 			localStorageChanges.collect(localMangaIndexProvider.get())
 		}
-		workScheduleManager.init()
-		dismissalConsent.start()
 		androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
 			object : androidx.lifecycle.DefaultLifecycleObserver {
 				override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {

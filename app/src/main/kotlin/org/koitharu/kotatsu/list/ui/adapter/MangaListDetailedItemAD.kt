@@ -32,27 +32,36 @@ fun mangaListDetailedItemAD(
 	bind { payloads ->
 		val prev = lastItem
 		lastItem = item
-		if (prev == null || prev.title != item.title) {
-			binding.textViewTitle.text = item.title
+		if (payloads.isNotEmpty() &&
+			ListModelDiffCallback.PAYLOAD_PROGRESS_CHANGED in payloads &&
+			ListModelDiffCallback.PAYLOAD_ANYTHING_CHANGED !in payloads
+		) {
+			binding.corners.progressView.setProgress(item.progress, true)
+		} else {
+			if (prev == null || prev.title != item.title) {
+				binding.textViewTitle.text = item.title
+			}
+			if (prev == null || prev.source != item.source) {
+				binding.textViewSource.text = item.source.getTitle(context)
+				binding.imageViewFavicon.setImageAsync(item.source)
+			}
+			if (prev == null || prev.manga.authors != item.manga.authors) {
+				binding.textViewAuthor.textAndVisible = item.manga.authors.joinToString(", ")
+			}
+			binding.corners.progressView.setProgress(
+				value = item.progress,
+				animate = ListModelDiffCallback.PAYLOAD_PROGRESS_CHANGED in payloads,
+			)
+			binding.iconsViewBottom.setMangaBadges(item.isSaved, item.isFavorite)
+			binding.corners.imageViewPin.isVisible = item.isPinned
+			if (prev == null || prev.coverUrl != item.coverUrl || prev.manga != item.manga) {
+				binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
+			}
+			if (prev == null || prev.tags != item.tags) {
+				binding.textViewTags.text = item.tags.joinToString(separator = ", ") { it.title ?: "" }
+			}
+			binding.corners.badge.number = item.counter
+			binding.corners.badge.isVisible = item.counter > 0
 		}
-		if (prev == null || prev.source != item.source) {
-			binding.textViewSource.text = item.source.getTitle(context)
-		}
-		binding.imageViewFavicon.setImageAsync(item.source)
-		if (prev == null || prev.manga.authors != item.manga.authors) {
-			binding.textViewAuthor.textAndVisible = item.manga.authors.joinToString(", ")
-		}
-		binding.corners.progressView.setProgress(
-			value = item.progress,
-			animate = ListModelDiffCallback.PAYLOAD_PROGRESS_CHANGED in payloads,
-		)
-		binding.iconsViewBottom.setMangaBadges(item.isSaved, item.isFavorite)
-		binding.corners.imageViewPin.isVisible = item.isPinned
-		binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
-		if (prev == null || prev.tags != item.tags) {
-			binding.textViewTags.text = item.tags.joinToString(separator = ", ") { it.title ?: "" }
-		}
-		binding.corners.badge.number = item.counter
-		binding.corners.badge.isVisible = item.counter > 0
 	}
 }

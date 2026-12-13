@@ -18,6 +18,8 @@
 		android:background="?colorSurfaceContainer"
 		app:aspectRationHeight="0"
 		app:aspectRationWidth="0"
+		app:crossfadeEnabled="false"
+		app:placeholderDrawable="@android:color/transparent"
 		app:layout_constraintBottom_toBottomOf="parent"
 		app:layout_constraintStart_toStartOf="parent"
 		app:layout_constraintTop_toTopOf="parent"
