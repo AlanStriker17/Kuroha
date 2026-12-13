@@ -425,6 +425,7 @@ class ReaderViewModel @Inject constructor(
             }
             if (pageLoader.isPrefetchApplicable()) {
                 pageLoader.prefetch(pages.trySublist(upperPos + 1, upperPos + PREFETCH_LIMIT))
+                pageLoader.prefetch(pages.trySublist(lowerPos - PREFETCH_LIMIT, lowerPos))
             }
         }
     }
