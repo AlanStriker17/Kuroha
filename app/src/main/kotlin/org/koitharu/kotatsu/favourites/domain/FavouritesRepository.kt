@@ -72,11 +72,12 @@ class FavouritesRepository @Inject constructor(
 		filterOptions: Set<ListFilterOption>,
 		limit: Int,
 		searchQuery: String = "",
+		offset: Int = 0,
 	): Flow<List<Manga>> {
 		if (ListFilterOption.Downloaded in filterOptions) {
-			return localObserver.observeAll(order, filterOptions, limit).filterByTitle(searchQuery)
+			return localObserver.observeAll(order, filterOptions, limit, offset).filterByTitle(searchQuery)
 		}
-		return db.getFavouritesDao().observeAll(order, filterOptions, limit, searchQuery)
+		return db.getFavouritesDao().observeAll(order, filterOptions, limit, searchQuery, offset)
 			.map { it.toMangaList() }
 	}
 
@@ -101,15 +102,16 @@ class FavouritesRepository @Inject constructor(
 		filterOptions: Set<ListFilterOption>,
 		limit: Int,
 		searchQuery: String = "",
+		offset: Int = 0,
 	): Flow<List<Manga>> {
 		if (categoryId == org.koitharu.kotatsu.favourites.ui.container.FavouritesContainerViewModel.ID_TRACKING) {
 			return db.getFavouritesDao().observeTracking(order, filterOptions, limit, searchQuery)
 				.map { it.toMangaList() }
 		}
 		if (ListFilterOption.Downloaded in filterOptions) {
-			return localObserver.observeAll(categoryId, order, filterOptions, limit).filterByTitle(searchQuery)
+			return localObserver.observeAll(categoryId, order, filterOptions, limit, offset).filterByTitle(searchQuery)
 		}
-		return db.getFavouritesDao().observeAll(categoryId, order, filterOptions, limit, searchQuery)
+		return db.getFavouritesDao().observeAll(categoryId, order, filterOptions, limit, searchQuery, offset)
 			.map { it.toMangaList() }
 	}
 
@@ -118,9 +120,10 @@ class FavouritesRepository @Inject constructor(
 		filterOptions: Set<ListFilterOption>,
 		limit: Int,
 		searchQuery: String = "",
+		offset: Int = 0,
 	): Flow<List<Manga>> {
 		return observeOrder(categoryId)
-			.flatMapLatest { order -> observeAll(categoryId, order, filterOptions, limit, searchQuery) }
+			.flatMapLatest { order -> observeAll(categoryId, order, filterOptions, limit, searchQuery, offset) }
 	}
 
 	fun observeMangaCount(): Flow<Int> {
