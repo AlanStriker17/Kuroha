@@ -318,7 +318,9 @@ fun SearchOverlayScreen(
 							val w = (startPillRight - startPillLeft).roundToInt().coerceAtLeast(0)
 							val h = (startPillBottom - startPillTop).roundToInt().coerceAtLeast(0)
 							val placeable = measurable.measure(Constraints.fixed(w, h))
-							layout(c.maxWidth, c.maxHeight) {
+							val layoutW = if (c.hasBoundedWidth) c.maxWidth else placeable.width
+							val layoutH = if (c.hasBoundedHeight) c.maxHeight else placeable.height
+							layout(layoutW, layoutH) {
 								placeable.place(startPillLeft.roundToInt(), startPillTop.roundToInt())
 							}
 						}

@@ -862,24 +862,20 @@
 		<item name="autoFitTextSize">true</item>
 	</style>
 
-	<!--
-		Expressive new-chapter badge: a round red counter.
-
-		Zero padding and equal min width/height keep it a true circle - the horizontal padding an
-		earlier version had stretched it into an oval as soon as the count reached two digits.
-
-		includeFontPadding matters more here than anywhere else: BadgeView resolves against
-		badgeViewStyle rather than android:textViewStyle, so it never picked up the app-wide fix, and
-		Google Sans's tall metrics left the number sitting visibly off-centre inside the circle.
-	-->
-	<style name="Widget.Kotatsu.BadgeView.Expressive">
-		<item name="android:textColor">?attr/colorOnError</item>
-		<item name="backgroundColor">?attr/colorError</item>
+	<!-- Expressive M3E new-chapter counter pill. -->
+	<style name="Widget.Kotatsu.BadgeView.Expressive" parent="">
+		<item name="android:textColor">?attr/colorOnPrimary</item>
+		<item name="backgroundColor">?attr/colorPrimary</item>
 		<item name="shapeAppearance">@style/ShapeAppearanceOverlay.Kotatsu.Circle</item>
 		<item name="android:gravity">center</item>
-		<item name="android:padding">0dp</item>
-		<item name="android:minWidth">@dimen/card_indicator_size_glyph</item>
-		<item name="android:minHeight">@dimen/card_indicator_size_glyph</item>
+		<item name="android:paddingStart">7dp</item>
+		<item name="android:paddingEnd">7dp</item>
+		<item name="android:paddingTop">2dp</item>
+		<item name="android:paddingBottom">2dp</item>
+		<item name="android:minWidth">24dp</item>
+		<item name="android:minHeight">22dp</item>
+		<item name="android:maxLines">1</item>
+		<item name="android:elevation">2dp</item>
 		<item name="android:textSize">11sp</item>
 		<item name="android:includeFontPadding">false</item>
 		<item name="android:elegantTextHeight">false</item>
