@@ -31,9 +31,10 @@ object DebugImageMetrics {
 
 	fun onImageSuccess(dataSource: DataSource) {
 		when (dataSource) {
-			DataSource.MEMORY -> memoryCacheHits.incrementAndGet()
+			DataSource.MEMORY, DataSource.MEMORY_CACHE -> memoryCacheHits.incrementAndGet()
 			DataSource.DISK -> diskCacheHits.incrementAndGet()
 			DataSource.NETWORK -> networkLoads.incrementAndGet()
+			else -> Unit
 		}
 	}
 
