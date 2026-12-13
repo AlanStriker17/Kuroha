@@ -105,7 +105,7 @@ class FavouritesRepository @Inject constructor(
 		offset: Int = 0,
 	): Flow<List<Manga>> {
 		if (categoryId == org.koitharu.kotatsu.favourites.ui.container.FavouritesContainerViewModel.ID_TRACKING) {
-			return db.getFavouritesDao().observeTracking(order, filterOptions, limit, searchQuery)
+			return db.getFavouritesDao().observeTracking(order, filterOptions, limit, searchQuery, offset)
 				.map { it.toMangaList() }
 		}
 		if (ListFilterOption.Downloaded in filterOptions) {
