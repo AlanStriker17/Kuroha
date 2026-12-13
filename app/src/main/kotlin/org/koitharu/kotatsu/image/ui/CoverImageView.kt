@@ -17,9 +17,9 @@ import coil3.request.Disposable
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import coil3.request.transformations
 import coil3.size.Dimension
 import coil3.size.Size
+import coil3.size.SizeResolver
 import coil3.size.ViewSizeResolver
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okio.FileNotFoundException
@@ -29,15 +29,14 @@ import org.koitharu.kotatsu.bookmarks.domain.Bookmark
 import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.exceptions.UnsupportedSourceException
 import org.koitharu.kotatsu.core.image.CoilImageView
+import org.koitharu.kotatsu.core.image.buildCoverRequest
 import org.koitharu.kotatsu.core.ui.image.AnimatedPlaceholderDrawable
 import org.koitharu.kotatsu.core.ui.image.TextDrawable
-import org.koitharu.kotatsu.core.ui.image.TrimTransformation
 import org.koitharu.kotatsu.core.util.ext.bookmarkExtra
 import org.koitharu.kotatsu.core.util.ext.decodeRegion
-import org.koitharu.kotatsu.core.util.ext.isAnimatedImage
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
+import org.koitharu.kotatsu.core.util.ext.isAnimatedImage
 import org.koitharu.kotatsu.core.util.ext.isNetworkError
-import org.koitharu.kotatsu.core.util.ext.mangaExtra
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.favourites.domain.model.Cover
 import org.koitharu.kotatsu.parsers.exception.ContentUnavailableException
@@ -115,7 +114,7 @@ class CoverImageView @JvmOverloads constructor(
 		val mangaPage = page.toMangaPage()
 		reuseCurrentRequestIfSame(mangaPage)?.let { return it }
 		return enqueueRequest(
-			newRequestBuilder(applyTrim = true)
+			newRequestBuilder(applyTrim = true, coverUrl = null, manga = null)
 				.data(mangaPage)
 				.mangaSourceExtra(page.source)
 				.build(),
@@ -125,7 +124,7 @@ class CoverImageView @JvmOverloads constructor(
 	fun setImageAsync(page: MangaPage): Disposable {
 		reuseCurrentRequestIfSame(page)?.let { return it }
 		return enqueueRequest(
-			newRequestBuilder(applyTrim = true)
+			newRequestBuilder(applyTrim = true, coverUrl = null, manga = null)
 				.data(page)
 				.mangaSourceExtra(page.source)
 				.build(),
@@ -136,7 +135,7 @@ class CoverImageView @JvmOverloads constructor(
 		val url = cover?.url
 		reuseCurrentRequestIfSame(url)?.let { return it }
 		return enqueueRequest(
-			newRequestBuilder(applyTrim = !isAnimatedUrl(url))
+			newRequestBuilder(applyTrim = !isAnimatedUrl(url), coverUrl = null, manga = null)
 				.data(url)
 				.mangaSourceExtra(cover?.mangaSource)
 				.build(),
@@ -149,9 +148,7 @@ class CoverImageView @JvmOverloads constructor(
 	): Disposable {
 		reuseCurrentRequestIfSame(coverUrl)?.let { return it }
 		return enqueueRequest(
-			newRequestBuilder(applyTrim = !isAnimatedUrl(coverUrl))
-				.data(coverUrl)
-				.mangaExtra(manga)
+			newRequestBuilder(applyTrim = !isAnimatedUrl(coverUrl), coverUrl = coverUrl, manga = manga)
 				.build(),
 		)
 	}
@@ -162,7 +159,7 @@ class CoverImageView @JvmOverloads constructor(
 	): Disposable {
 		reuseCurrentRequestIfSame(coverUrl)?.let { return it }
 		return enqueueRequest(
-			newRequestBuilder(applyTrim = !isAnimatedUrl(coverUrl))
+			newRequestBuilder(applyTrim = !isAnimatedUrl(coverUrl), coverUrl = null, manga = null)
 				.data(coverUrl)
 				.mangaSourceExtra(source)
 				.build(),
@@ -175,7 +172,7 @@ class CoverImageView @JvmOverloads constructor(
 		val page = bookmark.toMangaPage()
 		reuseCurrentRequestIfSame(page)?.let { return it }
 		return enqueueRequest(
-			newRequestBuilder(applyTrim = true)
+			newRequestBuilder(applyTrim = true, coverUrl = null, manga = null)
 				.data(page)
 				.decodeRegion(bookmark.scroll)
 				.bookmarkExtra(bookmark)
@@ -183,17 +180,22 @@ class CoverImageView @JvmOverloads constructor(
 		)
 	}
 
-	private fun newRequestBuilder(applyTrim: Boolean) = super.newRequestBuilder().apply {
-		if (trimImage && applyTrim) {
-			transformations(TRIM_TRANSFORMATIONS)
-		}
-		if (hasAspectRatio) {
-			size(coverSizeResolver)
-		}
-	}
+	private fun newRequestBuilder(applyTrim: Boolean, coverUrl: String?, manga: Manga?) = buildCoverRequest(
+		context = context,
+		coverUrl = coverUrl,
+		manga = manga,
+		sizeResolver = if (hasAspectRatio) {
+			coverSizeResolver
+		} else {
+			exactImageSize?.let { SizeResolver(it) } ?: defaultViewSizeResolver
+		},
+		scale = scaleType.toCoilScale(),
+		allowRgb565 = allowRgb565,
+		applyTrim = trimImage && applyTrim,
+	).applyViewOptions()
 
 	@Deprecated("Use newRequestBuilder(applyTrim) instead", level = DeprecationLevel.HIDDEN)
-	override fun newRequestBuilder() = newRequestBuilder(applyTrim = true)
+	override fun newRequestBuilder() = newRequestBuilder(applyTrim = true, coverUrl = null, manga = null)
 
 	private inner class ErrorForegroundListener : ImageRequest.Listener {
 
@@ -334,7 +336,4 @@ class CoverImageView @JvmOverloads constructor(
 		}
 	}
 
-	private companion object {
-		val TRIM_TRANSFORMATIONS = listOf(TrimTransformation())
-	}
 }
