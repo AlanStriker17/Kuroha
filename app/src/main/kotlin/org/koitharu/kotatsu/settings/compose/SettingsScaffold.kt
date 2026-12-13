@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,7 +18,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -89,7 +87,6 @@ fun SettingsScaffold(
 				viewportTop.floatValue = it.positionInWindow().y
 				viewportHeight.intValue = it.size.height
 			},
-		contentAlignment = Alignment.TopCenter,
 	) {
 		CompositionLocalProvider(
 			LocalSettingsHighlightScroll provides scrollTo,
@@ -97,7 +94,6 @@ fun SettingsScaffold(
 		) {
 			Column(
 				modifier = Modifier
-					.widthIn(max = 760.dp)
 					.fillMaxSize()
 					.padding(horizontal = 16.dp)
 					// Rounded top so content scrolling under the app bar is cut with the same

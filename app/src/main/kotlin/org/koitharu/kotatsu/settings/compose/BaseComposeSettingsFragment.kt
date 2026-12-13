@@ -16,11 +16,6 @@ abstract class BaseComposeSettingsFragment(
 	@StringRes private val titleId: Int,
 ) : Fragment() {
 
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
-		updateTitle()
-	}
-
 	override fun onStart() {
 		super.onStart()
 		updateTitle()
