@@ -22,15 +22,17 @@ class LocalFavoritesObserver @Inject constructor(
 	fun observeAll(
 		order: ListSortOrder,
 		filterOptions: Set<ListFilterOption>,
-		limit: Int
-	): Flow<List<Manga>> = db.getFavouritesDao().observeAll(order, filterOptions, limit).mapToLocal()
+		limit: Int,
+		offset: Int = 0,
+	): Flow<List<Manga>> = db.getFavouritesDao().observeAll(order, filterOptions, limit, offset = offset).mapToLocal()
 
 	fun observeAll(
 		categoryId: Long,
 		order: ListSortOrder,
 		filterOptions: Set<ListFilterOption>,
-		limit: Int
-	): Flow<List<Manga>> = db.getFavouritesDao().observeAll(categoryId, order, filterOptions, limit).mapToLocal()
+		limit: Int,
+		offset: Int = 0,
+	): Flow<List<Manga>> = db.getFavouritesDao().observeAll(categoryId, order, filterOptions, limit, offset = offset).mapToLocal()
 
 	override fun toManga(e: FavouriteManga) = e.manga.toManga(e.tags.toMangaTags(), null)
 
