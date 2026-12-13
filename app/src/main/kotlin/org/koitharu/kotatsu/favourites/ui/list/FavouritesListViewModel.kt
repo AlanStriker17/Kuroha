@@ -4,16 +4,22 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.AppRouter
@@ -23,7 +29,6 @@ import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.ui.util.ReversibleAction
 import org.koitharu.kotatsu.core.util.ext.call
-import org.koitharu.kotatsu.core.util.ext.flattenLatest
 import org.koitharu.kotatsu.favourites.domain.FavoritesListQuickFilter
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.favourites.ui.container.FavouritesContainerViewModel.Companion.ID_TRACKING
@@ -50,6 +55,54 @@ import kotlinx.coroutines.flow.SharedFlow
 
 private const val PAGE_SIZE = 32
 
+private data class FavouritesPageQuery(
+	val order: ListSortOrder,
+	val filters: Set<ListFilterOption>,
+	val searchQuery: String,
+)
+
+/**
+ * Pages loaded for one [FavouritesPageQuery]. A live re-emission of the current page replaces
+ * that page's segment; pages are flattened in order and de-duplicated by manga id, so overlap
+ * caused by items shifting across a page boundary cannot produce duplicate entries.
+ */
+private class FavouritesPageAccumulator(
+	private val pages: List<List<Manga>> = emptyList(),
+	val isLoaded: Boolean = false,
+	val isEndReached: Boolean = true,
+) {
+
+	fun withPage(page: Int, items: List<Manga>): FavouritesPageAccumulator {
+		val newPages = pages.toMutableList()
+		while (newPages.size < page) {
+			newPages.add(emptyList())
+		}
+		if (page < newPages.size) {
+			newPages[page] = items
+		} else {
+			newPages.add(items)
+		}
+		return FavouritesPageAccumulator(
+			pages = newPages,
+			isLoaded = true,
+			isEndReached = items.size < PAGE_SIZE,
+		)
+	}
+
+	fun flatten(): List<Manga> {
+		val result = ArrayList<Manga>()
+		val seenIds = HashSet<Long>()
+		for (pageItems in pages) {
+			for (item in pageItems) {
+				if (seenIds.add(item.id)) {
+					result.add(item)
+				}
+			}
+		}
+		return result
+	}
+}
+
 @HiltViewModel
 class FavouritesListViewModel @Inject constructor(
 	savedStateHandle: SavedStateHandle,
@@ -66,7 +119,7 @@ class FavouritesListViewModel @Inject constructor(
 	val categoryId: Long = savedStateHandle[AppRouter.KEY_ID] ?: NO_ID
 	private val quickFilter = quickFilterFactory.create(categoryId)
 	private val refreshTrigger = MutableStateFlow(Any())
-	private val limit = MutableStateFlow(PAGE_SIZE)
+	private val pageRequestTicks = MutableStateFlow(0)
 	private val isPaginationReady = AtomicBoolean(false)
 
 	val appliedFilterOptions: StateFlow<Set<ListFilterOption>> = quickFilter.appliedOptions
@@ -122,9 +175,7 @@ class FavouritesListViewModel @Inject constructor(
 		refreshTrigger,
 	) { list, filters, mode, _ ->
 		list.mapList(mode, filters)
-	}.distinctUntilChanged().onEach {
-		isPaginationReady.set(true)
-	}.catch {
+	}.distinctUntilChanged().catch {
 		emit(listOf(it.toErrorState(canRetry = false)))
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(60_000), listOf(LoadingState()))
 
@@ -212,7 +263,7 @@ class FavouritesListViewModel @Inject constructor(
 
 	fun requestMoreItems() {
 		if (isPaginationReady.compareAndSet(true, false)) {
-			limit.value += PAGE_SIZE
+			pageRequestTicks.update { it + 1 }
 		}
 	}
 
@@ -242,24 +293,84 @@ class FavouritesListViewModel @Inject constructor(
 		return result
 	}
 
-	private fun observeFavorites() = if (categoryId == NO_ID || categoryId == ID_TRACKING) {
-		combine(
-			sortOrder.filterNotNull(),
-			combine(quickFilter.appliedOptions.combineWithSettings(), persistedGenreFilters) { a, b -> a + b },
-			limit,
-			screenSearchQuery.query(SearchSuggestionScope.FAVOURITES),
-		) { order, filters, limit, searchQuery ->
-			isPaginationReady.set(false)
-			repository.observeAll(categoryId, order, filters, limit, searchQuery)
-		}.flattenLatest()
-	} else {
-		combine(
-			combine(quickFilter.appliedOptions.combineWithSettings(), persistedGenreFilters) { a, b -> a + b },
-			limit,
-			screenSearchQuery.query(SearchSuggestionScope.FAVOURITES),
-		) { filters, limit, searchQuery ->
-			repository.observeAll(categoryId, filters, limit, searchQuery)
-		}.flattenLatest()
+	/**
+	 * Offset paging over a fixed [PAGE_SIZE] window. Changing sort order, filters or the search
+	 * query produces a new query, which cancels the in-flight page load and restarts accumulation
+	 * from page 0 (each category tab has its own ViewModel instance, so switching category also
+	 * starts again at page 0). Successive pages are appended segment by segment; only the most
+	 * recently requested page stays live, so its updates replace its segment and the accumulated
+	 * window is remapped in full by [content] as before.
+	 */
+	private fun observeFavorites() = observeFavouritesQuery()
+		.flatMapLatest { query ->
+			observeRequestedPages()
+				.flatMapLatest { page -> observePage(query, page).map { page to it } }
+				.scan(FavouritesPageAccumulator()) { accumulator, (page, items) ->
+					accumulator.withPage(page, items)
+				}
+				.onEach { isPaginationReady.set(!it.isEndReached) }
+				.filter { it.isLoaded }
+				.map { it.flatten() }
+				.distinctUntilChanged()
+		}
+
+	private fun observeFavouritesQuery(): Flow<FavouritesPageQuery> {
+		val filters = combine(
+			quickFilter.appliedOptions.combineWithSettings(),
+			persistedGenreFilters,
+		) { applied, persisted -> applied + persisted }
+		val searchQuery = screenSearchQuery.query(SearchSuggestionScope.FAVOURITES)
+		val order = if (categoryId == NO_ID || categoryId == ID_TRACKING) {
+			sortOrder.filterNotNull()
+		} else {
+			repository.observeCategory(categoryId)
+				.filterNotNull()
+				.map { it.order }
+		}
+		return combine(order, filters, searchQuery) { sortOrder, filterOptions, query ->
+			FavouritesPageQuery(sortOrder, filterOptions, query)
+		}.distinctUntilChanged()
+	}
+
+	private fun observePage(query: FavouritesPageQuery, page: Int): Flow<List<Manga>> {
+		return if (categoryId == ID_TRACKING) {
+			// The tracking query has no OFFSET support yet (see observeTracking in FavouritesDao),
+			// so fetch the prefix and slice the requested page out of it here.
+			repository.observeAll(
+				categoryId,
+				query.order,
+				query.filters,
+				(page + 1) * PAGE_SIZE,
+				query.searchQuery,
+			).map { items -> items.drop(page * PAGE_SIZE) }
+		} else {
+			repository.observeAll(
+				categoryId,
+				query.order,
+				query.filters,
+				PAGE_SIZE,
+				query.searchQuery,
+				offset = page * PAGE_SIZE,
+			)
+		}
+	}
+
+	/**
+	 * Page indices requested since collection started. Ticks that happened before this flow was
+	 * collected (e.g. while a query change was being applied) are used as the baseline, never
+	 * replayed as skipped pages.
+	 */
+	private fun observeRequestedPages(): Flow<Int> = flow {
+		var lastTick = pageRequestTicks.value
+		var page = 0
+		emit(page)
+		pageRequestTicks.collect { tick ->
+			if (tick != lastTick) {
+				lastTick = tick
+				page++
+				emit(page)
+			}
+		}
 	}
 
 	private fun getEmptyState(hasFilters: Boolean) = if (hasFilters) {
