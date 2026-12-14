@@ -81,6 +81,9 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 	@Inject
 	lateinit var scrobblerAuthHelper: ScrobblerAuthHelper
 
+	@Inject
+	lateinit var novelAddonManager: org.koitharu.kotatsu.novel.addon.NovelAddonManager
+
 	private val syncViewModel by viewModels<SyncSettingsViewModel>()
 	private val scrobblerSummary = MutableStateFlow<Map<ScrobblerService, String?>>(emptyMap())
 
@@ -95,13 +98,29 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 				val summaries by scrobblerSummary.asStateFlow().collectAsState()
 				val syncState by syncViewModel.uiState.collectAsState()
 				val isSyncing by syncViewModel.isSyncing.collectAsState(initial = false)
+				val addonStatus by novelAddonManager.status.collectAsState()
+				val addonsSummary = when (val st = addonStatus) {
+					is org.koitharu.kotatsu.novel.addon.NovelAddonStatus.Installed ->
+						if (st.enabled) "Novel Reader • Active" else "Novel Reader • Disabled"
+					is org.koitharu.kotatsu.novel.addon.NovelAddonStatus.Downloading ->
+						"Downloading… ${(st.progress * 100).toInt()}%"
+					else -> "Optional modules"
+				}
 				ServicesScreen(
 					scrobblerSummaries = summaries,
 					syncState = syncState,
 					isSyncing = isSyncing,
+					addonsSummary = addonsSummary,
 					onConfigureSyncYomi = syncViewModel::configureSyncYomi,
 					onSyncYomiNow = syncViewModel::syncYomiNow,
 					onDisconnectSyncYomi = syncViewModel::disconnectSyncYomi,
+					onOpenAddons = {
+						(activity as? SettingsActivity)?.openFragment(
+							org.koitharu.kotatsu.settings.addons.AddonsSettingsFragment::class.java,
+							null,
+							isFromRoot = false,
+						)
+					},
 					onOpenBulkTrack = {
 						(activity as? SettingsActivity)?.openFragment(
 							BulkTrackFragment::class.java,
@@ -230,9 +249,11 @@ private fun ServicesScreen(
 	scrobblerSummaries: Map<ScrobblerService, String?>,
 	syncState: SyncUiState,
 	isSyncing: Boolean,
+	addonsSummary: String,
 	onConfigureSyncYomi: (String, String) -> Unit,
 	onSyncYomiNow: () -> Unit,
 	onDisconnectSyncYomi: () -> Unit,
+	onOpenAddons: () -> Unit,
 	onOpenBulkTrack: () -> Unit,
 	onOpenSuggestions: () -> Unit,
 	onOpenStatistics: () -> Unit,
@@ -279,6 +300,15 @@ private fun ServicesScreen(
 	SettingsScaffold {
 		item {
 			SettingsGroup(title = "General") {
+				item { pos ->
+					NavigationSettingsItem(
+						title = stringResource(R.string.addons),
+						subtitle = addonsSummary,
+						icon = R.drawable.ic_auto_stories,
+						shape = pos.shape,
+						onClick = onOpenAddons,
+					)
+				}
 				item { pos ->
 					NavigationSettingsItem(
 						title = stringResource(R.string.suggestions),

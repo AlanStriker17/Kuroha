@@ -265,7 +265,7 @@ class SourcesCatalogViewModel @Inject constructor(
 						)
 						novelAddonManager.refreshInstalledSources()
 						if (ok) {
-							onExtensionInstalled.call(item.title)
+							onExtensionInstalled.call("${NovelMangaSource.PREFIX}${entry.packageName}")
 						} else {
 							onShowMessage.call(R.string.extension_download_failed)
 						}

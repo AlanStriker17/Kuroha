@@ -6,35 +6,17 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
@@ -45,11 +27,18 @@ import org.json.JSONObject
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.novel.LocalEpubImporter
+import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
+import org.koitharu.kotatsu.settings.compose.CategoryPalette
+import org.koitharu.kotatsu.settings.compose.InlineSliderSettingsRow
 import org.koitharu.kotatsu.settings.compose.KurohaTheme
+import org.koitharu.kotatsu.settings.compose.SegmentedSettingsItem
+import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
+import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import java.io.File
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @AndroidEntryPoint
 class NovelSettingsFragment : BaseComposeSettingsFragment(R.string.novel_settings) {
@@ -162,7 +151,6 @@ private data class NovelReaderPrefsModel(
 	}
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NovelSettingsScreen(
 	onPickCustomFont: ((String) -> Unit) -> Unit,
@@ -178,126 +166,58 @@ private fun NovelSettingsScreen(
 		next.save(prefsFile)
 	}
 
+	val themeKeys = listOf("SYSTEM", "PAPER", "SEPIA", "DARK", "OLED")
+	val themeLabels = listOf("System", "Paper", "Sepia", "Dark", "OLED")
+	val fontKeys = listOf("serif", "sans", "mono", "custom")
+	val fontLabels = listOf("Serif", "Sans", "Mono", "Custom")
+	val readerPalette = CategoryPalette.forKey("reader")
+
 	SettingsScaffold {
 		item {
-			Surface(
-				shape = RoundedCornerShape(20.dp),
-				color = MaterialTheme.colorScheme.surfaceContainerLow,
-				modifier = Modifier.fillMaxWidth(),
-			) {
-				Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-					Text("Reading Theme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-					FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-						listOf(
-							"SYSTEM" to "System",
-							"PAPER" to "Paper",
-							"SEPIA" to "Sepia",
-							"DARK" to "Dark",
-							"OLED" to "OLED",
-						).forEach { (key, label) ->
-							FilterChip(
-								selected = prefs.themeName == key,
-								onClick = { update { it.copy(themeName = key) } },
-								label = { Text(label) },
-							)
-						}
-					}
+			SettingsGroup(title = "Appearance") {
+				item { pos ->
+					SegmentedSettingsItem(
+						title = "Reading theme",
+						labels = themeLabels,
+						selectedIndex = themeKeys.indexOf(prefs.themeName).coerceAtLeast(0),
+						onSelected = { idx -> update { it.copy(themeName = themeKeys[idx]) } },
+						icon = R.drawable.ic_appearance,
+						shape = pos.shape,
+					)
 				}
-			}
-		}
-
-		item { Spacer(Modifier.height(12.dp)) }
-
-		item {
-			Surface(
-				shape = RoundedCornerShape(20.dp),
-				color = MaterialTheme.colorScheme.surfaceContainerLow,
-				modifier = Modifier.fillMaxWidth(),
-			) {
-				Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-					Text("Typography & Layout", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-
-					FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-						listOf("serif" to "Serif", "sans" to "Sans", "mono" to "Mono").forEach { (key, label) ->
-							FilterChip(
-								selected = prefs.fontFamilyKey == key,
-								onClick = { update { it.copy(fontFamilyKey = key) } },
-								label = { Text(label) },
-							)
-						}
-						FilledTonalButton(
-							onClick = {
+				item { pos ->
+					SegmentedSettingsItem(
+						title = "Font family",
+						labels = fontLabels,
+						selectedIndex = fontKeys.indexOf(prefs.fontFamilyKey).coerceAtLeast(0),
+						onSelected = { idx ->
+							val key = fontKeys[idx]
+							if (key == "custom" && prefs.customFontPath == null) {
 								onPickCustomFont { path ->
 									update { it.copy(fontFamilyKey = "custom", customFontPath = path) }
 								}
-							},
-						) {
-							Text(if (prefs.customFontPath != null) "Custom Font ✓" else "Load TTF/OTF")
-						}
-					}
-
-					NovelSliderRow(
-						label = "Font Size (${prefs.fontSizeSp.toInt()} sp)",
-						value = prefs.fontSizeSp,
-						range = 12f..34f,
-						onChange = { v -> update { it.copy(fontSizeSp = v) } },
+							} else {
+								update { it.copy(fontFamilyKey = key) }
+							}
+						},
+						icon = R.drawable.ic_auto_stories,
+						shape = pos.shape,
 					)
-					NovelSliderRow(
-						label = "Line Height (${String.format("%.1f", prefs.lineHeightMult)}x)",
-						value = prefs.lineHeightMult,
-						range = 1.2f..2.2f,
-						onChange = { v -> update { it.copy(lineHeightMult = v) } },
+				}
+				item { pos ->
+					val fontSummary = prefs.customFontPath?.let { File(it).name } ?: "Pick a .ttf or .otf file"
+					ActionSettingsItem(
+						title = "Custom font file",
+						subtitle = fontSummary,
+						icon = R.drawable.ic_storage,
+						iconColors = readerPalette,
+						shape = pos.shape,
+						onClick = {
+							onPickCustomFont { path ->
+								update { it.copy(fontFamilyKey = "custom", customFontPath = path) }
+							}
+						},
 					)
-					NovelSliderRow(
-						label = "Paragraph Spacing (${prefs.paragraphSpacingDp.toInt()} dp)",
-						value = prefs.paragraphSpacingDp,
-						range = 4f..28f,
-						onChange = { v -> update { it.copy(paragraphSpacingDp = v) } },
-					)
-					NovelSliderRow(
-						label = "Side Margins (${prefs.sideMarginDp.toInt()} dp)",
-						value = prefs.sideMarginDp,
-						range = 8f..48f,
-						onChange = { v -> update { it.copy(sideMarginDp = v) } },
-					)
-
-					Row(
-						modifier = Modifier.fillMaxWidth(),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.SpaceBetween,
-					) {
-						Column(modifier = Modifier.weight(1f)) {
-							Text("Justify Text", style = MaterialTheme.typography.bodyMedium)
-							Text(
-								"Align paragraphs evenly across both edges",
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-							)
-						}
-						Switch(
-							checked = prefs.justify,
-							onCheckedChange = { checked -> update { it.copy(justify = checked) } },
-						)
-					}
-
-					Row(
-						modifier = Modifier.fillMaxWidth(),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.SpaceBetween,
-					) {
-						Column(modifier = Modifier.weight(1f)) {
-							Text("Bionic Reading", style = MaterialTheme.typography.bodyMedium)
-							Text(
-								"Emphasize opening letters of each word for faster scanning",
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-							)
-						}
-						Switch(
-							checked = prefs.bionicReading,
-							onCheckedChange = { checked -> update { it.copy(bionicReading = checked) } },
-						)
-					}
 				}
 			}
 		}
@@ -305,38 +225,94 @@ private fun NovelSettingsScreen(
 		item { Spacer(Modifier.height(12.dp)) }
 
 		item {
-			Surface(
-				shape = RoundedCornerShape(20.dp),
-				color = MaterialTheme.colorScheme.surfaceContainerLow,
-				modifier = Modifier.fillMaxWidth(),
-			) {
-				Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-					Text("Offline EPUB Books", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-					Text(
-						"Imported EPUBs are added directly to your Library & History with cover art and sync-ready progress.",
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
+			SettingsGroup(title = "Typography & Layout") {
+				item { pos ->
+					InlineSliderSettingsRow(
+						title = "Font size",
+						value = prefs.fontSizeSp.roundToInt(),
+						valueFrom = 12,
+						valueTo = 34,
+						stepSize = 1,
+						unitSuffix = " sp",
+						onValueChange = { v -> update { it.copy(fontSizeSp = v.toFloat()) } },
+						shape = pos.shape,
 					)
-					Button(onClick = onImportEpub, modifier = Modifier.fillMaxWidth()) {
-						Text("Import EPUB to Library")
-					}
+				}
+				item { pos ->
+					InlineSliderSettingsRow(
+						title = "Line height",
+						value = (prefs.lineHeightMult * 10f).roundToInt(),
+						valueFrom = 12,
+						valueTo = 22,
+						stepSize = 1,
+						unitSuffix = "",
+						valueLabel = { v -> String.format("%.1fx", v / 10f) },
+						onValueChange = { v -> update { it.copy(lineHeightMult = v / 10f) } },
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					InlineSliderSettingsRow(
+						title = "Paragraph spacing",
+						value = prefs.paragraphSpacingDp.roundToInt(),
+						valueFrom = 4,
+						valueTo = 28,
+						stepSize = 2,
+						unitSuffix = " dp",
+						onValueChange = { v -> update { it.copy(paragraphSpacingDp = v.toFloat()) } },
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					InlineSliderSettingsRow(
+						title = "Side margins",
+						value = prefs.sideMarginDp.roundToInt(),
+						valueFrom = 8,
+						valueTo = 48,
+						stepSize = 4,
+						unitSuffix = " dp",
+						onValueChange = { v -> update { it.copy(sideMarginDp = v.toFloat()) } },
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = "Justify text",
+						subtitle = "Align paragraphs evenly across both edges",
+						checked = prefs.justify,
+						onCheckedChange = { checked -> update { it.copy(justify = checked) } },
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = "Bionic reading",
+						subtitle = "Emphasize opening letters of each word for faster scanning",
+						checked = prefs.bionicReading,
+						onCheckedChange = { checked -> update { it.copy(bionicReading = checked) } },
+						shape = pos.shape,
+					)
+				}
+			}
+		}
+
+		item { Spacer(Modifier.height(12.dp)) }
+
+		item {
+			SettingsGroup(title = "Offline EPUB") {
+				item { pos ->
+					ActionSettingsItem(
+						title = "Import EPUB to library",
+						subtitle = "Adds cover, metadata & chapters to Library and History",
+						icon = R.drawable.ic_download,
+						iconColors = CategoryPalette.forKey("downloads"),
+						shape = pos.shape,
+						onClick = onImportEpub,
+					)
 				}
 			}
 		}
 
 		item { Spacer(Modifier.height(24.dp)) }
-	}
-}
-
-@Composable
-private fun NovelSliderRow(
-	label: String,
-	value: Float,
-	range: ClosedFloatingPointRange<Float>,
-	onChange: (Float) -> Unit,
-) {
-	Column {
-		Text(label, style = MaterialTheme.typography.labelMedium)
-		Slider(value = value, onValueChange = onChange, valueRange = range)
 	}
 }

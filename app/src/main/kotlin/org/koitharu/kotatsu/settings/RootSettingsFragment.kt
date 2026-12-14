@@ -135,11 +135,6 @@ enum class SettingsSection(
 		intArrayOf(R.string.manage_sources, R.string.extensions_catalog, R.string.sort_order),
 		SourcesSettingsFragment::class.java,
 	),
-	ADDONS(
-		R.string.addons, R.drawable.ic_auto_stories, "services",
-		intArrayOf(R.string.novel_reader_addon, R.string.local_epub_reader),
-		org.koitharu.kotatsu.settings.addons.AddonsSettingsFragment::class.java,
-	),
 	READER(
 		R.string.reader_settings, R.drawable.ic_auto_stories, "reader",
 		intArrayOf(R.string.read_mode, R.string.scale_mode, R.string.switch_pages),

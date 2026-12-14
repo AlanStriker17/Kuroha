@@ -143,9 +143,13 @@ interface MangaRepository {
 					lazyRepo
 				}
 			}
-			cache[unwrapped]?.get()?.let { return it }
+			cache[unwrapped]?.get()?.takeUnless {
+				it is EmptyMangaRepository && unwrapped.name.startsWith(NovelMangaSource.PREFIX)
+			}?.let { return it }
 			return synchronized(cache) {
-				cache[unwrapped]?.get()?.let { return it }
+				cache[unwrapped]?.get()?.takeUnless {
+					it is EmptyMangaRepository && unwrapped.name.startsWith(NovelMangaSource.PREFIX)
+				}?.let { return it }
 				val repository = createRepository(unwrapped)
 				if (repository != null) {
 					cache[unwrapped] = WeakReference(repository)
@@ -169,6 +173,8 @@ interface MangaRepository {
 				return ResolveMangaSource(source.name)
 			}
 			if (source is MissingMangaSource && source.name.startsWith(NovelMangaSource.PREFIX)) {
+				novelAddonManager.getEngineOrNull()
+				novelAddonManager.refreshInstalledSources()
 				return NovelAddonManager.getSourceByName(source.name) ?: source
 			}
 			return source
