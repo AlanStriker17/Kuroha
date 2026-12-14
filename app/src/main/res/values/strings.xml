@@ -2123,6 +2123,5 @@ Optional — skip it and you appear as anon.</string>
 	<string name="apply_font">Apply</string>
 	<string name="delete_font">Delete</string>
 	<string name="currently_applied">Currently applied</string>
-	<string name="system_default">System default</string>
 	<string name="apply">Apply</string>
 </resources>
