@@ -64,6 +64,12 @@ class GridStylePickerSheet : BaseAdaptiveSheet<SheetGridStyleBinding>() {
 
 	private val viewModel by viewModels<GridStylePickerViewModel>()
 
+	/**
+	 * Preview cards are drawn smaller than the real grid card so multiple styles fit in the sheet.
+	 * The scrim height is scaled by this factor to match the visual proportions of the real card.
+	 */
+	private const val PREVIEW_SCALE = 0.4375f
+
 	override fun onCreateViewBinding(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
@@ -196,7 +202,7 @@ class GridStylePickerSheet : BaseAdaptiveSheet<SheetGridStyleBinding>() {
 						modifier = Modifier
 							.align(Alignment.BottomCenter)
 							.fillMaxWidth()
-							.height((spec.scrimHeightDp * 0.4375f).dp)
+							.height((spec.scrimHeightDp * PREVIEW_SCALE).dp)
 							.background(
 								Brush.verticalGradient(
 									listOf(Color.Transparent, cs.primary.copy(alpha = 0.65f)),

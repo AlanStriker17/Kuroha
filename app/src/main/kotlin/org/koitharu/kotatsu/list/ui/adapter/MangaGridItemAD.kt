@@ -5,15 +5,17 @@ import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.util.LruCache
-	import android.view.LayoutInflater
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.isVisible
 import androidx.palette.graphics.Palette
 import androidx.recyclerview.widget.RecyclerView
 
+import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Size
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -39,6 +41,7 @@ import org.koitharu.kotatsu.fonts.FontAccessor
 import org.koitharu.kotatsu.databinding.ItemMangaGridBinding
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_ANYTHING_CHANGED
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_COUNTER_CHANGED
+import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_TINT
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_PROGRESS_CHANGED
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.model.MangaGridModel
@@ -140,6 +143,7 @@ fun mangaGridItemAD(
 	val legacyShapeAppearance = binding.imageViewCover.shapeAppearanceModel
 	val legacyScrimHeightPx = binding.viewScrim.layoutParams.height
 	var boundCoverUrl: String? = null
+	var lastTintSpec: GridStyleSpec? = null
 
 	val applyTintScrim: (GridStyleSpec, Int?) -> Unit = { spec, tint ->
 		val density = context.resources.displayMetrics.density

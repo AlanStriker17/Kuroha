@@ -23,6 +23,7 @@ open class ListModelDiffCallback<T : ListModel> : DiffUtil.ItemCallback<T>() {
 		val PAYLOAD_NESTED_LIST_CHANGED = Any()
 		val PAYLOAD_PROGRESS_CHANGED = Any()
 		val PAYLOAD_COUNTER_CHANGED = Any()
+		val PAYLOAD_TINT = Any()
 		val PAYLOAD_ANYTHING_CHANGED = Any()
 	}
 }
