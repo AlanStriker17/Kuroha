@@ -244,8 +244,9 @@ fun mangaGridItemAD(
 			val density = context.resources.displayMetrics.density
 			val gridMargin = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer)
 			val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
-			val coverMargin = if (isDynamicTint && spec.spacingDp != null) {
-				(spec.spacingDp * density).toInt()
+			val spacing = spec.spacingDp
+			val coverMargin = if (isDynamicTint && spacing != null) {
+				(spacing * density).toInt()
 			} else if (item.isGridSpacingIncreased) {
 				gridMarginIncreased
 			} else {
