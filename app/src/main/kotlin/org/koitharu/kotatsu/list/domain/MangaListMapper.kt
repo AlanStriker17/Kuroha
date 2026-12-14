@@ -116,6 +116,7 @@ class MangaListMapper @Inject constructor(
 						isSaved = id in savedIds,
 						isTitleHidden = false,
 						isPinned = isPinned,
+						gridStyle = settings.gridStyle,
 					)
 
 					ListMode.COVER_ONLY -> MangaGridModel(
@@ -127,6 +128,7 @@ class MangaListMapper @Inject constructor(
 						isSaved = id in savedIds,
 						isTitleHidden = true,
 						isPinned = isPinned,
+						gridStyle = settings.gridStyle,
 					)
 				}
 			}
@@ -219,6 +221,7 @@ class MangaListMapper @Inject constructor(
 		isSaved = isSaved(manga.id, options),
 		isTitleHidden = isTitleHidden,
 		isPinned = isPinned,
+		gridStyle = settings.gridStyle,
 	)
 
 	private suspend fun toListModelImpl(

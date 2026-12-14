@@ -75,7 +75,7 @@ class FontManager(private val context: Context) {
                 val font = Font.Builder(file).build()
                 val style = font.style
                 val weight = style.weight
-                val italic = style.slant == FontStyle.SLANT_ITALIC
+                val italic = style.slant == FontStyle.FONT_SLANT_ITALIC
                 val family = file.nameWithoutExtension
                 val typeface = Typeface.createFromFile(file)
                 FontInfo(file, family, weight, italic, typeface)

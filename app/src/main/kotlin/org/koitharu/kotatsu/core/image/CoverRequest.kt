@@ -4,6 +4,7 @@ import android.content.Context
 import coil3.request.ImageRequest
 import coil3.request.allowRgb565
 import coil3.request.transformations
+import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.SizeResolver
 import org.koitharu.kotatsu.core.ui.image.TrimTransformation
@@ -32,6 +33,11 @@ internal fun buildCoverRequest(
 	mangaExtra(manga)
 	size(sizeResolver)
 	scale(scale)
+	// Coil 3 has no FilterQuality builder param (removed after Coil 2); Precision.EXACT is the
+	// sharp-decode equivalent: the bitmap is decoded to the requested size instead of leaving
+	// scaling to draw time. Grid covers additionally pass an explicit exact size, so they never
+	// decode at original size mid-scroll.
+	precision(Precision.EXACT)
 	allowRgb565(allowRgb565)
 	if (applyTrim) {
 		transformations(TRIM_TRANSFORMATIONS)

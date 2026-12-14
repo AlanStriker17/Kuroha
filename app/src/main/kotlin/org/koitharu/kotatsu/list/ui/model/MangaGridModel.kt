@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.list.ui.model
 
+import org.koitharu.kotatsu.core.prefs.LibraryGridStyle
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
 import org.koitharu.kotatsu.list.domain.ReadingProgress
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_ANYTHING_CHANGED
@@ -17,6 +18,7 @@ data class MangaGridModel(
 	val isTitleOverCover: Boolean = true,
 	val isGridSpacingIncreased: Boolean = false,
 	val isPinned: Boolean = false,
+	val gridStyle: LibraryGridStyle = LibraryGridStyle.DEFAULT,
 ) : MangaListModel() {
 
 	override fun getChangePayload(previousState: ListModel): Any? = when {
@@ -27,6 +29,7 @@ data class MangaGridModel(
 			previousState.isTitleHidden != isTitleHidden ||
 			previousState.isTitleOverCover != isTitleOverCover ||
 			previousState.isGridSpacingIncreased != isGridSpacingIncreased ||
+			previousState.gridStyle != gridStyle ||
 			previousState.isPinned != isPinned -> PAYLOAD_ANYTHING_CHANGED
 
 		else -> super.getChangePayload(previousState)

@@ -210,15 +210,16 @@ abstract class BaseActivity<B : ViewBinding> :
 	 */
 	private fun applyUserFont(root: View) {
 		val typeface = FontAccessor.getTypeface(this) ?: return
-		val walk: (View) -> Unit = { view ->
-			if (view is TextView) view.typeface = typeface
-			if (view is ViewGroup) {
-				for (i in 0 until view.childCount) {
-					walk(view.getChildAt(i))
-				}
+		applyFontToView(root, typeface)
+	}
+
+	private fun applyFontToView(view: View, typeface: Typeface) {
+		if (view is TextView) view.typeface = typeface
+		if (view is ViewGroup) {
+			for (i in 0 until view.childCount) {
+				applyFontToView(view.getChildAt(i), typeface)
 			}
 		}
-		walk(root)
 	}
 
 	private fun applyNavPinnedToAppBar(root: View) {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import org.koitharu.kotatsu.list.ui.GridColumns
 import org.koitharu.kotatsu.settings.compose.KurohaTheme
 import org.koitharu.kotatsu.settings.compose.PreviewChoiceRow
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
+import org.koitharu.kotatsu.settings.compose.SettingsItem
 import org.koitharu.kotatsu.settings.compose.SliderSettingsItem
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.settings.compose.listModePreviewOptions
@@ -74,6 +76,7 @@ class ListConfigBottomSheet : BaseAdaptiveSheet<SheetListModeBinding>() {
 		var mode by remember { mutableStateOf(viewModel.listMode) }
 		var isTitleOverCover by remember { mutableStateOf(viewModel.isTitleOverCover) }
 		var isGridSpacingIncreased by remember { mutableStateOf(viewModel.isGridSpacingIncreased) }
+		val gridStyle by viewModel.gridStyleFlow.collectAsState()
 		val gridWidth = remember { GridColumns.referenceWidth(resources) }
 		val maxColumns = remember { GridColumns.maxColumns(resources, gridWidth) }
 		var columns by remember {
@@ -144,6 +147,19 @@ class ListConfigBottomSheet : BaseAdaptiveSheet<SheetListModeBinding>() {
 						shape = pos.shape,
 						enabled = isGridMode,
 					)
+				}
+				if (isGridMode) {
+					item { pos ->
+						SettingsItem(
+							title = stringResource(R.string.grid_style),
+							subtitle = stringResource(gridStyle.labelRes),
+							icon = R.drawable.ic_grid,
+							shape = pos.shape,
+							onClick = {
+								GridStylePickerSheet().show(childFragmentManager, "grid_style_picker")
+							},
+						)
+					}
 				}
 				item { pos ->
 					SwitchSettingsItem(

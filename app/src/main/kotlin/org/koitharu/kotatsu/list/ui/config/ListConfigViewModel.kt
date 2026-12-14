@@ -1,11 +1,15 @@
 package org.koitharu.kotatsu.list.ui.config
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.prefs.LibraryGridStyle
 import org.koitharu.kotatsu.core.prefs.ListMode
+import org.koitharu.kotatsu.core.prefs.observeAsStateFlow
 import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.core.util.ext.require
 import org.koitharu.kotatsu.core.util.ext.sortedByOrdinal
@@ -59,6 +63,19 @@ class ListConfigViewModel @Inject constructor(
 		set(value) {
 			settings.isGridSpacingIncreased = value
 		}
+
+	var gridStyle: LibraryGridStyle
+		get() = settings.gridStyle
+		set(value) {
+			settings.gridStyle = value
+		}
+
+	/** Live [gridStyle] so the row subtitle refreshes after the picker sheet writes the pref. */
+	val gridStyleFlow = settings.observeAsStateFlow(
+		scope = viewModelScope + Dispatchers.Default,
+		key = AppSettings.KEY_GRID_STYLE,
+		valueProducer = { gridStyle },
+	)
 
 	val isGroupingSupported: Boolean
 		get() = section == ListConfigSection.History || section == ListConfigSection.Updated
