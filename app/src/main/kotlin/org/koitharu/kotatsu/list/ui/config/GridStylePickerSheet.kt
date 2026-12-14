@@ -59,16 +59,13 @@ import org.koitharu.kotatsu.settings.compose.KurohaTheme
  * phones get a bottom sheet and tablets a side sheet. Each row's mini preview is drawn from the
  * same [GridStyleSpec] the adapter resolves, so preview and card cannot drift.
  */
+private const val PREVIEW_SCALE = 0.4375f
+
 @AndroidEntryPoint
 class GridStylePickerSheet : BaseAdaptiveSheet<SheetGridStyleBinding>() {
 
 	private val viewModel by viewModels<GridStylePickerViewModel>()
 
-	/**
-	 * Preview cards are drawn smaller than the real grid card so multiple styles fit in the sheet.
-	 * The scrim height is scaled by this factor to match the visual proportions of the real card.
-	 */
-	private val PREVIEW_SCALE = 0.4375f
 
 	override fun onCreateViewBinding(
 		inflater: LayoutInflater,

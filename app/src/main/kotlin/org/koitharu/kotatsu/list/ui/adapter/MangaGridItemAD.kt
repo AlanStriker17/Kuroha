@@ -121,14 +121,14 @@ fun mangaGridItemAD(
 	binding.imageViewCover.crossfadeDurationFactor = 0f
 
 	val coverContainer = binding.imageViewCover.parent as? FrameLayout
-	val pill = LayoutInflater.from(context).inflate(R.layout.item_unread_pill, coverContainer, false)
+	val pill = LayoutInflater.from(context).inflate(R.layout.item_unread_pill, coverContainer, false) as TextView
 	coverContainer?.addView(pill)
 
-	FontAccessor.getTypeface(context)?.let { (pill as TextView).typeface = it }
+	FontAccessor.getTypeface(context)?.let { pill.typeface = it }
 
 	val updateNewChapters: (Int) -> Unit = { count ->
 		val res = context.resources
-		(pill as TextView).text = if (count > 99) "99+" else count.toString()
+		pill.text = if (count > 99) "99+" else count.toString()
 		pill.contentDescription = if (count > 0) {
 			res.getQuantityString(R.plurals.unread_count_pill, count, count)
 		} else null
