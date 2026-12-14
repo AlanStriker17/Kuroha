@@ -1,17 +1,14 @@
 package org.koitharu.kotatsu.list.ui.adapter
 
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import coil3.size.Size
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.list.AdapterDelegateClickListenerAdapter
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
-import org.koitharu.kotatsu.core.util.ext.getThemeColor
+import org.koitharu.kotatsu.core.ui.image.TextDrawable
 import org.koitharu.kotatsu.core.util.ext.setTooltipCompat
 import org.koitharu.kotatsu.databinding.ItemMangaGridBinding
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_ANYTHING_CHANGED
@@ -20,7 +17,7 @@ import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.model.MangaGridModel
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.list.ui.size.ItemSizeResolver
-import androidx.appcompat.R as appcompatR
+import com.google.android.material.R as materialR
 
 fun mangaGridItemAD(
 	sizeResolver: ItemSizeResolver,
@@ -41,22 +38,6 @@ fun mangaGridItemAD(
 		binding.textViewTitleOverlay.attachTitleClickToRead(itemView, onTitleClick)
 		binding.textViewTitle.attachTitleClickToRead(itemView, onTitleClick)
 	}
-	// The overlay title is the one that adapts to the grid size (white, on the scrim).
-	sizeResolver.attachToView(itemView, binding.textViewTitleOverlay, binding.corners.progressView, binding.corners.iconsView)
-
-	val gridMargin = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer)
-	val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
-	// Title scrim: a dark shade of the theme accent, always tall enough for two lines of title (so
-	// every card looks the same), eased out towards the top so it has no visible starting edge,
-	// with its bottom corners matching the cover's rounding.
-	val darkAccent = ColorUtils.blendARGB(context.getThemeColor(appcompatR.attr.colorPrimary), Color.BLACK, 0.78f)
-	binding.viewScrim.background = GradientDrawable(
-		GradientDrawable.Orientation.BOTTOM_TOP,
-		SCRIM_ALPHAS.map { ColorUtils.setAlphaComponent(darkAccent, it) }.toIntArray(),
-	).apply {
-		val r = context.resources.getDimension(R.dimen.cover_corner_large)
-		cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
-	}
 
 	var lastTooltipId = Long.MIN_VALUE
 	var lastCoverWidth = -1
@@ -69,6 +50,8 @@ fun mangaGridItemAD(
 		) {
 			binding.corners.progressView.setProgress(item.progress, true)
 		} else {
+			val gridMargin = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer)
+			val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
 			if (lastTooltipId != item.id || payloads.isEmpty()) {
 				lastTooltipId = item.id
 				itemView.setTooltipCompat(item.getSummary(context))
@@ -84,19 +67,14 @@ fun mangaGridItemAD(
 				lp.setMargins(coverMargin, coverMargin, coverMargin, coverMargin)
 				itemView.layoutParams = lp
 			}
-			val isTitleOverCover = item.isTitleOverCover && !item.isTitleHidden
-			val isTitleBelowCover = !item.isTitleHidden && !isTitleOverCover
-			if (isTitleOverCover) {
-				binding.textViewTitleOverlay.text = item.title
-			} else if (isTitleBelowCover) {
-				binding.textViewTitle.text = item.title
-			}
-			binding.textViewTitleOverlay.isVisible = isTitleOverCover
-			binding.viewScrim.isVisible = isTitleOverCover
-			binding.textViewTitle.isVisible = isTitleBelowCover
+			binding.textViewTitleOverlay.isVisible = false
+			binding.viewScrim.isVisible = false
+			binding.textViewTitle.text = item.title
+			binding.textViewTitle.isVisible = true
 			binding.corners.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in payloads)
-			binding.corners.imageViewPin.isVisible = item.isPinned
-			binding.corners.iconsView.setMangaBadges(item.isSaved, item.isFavorite)
+			binding.corners.imageViewPin.isVisible = false
+			binding.corners.iconsView.isVisible = false
+			binding.corners.badge.isVisible = false
 			// Load at a stable size derived from the grid cell width (not the transient measured view
 			// size), so covers in the ViewPager2-hosted grids stay sharp after rotation/settling.
 			val coverWidth = sizeResolver.cellWidth - coverMargin * 2
@@ -109,12 +87,14 @@ fun mangaGridItemAD(
 				}
 			}
 			binding.imageViewCover.exactImageSize = lastExactSize
-			binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
-			binding.corners.badge.number = item.counter
-			binding.corners.badge.isVisible = item.counter > 0
+			if (item.coverUrl.isNullOrBlank()) {
+				val letter = item.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+				binding.imageViewCover.setImageDrawable(
+					TextDrawable.create(context, letter, com.google.android.material.R.attr.textAppearanceTitleSmall)
+				)
+			} else {
+				binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
+			}
 		}
 	}
 }
-
-/** Scrim opacity from bottom to top: near-solid behind the text, then an eased fade to nothing. */
-private val SCRIM_ALPHAS = intArrayOf(0xF2, 0xF0, 0xE8, 0xDA, 0xC4, 0xA4, 0x7C, 0x50, 0x26, 0x0A, 0x00)
