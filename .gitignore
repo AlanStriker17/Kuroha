@@ -32,3 +32,6 @@
 /app/release
 
 /app-debug.apk
+*.jks
+*.keystore
+keystore.properties
