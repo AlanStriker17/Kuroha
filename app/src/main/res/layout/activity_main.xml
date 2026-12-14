@@ -224,7 +224,8 @@
 		android:layout_height="wrap_content"
 		android:layout_gravity="bottom"
 		android:background="@android:color/transparent"
-		android:fitsSystemWindows="false" />
+		android:fitsSystemWindows="false"
+		app:layout_behavior="com.google.android.material.behavior.HideViewOnScrollBehavior" />
 
 	<androidx.compose.ui.platform.ComposeView
 		android:id="@+id/compose_search_overlay"

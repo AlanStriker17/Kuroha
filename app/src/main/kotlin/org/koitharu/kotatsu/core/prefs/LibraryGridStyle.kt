@@ -68,6 +68,9 @@ data class GridStyleSpec(
 	val scrim: GridScrimKind,
 	val elevationDp: Float,
 	val badge: GridBadgeKind,
+	val scrimHeightDp: Float = 0f,
+	val pillCornerRadiusDp: Float = 999f,
+	val pillInsetDp: Float = 6f,
 )
 
 /**
@@ -126,6 +129,7 @@ object GridStyleSpecs {
 			scrim = GridScrimKind.PALETTE_TINT,
 			elevationDp = 0f,
 			badge = GridBadgeKind.HIDDEN,
+			scrimHeightDp = 64f,
 		)
 
 		LibraryGridStyle.FLOATING_ELEVATION_CARD -> GridStyleSpec(

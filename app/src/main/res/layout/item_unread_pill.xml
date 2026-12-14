@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pill_unread_count"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|end"
+    android:layout_marginEnd="6dp"
+    android:layout_marginBottom="6dp"
+    android:background="@drawable/pill_unread_background"
+    android:gravity="center"
+    android:importantForAccessibility="no"
+    android:paddingHorizontal="6dp"
+    android:paddingVertical="2dp"
+    android:textColor="?attr/colorOnSurfaceVariant"
+    android:textSize="10sp" />

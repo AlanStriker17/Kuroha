@@ -181,6 +181,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 		setContentView(ActivityMainBinding.inflate(layoutInflater))
 
+		val am = getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+		if (am?.isTouchExplorationEnabled == true) {
+			val params = viewBinding.bottomNav?.layoutParams as? androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
+			params?.behavior = null
+			viewBinding.bottomNav?.layoutParams = params
+		}
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && savedInstanceState == null && isTaskRoot) {
 			val now = SystemClock.uptimeMillis()
 			val introStart = Process.getStartUptimeMillis().takeIf { now - it < COLD_START_MAX_MS } ?: now

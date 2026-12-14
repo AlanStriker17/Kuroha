@@ -1,15 +1,35 @@
 package org.koitharu.kotatsu.list.ui.adapter
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
+import android.util.LruCache
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
+import androidx.palette.graphics.Palette
+import androidx.recyclerview.widget.RecyclerView
+import coil3.BitmapImage
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import coil3.size.Size
+import com.google.android.material.shape.ShapeAppearanceModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.prefs.GridBadgeKind
+import org.koitharu.kotatsu.core.prefs.GridScrimKind
+import org.koitharu.kotatsu.core.prefs.GridStyleSpec
+import org.koitharu.kotatsu.core.prefs.GridStyleSpecs
+import org.koitharu.kotatsu.core.prefs.LibraryGridStyle
 import org.koitharu.kotatsu.core.ui.list.AdapterDelegateClickListenerAdapter
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.ui.image.TextDrawable
@@ -25,6 +45,52 @@ import org.koitharu.kotatsu.list.ui.model.MangaGridModel
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.list.ui.size.ItemSizeResolver
 import com.google.android.material.R as materialR
+
+private val gridTintCache = object : LruCache<String, Int>(64) {}
+
+private val gridTintScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+private const val WHITE_CONTRAST_LUMINANCE_LIMIT = 0.1833f
+
+private fun darkenForWhiteText(color: Int): Int {
+	var result = color
+	var fraction = 0f
+	while (ColorUtils.calculateLuminance(result) > WHITE_CONTRAST_LUMINANCE_LIMIT && fraction < 0.9f) {
+		fraction += 0.1f
+		val keep = 1f - fraction
+		result = Color.rgb(
+			(Color.red(color) * keep).toInt(),
+			(Color.green(color) * keep).toInt(),
+			(Color.blue(color) * keep).toInt(),
+		)
+	}
+	return result
+}
+
+private fun extractGridTint(bitmap: Bitmap): Int? {
+	val scale = 64f / maxOf(bitmap.width, bitmap.height)
+	val small = if (scale < 1f) {
+		Bitmap.createScaledBitmap(
+			bitmap,
+			(bitmap.width * scale).toInt().coerceAtLeast(1),
+			(bitmap.height * scale).toInt().coerceAtLeast(1),
+			true,
+		)
+	} else {
+		bitmap
+	}
+	return try {
+		val swatch = Palette.from(small)
+			.maximumColorCount(8)
+			.generate()
+			.let { it.dominantSwatch ?: it.vibrantSwatch ?: it.mutedSwatch }
+		swatch?.let { darkenForWhiteText(it.rgb) }
+	} finally {
+		if (small !== bitmap) {
+			small.recycle()
+		}
+	}
+}
 
 fun mangaGridItemAD(
 	sizeResolver: ItemSizeResolver,
@@ -54,34 +120,80 @@ fun mangaGridItemAD(
 		setTextColor(context.getThemeColor(materialR.attr.colorOnSurfaceVariant))
 		FontAccessor.getTypeface(context)?.let { typeface = it }
 		gravity = Gravity.CENTER
-		setPadding(
-			(6f * density).toInt(),
-			(2f * density).toInt(),
-			(6f * density).toInt(),
-			(2f * density).toInt(),
-		)
 		background = GradientDrawable().apply {
 			shape = GradientDrawable.RECTANGLE
-			cornerRadius = 999f * density
 			setColor(context.getThemeColor(materialR.attr.colorSurfaceContainerHighest))
 		}
 		isVisible = false
+		importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
 		layoutParams = FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT,
 			ViewGroup.LayoutParams.WRAP_CONTENT,
 			Gravity.BOTTOM or Gravity.END,
-		).apply {
-			val margin = (6f * density).toInt()
-			marginEnd = margin
-			bottomMargin = margin
-		}
+		)
 	}
-	(binding.imageViewCover.parent as? ViewGroup)?.addView(newChaptersPill)
+	var pillAdded = false
 
 	val updateNewChapters: (Int) -> Unit = { count ->
+		val res = context.resources
 		newChaptersPill.text = if (count > 99) "99+" else count.toString()
+		newChaptersPill.contentDescription = if (count > 0) {
+			res.getQuantityString(R.plurals.unread_count_pill, count, count)
+		} else null
 		newChaptersPill.isVisible = count > 0
+		newChaptersPill.importantForAccessibility = if (count > 0) {
+			View.IMPORTANT_FOR_ACCESSIBILITY_YES
+		} else {
+			View.IMPORTANT_FOR_ACCESSIBILITY_NO
+		}
 	}
+
+	val legacyShapeAppearance = binding.imageViewCover.shapeAppearanceModel
+	val legacyScrimHeightPx = binding.viewScrim.layoutParams.height
+	var boundCoverUrl: String? = null
+
+	val applyTintScrim: (GridStyleSpec, Int?) -> Unit = { spec, tint ->
+		val density = context.resources.displayMetrics.density
+		val base = tint ?: context.getThemeColor(materialR.attr.colorSurfaceVariant)
+		binding.viewScrim.background = GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			intArrayOf(Color.TRANSPARENT, base and 0x00FFFFFF or (200 shl 24)),
+		)
+		binding.viewScrim.layoutParams.height = (spec.scrimHeightDp * density).toInt()
+		binding.viewScrim.isVisible = true
+	}
+
+	val holderScope = this
+	binding.imageViewCover.addImageRequestListener(object : ImageRequest.Listener {
+
+		override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+			val url = request.data as? String ?: return
+			if (url.isBlank() ||
+				holderScope.item.gridStyle != LibraryGridStyle.DYNAMIC_GRADIENT_TINT
+			) {
+				return
+			}
+			val bitmap = (result.image as? BitmapImage)?.bitmap
+				?: (holderScope.binding.imageViewCover.drawable as? BitmapDrawable)?.bitmap
+				?: return
+			gridTintScope.launch {
+				val tint = runCatching { extractGridTint(bitmap) }.getOrNull() ?: return@launch
+				synchronized(gridTintCache) { gridTintCache.put(url, tint) }
+				binding.imageViewCover.post {
+					if (boundCoverUrl != url ||
+						holderScope.item.gridStyle != LibraryGridStyle.DYNAMIC_GRADIENT_TINT
+					) {
+						return@post
+					}
+					val recyclerView = holderScope.itemView.parent as? RecyclerView ?: return@post
+					val position = recyclerView.getChildAdapterPosition(holderScope.itemView)
+					if (position != RecyclerView.NO_POSITION) {
+						recyclerView.adapter?.notifyItemChanged(position)
+					}
+				}
+			}
+		}
+	})
 
 	var lastTooltipId = Long.MIN_VALUE
 	var lastCoverWidth = -1
@@ -89,6 +201,8 @@ fun mangaGridItemAD(
 
 	bind { payloads ->
 		val flatPayloads = payloads.flatMap { (it as? Iterable<*>) ?: listOf(it) }
+		val spec = GridStyleSpecs.forStyle(item.gridStyle)
+		val showPill = spec.badge == GridBadgeKind.PILL
 		if (flatPayloads.isNotEmpty() &&
 			PAYLOAD_ANYTHING_CHANGED !in flatPayloads &&
 			(PAYLOAD_PROGRESS_CHANGED in flatPayloads || PAYLOAD_COUNTER_CHANGED in flatPayloads)
@@ -96,7 +210,7 @@ fun mangaGridItemAD(
 			if (PAYLOAD_PROGRESS_CHANGED in flatPayloads) {
 				binding.corners.progressView.setProgress(item.progress, true)
 			}
-			if (PAYLOAD_COUNTER_CHANGED in flatPayloads) {
+			if (PAYLOAD_COUNTER_CHANGED in flatPayloads && showPill) {
 				updateNewChapters(item.counter)
 			}
 		} else {
@@ -104,9 +218,17 @@ fun mangaGridItemAD(
 				lastTooltipId = item.id
 				itemView.setTooltipCompat(item.getSummary(context))
 			}
+			val isDynamicTint = spec.scrim == GridScrimKind.PALETTE_TINT
+			val density = context.resources.displayMetrics.density
 			val gridMargin = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer)
 			val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
-			val coverMargin = if (item.isGridSpacingIncreased) gridMarginIncreased else gridMargin
+			val coverMargin = if (isDynamicTint && spec.spacingDp != null) {
+				(spec.spacingDp * density).toInt()
+			} else if (item.isGridSpacingIncreased) {
+				gridMarginIncreased
+			} else {
+				gridMargin
+			}
 			val lp = itemView.layoutParams as ViewGroup.MarginLayoutParams
 			if (
 				lp.leftMargin != coverMargin ||
@@ -118,14 +240,55 @@ fun mangaGridItemAD(
 				itemView.layoutParams = lp
 			}
 			binding.textViewTitleOverlay.isVisible = false
-			binding.viewScrim.isVisible = false
+			val cornerTopDp = spec.cornerTopDp
+			val cornerBottomDp = spec.cornerBottomDp
+			if (isDynamicTint && cornerTopDp != null && cornerBottomDp != null) {
+				val cornerTopPx = cornerTopDp * density
+				val cornerBottomPx = cornerBottomDp * density
+				binding.imageViewCover.shapeAppearanceModel = ShapeAppearanceModel.builder()
+					.setTopLeftCornerSize(cornerTopPx)
+					.setTopRightCornerSize(cornerTopPx)
+					.setBottomLeftCornerSize(cornerBottomPx)
+					.setBottomRightCornerSize(cornerBottomPx)
+					.build()
+			} else if (legacyShapeAppearance != null) {
+				binding.imageViewCover.shapeAppearanceModel = legacyShapeAppearance
+			}
+			if (isDynamicTint && !item.coverUrl.isNullOrBlank()) {
+				val cachedTint = synchronized(gridTintCache) { gridTintCache.get(item.coverUrl) }
+				applyTintScrim(spec, cachedTint)
+			} else {
+				binding.viewScrim.background = null
+				binding.viewScrim.layoutParams.height = legacyScrimHeightPx
+				binding.viewScrim.isVisible = false
+			}
+			if (showPill) {
+				if (!pillAdded) {
+					val radius = spec.pillCornerRadiusDp * density
+					(newChaptersPill.background as GradientDrawable).cornerRadius = radius
+					val inset = (spec.pillInsetDp * density).toInt()
+					newChaptersPill.setPadding(inset, (2f * density).toInt(), inset, (2f * density).toInt())
+					val margin = inset
+					(newChaptersPill.layoutParams as FrameLayout.LayoutParams).apply {
+						marginEnd = margin
+						bottomMargin = margin
+					}
+					(binding.imageViewCover.parent as? ViewGroup)?.addView(newChaptersPill)
+					pillAdded = true
+				}
+			} else if (pillAdded) {
+				(binding.imageViewCover.parent as? ViewGroup)?.removeView(newChaptersPill)
+				pillAdded = false
+			}
 			binding.textViewTitle.text = item.title
 			binding.textViewTitle.isVisible = true
 			binding.corners.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in flatPayloads)
 			binding.corners.imageViewPin.isVisible = false
 			binding.corners.iconsView.isVisible = false
 			binding.corners.badge.isVisible = false
-			updateNewChapters(item.counter)
+			if (showPill) {
+				updateNewChapters(item.counter)
+			}
 			val coverWidth = sizeResolver.cellWidth - coverMargin * 2
 			if (coverWidth != lastCoverWidth) {
 				lastCoverWidth = coverWidth
@@ -136,6 +299,7 @@ fun mangaGridItemAD(
 				}
 			}
 			binding.imageViewCover.exactImageSize = lastExactSize
+			boundCoverUrl = item.coverUrl
 			if (item.coverUrl.isNullOrBlank()) {
 				val letter = item.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
 				binding.imageViewCover.setImageDrawable(

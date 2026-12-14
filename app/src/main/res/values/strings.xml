@@ -812,7 +812,11 @@ Optional — skip it and you appear as anon.</string>
     <string name="split_by_translations_summary">Show chapters with different translations separately, rather than in one list</string>
     <string name="order_oldest">Oldest</string>
     <string name="long_ago_read">Long time ago read</string>
-    <string name="unread">Unread</string>
+	<string name="unread">Unread</string>
+	<plurals name="unread_count_pill">
+		<item quantity="one">%d unread chapter</item>
+		<item quantity="other">%d unread chapters</item>
+	</plurals>
     <string name="enable_source">Enable source</string>
     <string name="unsupported_source">This manga source is not supported</string>
     <string name="show_pages_thumbs">Show pages thumbnails</string>

@@ -196,7 +196,7 @@ class GridStylePickerSheet : BaseAdaptiveSheet<SheetGridStyleBinding>() {
 						modifier = Modifier
 							.align(Alignment.BottomCenter)
 							.fillMaxWidth()
-							.height(28.dp)
+							.height((spec.scrimHeightDp * 0.4375f).dp)
 							.background(
 								Brush.verticalGradient(
 									listOf(Color.Transparent, cs.primary.copy(alpha = 0.65f)),
