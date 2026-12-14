@@ -13,6 +13,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.CallSuper
@@ -218,6 +219,8 @@ abstract class BaseActivity<B : ViewBinding> :
 		}
 		walk(root)
 	}
+
+	private fun applyNavPinnedToAppBar(root: View) {
 		if (!entryPoint.settings.isNavBarPinned) {
 			return
 		}
