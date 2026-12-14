@@ -128,7 +128,7 @@ fun mangaGridItemAD(
 
 	val updateNewChapters: (Int) -> Unit = { count ->
 		val res = context.resources
-		pill.text = if (count > 99) "99+" else count.toString()
+		(pill as TextView).text = if (count > 99) "99+" else count.toString()
 		pill.contentDescription = if (count > 0) {
 			res.getQuantityString(R.plurals.unread_count_pill, count, count)
 		} else null
@@ -180,8 +180,23 @@ fun mangaGridItemAD(
 					}
 					val recyclerView = holderScope.itemView.parent as? RecyclerView ?: return@post
 					val position = recyclerView.getChildAdapterPosition(holderScope.itemView)
-					if (position != RecyclerView.NO_POSITION) {
-						recyclerView.adapter?.notifyItemChanged(position)
+					if (position == RecyclerView.NO_POSITION) {
+						return@post
+					}
+					if (recyclerView.isComputingLayout) {
+						recyclerView.post {
+							if (boundCoverUrl != url ||
+								holderScope.item.gridStyle != LibraryGridStyle.DYNAMIC_GRADIENT_TINT
+							) {
+								return@post
+							}
+							val deferredPosition = recyclerView.getChildAdapterPosition(holderScope.itemView)
+							if (deferredPosition != RecyclerView.NO_POSITION) {
+								recyclerView.adapter?.notifyItemChanged(deferredPosition, PAYLOAD_TINT)
+							}
+						}
+					} else {
+						recyclerView.adapter?.notifyItemChanged(position, PAYLOAD_TINT)
 					}
 				}
 			}
@@ -194,9 +209,23 @@ fun mangaGridItemAD(
 
 	bind { payloads ->
 		val flatPayloads = payloads.flatMap { (it as? Iterable<*>) ?: listOf(it) }
-		val spec = GridStyleSpecs.forStyle(item.gridStyle)
-		val showPill = spec.badge == GridBadgeKind.PILL
-		if (flatPayloads.isNotEmpty() &&
+		val spec by lazy { GridStyleSpecs.forStyle(item.gridStyle) }
+		val showPill by lazy { spec.badge == GridBadgeKind.PILL }
+		if (PAYLOAD_TINT in flatPayloads && PAYLOAD_ANYTHING_CHANGED !in flatPayloads) {
+			val tintSpec = lastTintSpec ?: spec
+			if (!item.coverUrl.isNullOrBlank() &&
+				item.gridStyle == LibraryGridStyle.DYNAMIC_GRADIENT_TINT
+			) {
+				val tint = synchronized(gridTintCache) { gridTintCache.get(item.coverUrl) }
+				applyTintScrim(tintSpec, tint)
+			}
+			if (PAYLOAD_PROGRESS_CHANGED in flatPayloads) {
+				binding.corners.progressView.setProgress(item.progress, true)
+			}
+			if (PAYLOAD_COUNTER_CHANGED in flatPayloads && tintSpec.badge == GridBadgeKind.PILL) {
+				updateNewChapters(item.counter)
+			}
+		} else if (flatPayloads.isNotEmpty() &&
 			PAYLOAD_ANYTHING_CHANGED !in flatPayloads &&
 			(PAYLOAD_PROGRESS_CHANGED in flatPayloads || PAYLOAD_COUNTER_CHANGED in flatPayloads)
 		) {
@@ -248,6 +277,7 @@ fun mangaGridItemAD(
 				binding.imageViewCover.shapeAppearanceModel = legacyShapeAppearance
 			}
 			if (isDynamicTint && !item.coverUrl.isNullOrBlank()) {
+				lastTintSpec = spec
 				val cachedTint = synchronized(gridTintCache) { gridTintCache.get(item.coverUrl) }
 				applyTintScrim(spec, cachedTint)
 			} else {
@@ -276,9 +306,6 @@ fun mangaGridItemAD(
 			binding.corners.imageViewPin.isVisible = false
 			binding.corners.iconsView.isVisible = false
 			binding.corners.badge.isVisible = false
-			if (showPill) {
-				updateNewChapters(item.counter)
-			}
 			val coverWidth = sizeResolver.cellWidth - coverMargin * 2
 			if (coverWidth != lastCoverWidth) {
 				lastCoverWidth = coverWidth
