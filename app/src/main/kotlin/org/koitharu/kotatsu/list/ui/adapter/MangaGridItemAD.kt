@@ -11,10 +11,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.core.view.isVisible
+import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import androidx.recyclerview.widget.RecyclerView
-import coil3.request.ImageRequest
+import coil3.BitmapImage
 import coil3.request.SuccessResult
 import coil3.size.Size
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlin.math.pow
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.GridBadgeKind
@@ -52,10 +53,20 @@ private val gridTintScope = CoroutineScope(SupervisorJob() + Dispatchers.Default
 
 private const val WHITE_CONTRAST_LUMINANCE_LIMIT = 0.1833f
 
+private fun relativeLuminance(color: Int): Float {
+	fun linear(channel: Int): Float {
+		val c = channel / 255f
+		return if (c <= 0.03928f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+	}
+	return 0.2126f * linear(Color.red(color)) +
+		0.7152f * linear(Color.green(color)) +
+		0.0722f * linear(Color.blue(color))
+}
+
 private fun darkenForWhiteText(color: Int): Int {
 	var result = color
 	var fraction = 0f
-	while (ColorUtils.calculateLuminance(result) > WHITE_CONTRAST_LUMINANCE_LIMIT && fraction < 0.9f) {
+	while (relativeLuminance(result) > WHITE_CONTRAST_LUMINANCE_LIMIT && fraction < 0.9f) {
 		fraction += 0.1f
 		val keep = 1f - fraction
 		result = Color.rgb(
@@ -115,34 +126,20 @@ fun mangaGridItemAD(
 	FontAccessor.getTypeface(context)?.let { binding.textViewTitle.typeface = it }
 	binding.imageViewCover.crossfadeDurationFactor = 0f
 
-	val newChaptersPill = TextView(context).apply {
-		val density = resources.displayMetrics.density
-		textSize = 10f
-		setTextColor(context.getThemeColor(materialR.attr.colorOnSurfaceVariant))
-		FontAccessor.getTypeface(context)?.let { typeface = it }
-		gravity = Gravity.CENTER
-		background = GradientDrawable().apply {
-			shape = GradientDrawable.RECTANGLE
-			setColor(context.getThemeColor(materialR.attr.colorSurfaceContainerHighest))
-		}
-		isVisible = false
-		importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-		layoutParams = FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT,
-			ViewGroup.LayoutParams.WRAP_CONTENT,
-			Gravity.BOTTOM or Gravity.END,
-		)
-	}
-	var pillAdded = false
+	val coverContainer = binding.imageViewCover.parent as? FrameLayout
+	val pill = LayoutInflater.from(context).inflate(R.layout.item_unread_pill, coverContainer, false)
+	coverContainer?.addView(pill)
+
+	FontAccessor.getTypeface(context)?.let { (pill as TextView).typeface = it }
 
 	val updateNewChapters: (Int) -> Unit = { count ->
 		val res = context.resources
-		newChaptersPill.text = if (count > 99) "99+" else count.toString()
-		newChaptersPill.contentDescription = if (count > 0) {
+		pill.text = if (count > 99) "99+" else count.toString()
+		pill.contentDescription = if (count > 0) {
 			res.getQuantityString(R.plurals.unread_count_pill, count, count)
 		} else null
-		newChaptersPill.isVisible = count > 0
-		newChaptersPill.importantForAccessibility = if (count > 0) {
+		pill.isVisible = count > 0
+		pill.importantForAccessibility = if (count > 0) {
 			View.IMPORTANT_FOR_ACCESSIBILITY_YES
 		} else {
 			View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -174,7 +171,7 @@ fun mangaGridItemAD(
 			) {
 				return
 			}
-			val bitmap = (result.image as? BitmapImage)?.bitmap
+			val bitmap = result.toBitmapOrNull()
 				?: (holderScope.binding.imageViewCover.drawable as? BitmapDrawable)?.bitmap
 				?: return
 			gridTintScope.launch {
@@ -264,22 +261,19 @@ fun mangaGridItemAD(
 				binding.viewScrim.isVisible = false
 			}
 			if (showPill) {
-				if (!pillAdded) {
-					val radius = spec.pillCornerRadiusDp * density
-					(newChaptersPill.background as GradientDrawable).cornerRadius = radius
-					val inset = (spec.pillInsetDp * density).toInt()
-					newChaptersPill.setPadding(inset, (2f * density).toInt(), inset, (2f * density).toInt())
-					val margin = inset
-					(newChaptersPill.layoutParams as FrameLayout.LayoutParams).apply {
-						marginEnd = margin
-						bottomMargin = margin
-					}
-					(binding.imageViewCover.parent as? ViewGroup)?.addView(newChaptersPill)
-					pillAdded = true
+				val density = context.resources.displayMetrics.density
+				val radius = spec.pillCornerRadiusDp * density
+				(pill.background as GradientDrawable).cornerRadius = radius
+				val inset = (spec.pillInsetDp * density).toInt()
+				pill.setPadding(inset, (2f * density).toInt(), inset, (2f * density).toInt())
+				val margin = inset
+				(pill.layoutParams as FrameLayout.LayoutParams).apply {
+					marginEnd = margin
+					bottomMargin = margin
 				}
-			} else if (pillAdded) {
-				(binding.imageViewCover.parent as? ViewGroup)?.removeView(newChaptersPill)
-				pillAdded = false
+				updateNewChapters(item.counter)
+			} else {
+				pill.isVisible = false
 			}
 			binding.textViewTitle.text = item.title
 			binding.textViewTitle.isVisible = true
