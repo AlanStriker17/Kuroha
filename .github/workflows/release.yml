@@ -62,10 +62,13 @@ jobs:
       - name: Verify signature
         if: github.event_name != 'pull_request'
         run: |
+          set -x
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          echo "Verifying: $APK"
+          ls -la app/build/outputs/apk/release/
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/verify.txt
-          grep -q "Verifies" /tmp/verify.txt
+          "$APKSIGNER" verify --min-sdk-version 26 --print-certs "$APK"
+          echo "apksigner exit code: $?"
 
       - name: Upload artifact
         if: github.event_name != 'pull_request'
