@@ -24,6 +24,9 @@ import org.koitharu.kotatsu.mihon.LazyMihonMangaRepository
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.mihon.MihonMangaRepository
 import org.koitharu.kotatsu.mihon.model.MihonMangaSource
+import org.koitharu.kotatsu.novel.NovelMangaRepository
+import org.koitharu.kotatsu.novel.NovelMangaSource
+import org.koitharu.kotatsu.novel.addon.NovelAddonManager
 import org.koitharu.kotatsu.parsers.MangaLoaderContext
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
@@ -108,6 +111,7 @@ interface MangaRepository {
 		private val mirrorSwitcher: MirrorSwitcher,
 		private val parsersUpdater: ParsersUpdater,
 		private val mihonExtensionManager: MihonExtensionManager,
+		private val novelAddonManager: NovelAddonManager,
 	) {
 
 		private val cache = ArrayMap<MangaSource, WeakReference<MangaRepository>>()
@@ -139,9 +143,13 @@ interface MangaRepository {
 					lazyRepo
 				}
 			}
-			cache[unwrapped]?.get()?.let { return it }
+			cache[unwrapped]?.get()?.takeUnless {
+				it is EmptyMangaRepository && unwrapped.name.startsWith(NovelMangaSource.PREFIX)
+			}?.let { return it }
 			return synchronized(cache) {
-				cache[unwrapped]?.get()?.let { return it }
+				cache[unwrapped]?.get()?.takeUnless {
+					it is EmptyMangaRepository && unwrapped.name.startsWith(NovelMangaSource.PREFIX)
+				}?.let { return it }
 				val repository = createRepository(unwrapped)
 				if (repository != null) {
 					cache[unwrapped] = WeakReference(repository)
@@ -164,10 +172,19 @@ interface MangaRepository {
 				mihonExtensionManager.initialize()
 				return ResolveMangaSource(source.name)
 			}
+			if (source is MissingMangaSource && source.name.startsWith(NovelMangaSource.PREFIX)) {
+				novelAddonManager.getEngineOrNull()
+				novelAddonManager.refreshInstalledSources()
+				return NovelAddonManager.getSourceByName(source.name) ?: source
+			}
 			return source
 		}
 
 		private fun createRepository(source: MangaSource): MangaRepository? = when (source) {
+			is NovelMangaSource -> NovelMangaRepository(
+				source = source,
+				addonManager = novelAddonManager,
+			)
 			is ParserMangaSource -> if (ActiveParsers.findSource(source.name) != null) {
 				ParserMangaRepository(
 					parser = LiveMangaParser(source.name, loaderContext, parsersUpdater),

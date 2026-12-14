@@ -272,8 +272,8 @@ private fun ReleaseCalendarScreen(
 									contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
 									horizontalArrangement = Arrangement.spacedBy(8.dp),
 									modifier = Modifier
-										.fillMaxWidth()
-										.widthIn(max = maxChipRowWidth),
+										.widthIn(max = maxChipRowWidth)
+										.fillMaxWidth(),
 								) {
 									item(key = "bucket_all") {
 										FilterChip(

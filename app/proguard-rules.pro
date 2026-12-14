@@ -51,6 +51,8 @@
 -keep class nl.adaptivity.xmlutil.** { *; }
 -keep class org.jsoup.** { *; }
 -keep class app.cash.quickjs.** { *; }
+-keep class me.zhanghai.android.quickjs.** { *; }
+-keep class org.koitharu.kotatsu.novel.addon.** { *; }
 -keep class androidx.preference.** { *; }
 -keep class kotlin.** { public protected *; }
 -keep class kotlinx.coroutines.** { public protected *; }

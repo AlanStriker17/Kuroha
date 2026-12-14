@@ -43,6 +43,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.koitharu.kotatsu.core.model.unwrap
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.mihon.model.MihonMangaSource
+import org.koitharu.kotatsu.novel.NovelMangaSource
+import org.koitharu.kotatsu.novel.addon.NovelAddonManager
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.parsers.util.mapToSet
 import org.koitharu.kotatsu.sourcescore.domain.SourceRanker
@@ -61,6 +63,7 @@ class MangaSourcesRepository @Inject constructor(
 	private val db: MangaDatabase,
 	private val settings: AppSettings,
 	private val mihonExtensionManagerProvider: javax.inject.Provider<MihonExtensionManager>,
+	private val novelAddonManagerProvider: javax.inject.Provider<NovelAddonManager>? = null,
 	/**
 	 * Nullable with a default so [org.koitharu.kotatsu.backups.domain.AppBackupAgent] can keep
 	 * constructing this by hand: a backup agent runs in its own process with no Hilt graph, and it
@@ -71,6 +74,19 @@ class MangaSourcesRepository @Inject constructor(
 
 	private val mihonExtensionManager: MihonExtensionManager?
 		get() = runCatching { mihonExtensionManagerProvider.get() }.getOrNull()
+
+	private val novelAddonManager: NovelAddonManager?
+		get() = runCatching { novelAddonManagerProvider?.get() }.getOrNull() ?: NovelAddonManager.getInstanceOrNull()
+
+	private fun getNovelSources(): List<NovelMangaSource> =
+		novelAddonManager?.takeIf { it.isEnabled }?.installedSources?.value.orEmpty()
+
+	fun observeNovelSources(): Flow<List<NovelMangaSource>> {
+		val mgr = novelAddonManager ?: return flowOf(emptyList())
+		return combine(mgr.status, mgr.installedSources) { _, sources ->
+			if (mgr.isEnabled) sources else emptyList()
+		}.distinctUntilChanged()
+	}
 
 	constructor(
 		context: Context,
@@ -107,9 +123,11 @@ class MangaSourcesRepository @Inject constructor(
 		val enabledNative = dao.findAll(!settings.isAllSourcesEnabled, order).toSources(settings.isNsfwContentDisabled, order)
 		val external = getExternalSources()
 		val mihon = getMihonSources()
-		val list = ArrayList<MangaSource>(enabledNative.size + external.size + mihon.size)
+		val novels = getNovelSources()
+		val list = ArrayList<MangaSource>(enabledNative.size + external.size + mihon.size + novels.size)
 		external.forEach { list.add(it) }
 		list.addAll(mihon)
+		list.addAll(novels)
 		enabledNative.forEach { list.add(it.mangaSource) }
 		return list
 	}
@@ -120,16 +138,19 @@ class MangaSourcesRepository @Inject constructor(
 		val nativePinned = dao.findAllPinned().mapNotNullToSet {
 			it.source.toMangaSourceOrNull()?.takeUnless { x -> skipNsfw && x.isNsfw() }
 		}
-		val mihonPinned = getMihonSources().filter { sourceKeyOf(it) in getPinnedSourceKeys() }
-		return nativePinned + mihonPinned
+		val pinnedKeys = getPinnedSourceKeys()
+		val mihonPinned = getMihonSources().filter { sourceKeyOf(it) in pinnedKeys }
+		val novelPinned = getNovelSources().filter { sourceKeyOf(it) in pinnedKeys }
+		return nativePinned + mihonPinned + novelPinned
 	}
 
 	suspend fun getTopSources(limit: Int): List<MangaSource> {
 		assimilateNewSources()
 		val nativeTop = dao.findLastUsed(limit).toSources(settings.isNsfwContentDisabled, null).map { it.mangaSource }
-		val mihonTop = getMihonSources().filter { usagePrefs.getLong(sourceKeyOf(it), 0L) > 0L }
+		val externalTop = (getMihonSources() + getNovelSources())
+			.filter { usagePrefs.getLong(sourceKeyOf(it), 0L) > 0L }
 			.sortedByDescending { usagePrefs.getLong(sourceKeyOf(it), 0L) }
-		return (mihonTop + nativeTop).take(limit)
+		return (externalTop + nativeTop).take(limit)
 	}
 
 	suspend fun getDisabledSources(): Set<MangaSource> {
@@ -236,10 +257,12 @@ class MangaSourcesRepository @Inject constructor(
 		.combine(observeExternalSources()) { enabled, external ->
 			enabled to external
 		}.combine(observeMihonSources()) { (enabled, external), mihonSources ->
-			val mihonInfos = buildMihonSourceInfoList(mihonSources)
-			val list = ArrayList<MangaSourceInfo>(enabled.size + external.size + mihonInfos.size)
+			Triple(enabled, external, mihonSources)
+		}.combine(observeNovelSources()) { (enabled, external, mihonSources), novelSources ->
+			val combinedExternal = buildMihonSourceInfoList(mihonSources + novelSources)
+			val list = ArrayList<MangaSourceInfo>(enabled.size + external.size + combinedExternal.size)
 			external.mapTo(list) { MangaSourceInfo(it, isEnabled = true, isPinned = true) }
-			list.addAll(mihonInfos)
+			list.addAll(combinedExternal)
 			list.addAll(enabled)
 			list
 		}
@@ -248,9 +271,13 @@ class MangaSourcesRepository @Inject constructor(
 		dao.observeAll(),
 		observeParsers(),
 		observeMihonSources(),
-	) { entities, _, mihonSources ->
-		val result = ArrayList<Pair<MangaSource, Boolean>>(entities.size + mihonSources.size)
+		observeNovelSources(),
+	) { entities, _, mihonSources, novelSources ->
+		val result = ArrayList<Pair<MangaSource, Boolean>>(entities.size + mihonSources.size + novelSources.size)
 		for (source in mihonSources) {
+			result.add(source to true)
+		}
+		for (source in novelSources) {
 			result.add(source to true)
 		}
 		for (entity in entities) {

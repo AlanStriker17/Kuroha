@@ -29,6 +29,7 @@ import org.koitharu.kotatsu.core.util.ext.consumeAllSystemBarsInsets
 import org.koitharu.kotatsu.core.util.ext.getQuantityStringSafe
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
+import org.koitharu.kotatsu.core.util.ext.textAndVisible
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.databinding.ActivityAlternativesBinding
 import org.koitharu.kotatsu.list.ui.adapter.ListItemType
@@ -63,7 +64,8 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 		viewBinding.planningProgressContainer.isVisible = false
 		viewBinding.summaryContainer.isVisible = false
 		viewBinding.recyclerView.isVisible = true
-		supportActionBar?.subtitle = buildReferenceSubtitle(MangaAlternativeReference(viewModel.manga))
+		supportActionBar?.subtitle = null
+		viewBinding.textViewSubtitle.textAndVisible = buildReferenceSubtitle(MangaAlternativeReference(viewModel.manga))
 		addMenuProvider(AlternativesMenuProvider(this, viewModel))
 		filterBadge = OptionsMenuBadgeHelper(viewBinding.toolbar, R.id.action_alternatives_filter)
 		viewBinding.chipsSummary.onChipClickListener = this
@@ -75,10 +77,6 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 			.addDelegate(ListItemType.FOOTER_LOADING, loadingFooterAD())
 			.addDelegate(ListItemType.STATE_LOADING, loadingStateAD())
 		with(viewBinding.recyclerView) {
-			roundTopCorners(
-				radius = resources.getDimension(R.dimen.tile_corner),
-				extraInset = resources.getDimensionPixelOffset(R.dimen.list_spacing_normal),
-			)
 			setHasFixedSize(true)
 			addItemDecoration(TypedListSpacingDecoration(context, addHorizontalPadding = false))
 			adapter = listAdapter
@@ -100,7 +98,7 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 			updateSummaryChips()
 		}
 		viewModel.referenceManga.observe(this) {
-			supportActionBar?.subtitle = buildReferenceSubtitle(it)
+			viewBinding.textViewSubtitle.textAndVisible = buildReferenceSubtitle(it)
 		}
 		viewModel.onMigrated.observeEvent(this) {
 			Toast.makeText(this, R.string.migration_completed, Toast.LENGTH_SHORT).show()
@@ -111,10 +109,12 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
 		val barsInsets = insets.systemBarsInsets
+		val basePad = resources.getDimensionPixelOffset(R.dimen.list_spacing_normal)
 		viewBinding.recyclerView.updatePadding(
-			left = barsInsets.left,
-			right = barsInsets.right,
-			bottom = barsInsets.bottom,
+			left = barsInsets.left + basePad,
+			right = barsInsets.right + basePad,
+			top = basePad,
+			bottom = barsInsets.bottom + basePad,
 		)
 		viewBinding.appbar.updatePadding(
 			left = barsInsets.left,

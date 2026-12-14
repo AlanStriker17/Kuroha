@@ -28,6 +28,9 @@ import org.koitharu.kotatsu.list.ui.model.LoadingState
 import org.koitharu.kotatsu.list.ui.model.ButtonFooter
 import org.koitharu.kotatsu.extensions.runtime.getExternalExtensionLanguageLabel
 import org.koitharu.kotatsu.mihon.MihonExtensionLoader
+import org.koitharu.kotatsu.novel.NovelMangaSource
+import org.koitharu.kotatsu.novel.addon.NovelAddonManager
+import org.koitharu.kotatsu.novel.addon.NovelPluginInfo
 import org.koitharu.kotatsu.parsers.model.ContentType
 import java.util.Comparator
 import java.util.EnumSet
@@ -45,7 +48,7 @@ class SourcesCatalogViewModel @Inject constructor(
 	private val settings: AppSettings,
 	private val kotatsuSourceMap: KotatsuSourceMap,
 	private val mangaDatabase: MangaDatabase,
-	
+	private val novelAddonManager: NovelAddonManager,
 ) : BaseViewModel() {
 
 	private val appContext = context
@@ -137,6 +140,10 @@ class SourcesCatalogViewModel @Inject constructor(
 		launchJob(Dispatchers.Default) {
 			storeManager.initialize()
 		}
+		launchJob(Dispatchers.Default) {
+			combine(novelAddonManager.status, novelAddonManager.installedSources) { _, _ -> Unit }
+				.collect { refreshTrigger.value++ }
+		}
 	}
 
 	fun selectPage(pageId: String) {
@@ -206,6 +213,15 @@ class SourcesCatalogViewModel @Inject constructor(
 			return
 		}
 		launchJob(Dispatchers.Default) {
+			val storeEntry = item.storeId?.let { id ->
+				storeManager.state(id)?.catalog?.firstOrNull { it.packageName == item.packageName }
+			}
+			val isNovelPlugin = storeEntry?.isLnPlugin == true ||
+				novelAddonManager.installedSources.value.any { it.pluginId == item.packageName }
+			if (isNovelPlugin) {
+				handleNovelPluginAction(item, storeEntry)
+				return@launchJob
+			}
 			when (item.action) {
 				SourceCatalogItem.Extension.Action.ENABLE -> {
 					createInstallRequest(item)?.let { emitInstallRequests(listOf(it)) }
@@ -217,6 +233,53 @@ class SourcesCatalogViewModel @Inject constructor(
 				}
 				SourceCatalogItem.Extension.Action.UNINSTALL -> onOpenUninstall.call(item.packageName)
 			}
+		}
+	}
+
+	private suspend fun handleNovelPluginAction(
+		item: SourceCatalogItem.Extension,
+		entry: ExternalExtensionRepoEntry?,
+	) {
+		val engine = novelAddonManager.getEngineOrNull()
+		if (engine == null) {
+			onShowMessage.call(R.string.novel_addon_required_hint)
+			return
+		}
+		setExtensionInProgress(item.packageName, true)
+		try {
+			when (item.action) {
+				SourceCatalogItem.Extension.Action.INSTALL,
+				SourceCatalogItem.Extension.Action.UPDATE,
+				SourceCatalogItem.Extension.Action.ENABLE -> {
+					if (entry != null) {
+						val ok = engine.installPlugin(
+							NovelPluginInfo(
+								id = entry.packageName,
+								name = extensionDisplayName(entry.name),
+								lang = entry.lang.orEmpty(),
+								version = entry.versionName,
+								site = "",
+								iconUrl = entry.iconUrl.orEmpty(),
+								scriptUrl = entry.apkName,
+							),
+						)
+						novelAddonManager.refreshInstalledSources()
+						if (ok) {
+							onExtensionInstalled.call("${NovelMangaSource.PREFIX}${entry.packageName}")
+						} else {
+							onShowMessage.call(R.string.extension_download_failed)
+						}
+					}
+				}
+				SourceCatalogItem.Extension.Action.UNINSTALL,
+				SourceCatalogItem.Extension.Action.DISABLE -> {
+					engine.uninstallPlugin(item.packageName)
+					novelAddonManager.refreshInstalledSources()
+				}
+			}
+		} finally {
+			clearExtensionInProgress(item.packageName)
+			refreshTrigger.value++
 		}
 	}
 
@@ -405,6 +468,41 @@ class SourcesCatalogViewModel @Inject constructor(
 				isPrivateMode = mode == ExtensionInstallMode.SANDBOX,
 			)
 		}
+		if (novelAddonManager.isEnabled) {
+			val installedNovels = novelAddonManager.getEngineOrNull()?.getInstalledPlugins().orEmpty()
+			for (plugin in installedNovels) {
+				if (filter.locale != null && plugin.lang != filter.locale) continue
+				if (!matchesExtensionQuery(q, plugin.name, plugin.id)) continue
+				val matchingStore = storeStates.firstOrNull { st ->
+					st.catalog.any { it.isLnPlugin && it.packageName == plugin.id }
+				}
+				val storeEntry = matchingStore?.catalog?.firstOrNull { it.isLnPlugin && it.packageName == plugin.id }
+				val hasUpdate = storeEntry != null && storeEntry.versionName.isNotBlank() &&
+					storeEntry.versionName != plugin.version
+				if (hasUpdate && storeEntry != null) {
+					updates += SourceCatalogItem.Extension(
+						packageName = plugin.id,
+						title = plugin.name,
+						subtitle = "${getExternalExtensionLanguageDisplayName(plugin.lang)} • ${storeEntry.versionName} • Novel",
+						action = SourceCatalogItem.Extension.Action.UPDATE,
+						isInProgress = plugin.id in inProgress,
+						iconUrl = storeEntry.iconUrl ?: plugin.iconUrl.ifBlank { null },
+						sourceName = "${NovelMangaSource.PREFIX}${plugin.id}",
+						storeId = matchingStore.store.id,
+					)
+				}
+				installedItems += SourceCatalogItem.Extension(
+					packageName = plugin.id,
+					title = plugin.name,
+					subtitle = "${getExternalExtensionLanguageDisplayName(plugin.lang)} • ${plugin.version} • Novel",
+					action = SourceCatalogItem.Extension.Action.UNINSTALL,
+					isInProgress = plugin.id in inProgress,
+					iconUrl = plugin.iconUrl.ifBlank { storeEntry?.iconUrl },
+					sourceName = "${NovelMangaSource.PREFIX}${plugin.id}",
+					storeId = matchingStore?.store?.id,
+				)
+			}
+		}
 		val byTitle = compareBy<SourceCatalogItem.Extension> { it.title.lowercase() }
 		return buildAvailablePageItems(
 			updates.sortedWith(byTitle),
@@ -489,7 +587,13 @@ class SourcesCatalogViewModel @Inject constructor(
 			query = q,
 		)
 
+		val installedNovelIds = if (novelAddonManager.isEnabled) {
+			novelAddonManager.installedSources.value.mapTo(HashSet()) { it.pluginId }
+		} else {
+			emptySet()
+		}
 		for (entry in available) {
+			if (entry.isLnPlugin && (!novelAddonManager.isEnabled || entry.packageName in installedNovelIds)) continue
 			if (entry.packageName in recommendedPackages) continue // surfaced in the Recommended section
 			if (entry.contentWarning > contentFilter.value) continue
 			if (locale != null && entry.lang != locale) continue
@@ -647,8 +751,14 @@ class SourcesCatalogViewModel @Inject constructor(
 			query = q,
 		)
 
+		val installedNovelIds = if (novelAddonManager.isEnabled) {
+			novelAddonManager.installedSources.value.mapTo(HashSet()) { it.pluginId }
+		} else {
+			emptySet()
+		}
 		val disabledItems = ArrayList<SourceCatalogItem.Extension>()
 		for (entry in available) {
+			if (entry.isLnPlugin && (!novelAddonManager.isEnabled || entry.packageName in installedNovelIds)) continue
 			if (entry.packageName in recommendedPackages) continue
 			// Novel plugins are never package installs, so private mode does not change how they load.
 				val installedOwner = installed[entry.packageName]?.let {
@@ -751,6 +861,26 @@ class SourcesCatalogViewModel @Inject constructor(
 					isPrivateMode = privateMode,
 				)
 			}.toMutableList()
+		if (novelAddonManager.isEnabled) {
+			val installedNovels = novelAddonManager.getEngineOrNull()?.getInstalledPlugins().orEmpty()
+			val storeCatalogById = storeState.catalog.filter { it.isLnPlugin }.associateBy { it.packageName }
+			for (plugin in installedNovels) {
+				val entry = storeCatalogById[plugin.id] ?: continue
+				if (filter.locale != null && plugin.lang != filter.locale) continue
+				if (!matchesExtensionQuery(query, plugin.name, plugin.id)) continue
+				items += SourceCatalogItem.Extension(
+					packageName = plugin.id,
+					title = plugin.name,
+					subtitle = "${getExternalExtensionLanguageDisplayName(plugin.lang)} • ${plugin.version} • ${storeState.store.displayName}",
+					action = SourceCatalogItem.Extension.Action.UNINSTALL,
+					isInProgress = plugin.id in installingPackages.value,
+					iconUrl = plugin.iconUrl.ifBlank { entry.iconUrl },
+					sourceName = "${NovelMangaSource.PREFIX}${plugin.id}",
+					storeId = storeState.store.id,
+					isPrivateMode = privateMode,
+				)
+			}
+		}
 		return items.sortedBy { it.title.lowercase() }
 	}
 

@@ -2,7 +2,9 @@ package org.koitharu.kotatsu.settings.compose
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +68,7 @@ import kotlin.math.sin
  * When [scrollable] is false (default) and [fillWidth] is true, segments share equal width across [fillMaxWidth].
  * When [scrollable] is true, each segment sizes to its label and the capsule scrolls horizontally.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun <T> PillSegmentedToggle(
 	options: List<Pair<T, String>>,
@@ -74,6 +77,8 @@ fun <T> PillSegmentedToggle(
 	modifier: Modifier = Modifier,
 	scrollable: Boolean = false,
 	fillWidth: Boolean = true,
+	enabled: Boolean = true,
+	onLongSelect: ((T) -> Unit)? = null,
 ) {
 	if (options.isEmpty()) return
 	val cs = MaterialTheme.colorScheme
@@ -87,6 +92,7 @@ fun <T> PillSegmentedToggle(
 	val tabLefts = remember(options.size) { IntArray(options.size) }
 	val tabWidths = remember(options.size) { IntArray(options.size) }
 	val interactionSources = remember(options.size) { List(options.size) { MutableInteractionSource() } }
+	val scrollState = rememberScrollState()
 	val activeColor = cs.onPrimary
 	val inactiveColor = cs.onSurfaceVariant
 	val pillColor = cs.primary
@@ -98,6 +104,11 @@ fun <T> PillSegmentedToggle(
 	}
 
 	LaunchedEffect(targetIndex) {
+		if (scrollable && targetIndex in tabLefts.indices && scrollState.viewportSize > 0) {
+			val center = tabLefts[targetIndex] + tabWidths[targetIndex] / 2
+			val desired = (center - scrollState.viewportSize / 2).coerceIn(0, scrollState.maxValue)
+			launch { scrollState.animateScrollTo(desired) }
+		}
 		animatedPos.animateTo(
 			targetValue = targetIndex.toFloat(),
 			animationSpec = motion.defaultSpatialSpec(),
@@ -106,8 +117,7 @@ fun <T> PillSegmentedToggle(
 
 	val expandEqual = !scrollable && fillWidth
 	val trackModifier = when {
-		scrollable -> modifier.horizontalScroll(rememberScrollState())
-		fillWidth -> modifier.fillMaxWidth()
+		fillWidth && !scrollable -> modifier.fillMaxWidth()
 		else -> modifier
 	}
 
@@ -118,6 +128,7 @@ fun <T> PillSegmentedToggle(
 	) {
 		Layout(
 			modifier = Modifier
+				.then(if (scrollable) Modifier.horizontalScroll(scrollState) else Modifier)
 				.then(if (expandEqual) Modifier.fillMaxWidth() else Modifier)
 				.padding(3.dp)
 				.graphicsLayer()
@@ -159,19 +170,27 @@ fun <T> PillSegmentedToggle(
 						modifier = Modifier
 							.heightIn(min = 38.dp)
 							.clip(CircleShape)
-							.clickable(
+							.combinedClickable(
+								enabled = enabled,
 								interactionSource = interactionSources[index],
 								indication = null,
-							) {
-								if (index != targetIndex) {
-									haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-									targetIndex = index
-									scope.launch {
-										withFrameNanos { }
-										onSelect(value)
+								onLongClick = onLongSelect?.let { handler ->
+									{
+										haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+										handler(value)
 									}
-								}
-							}
+								},
+								onClick = {
+									if (index != targetIndex) {
+										haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+										targetIndex = index
+										scope.launch {
+											withFrameNanos { }
+											onSelect(value)
+										}
+									}
+								},
+							)
 							.padding(horizontal = if (expandEqual) 12.dp else 16.dp, vertical = 8.dp),
 					) {
 						BasicText(

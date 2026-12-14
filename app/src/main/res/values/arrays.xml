@@ -45,9 +45,9 @@
 		<item>0ms.dev</item>
 	</string-array>
 	<string-array name="reader_modes" translatable="false">
-		<item>@string/standard</item>
-		<item>@string/right_to_left</item>
-		<item>@string/vertical</item>
+		<item>@string/reader_mode_ltr</item>
+		<item>@string/reader_mode_rtl</item>
+		<item>@string/reader_mode_vertical</item>
 		<item>@string/webtoon</item>
 	</string-array>
 	<string-array name="scrobbling_statuses" translatable="false">

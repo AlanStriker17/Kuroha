@@ -28,21 +28,40 @@
 
 		</org.koitharu.kotatsu.core.ui.widgets.FitTitleCollapsingToolbarLayout>
 
+		<TextView
+			android:id="@+id/textViewSubtitle"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:ellipsize="end"
+			android:maxLines="1"
+			android:paddingHorizontal="16dp"
+			android:paddingBottom="6dp"
+			android:textAppearance="?attr/textAppearanceBodySmall"
+			android:textColor="?colorOnSurfaceVariant"
+			android:visibility="gone"
+			tools:text="Missing extension (Unknown) • 0 chapters"
+			tools:visibility="visible" />
+
 		<com.google.android.material.progressindicator.LinearProgressIndicator
 			android:id="@+id/progressSources"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="16dp"
+			android:layout_marginBottom="4dp"
 			android:indeterminate="true"
 			android:visibility="gone"
 			app:hideAnimationBehavior="escape"
-			app:showAnimationBehavior="inward" />
+			app:showAnimationBehavior="inward"
+			app:trackCornerRadius="4dp"
+			app:trackThickness="4dp" />
 
 		<HorizontalScrollView
 			android:id="@+id/scrollViewSummary"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:clipToPadding="false"
-			android:paddingHorizontal="12dp"
+			android:paddingHorizontal="16dp"
+			android:paddingBottom="4dp"
 			android:scrollbars="none">
 
 			<org.koitharu.kotatsu.core.ui.widgets.ChipsView
@@ -50,7 +69,7 @@
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:paddingVertical="4dp"
-				app:chipStyle="@style/Widget.Kotatsu.Chip.Filter"
+				app:chipStyle="@style/Widget.Kotatsu.Expressive.Chip.Filter"
 				app:singleLine="true"
 				tools:ignore="SpeakableTextPresentCheck" />
 

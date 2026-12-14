@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -216,13 +217,19 @@ private fun SourcePresetEditScreen(
 			)
 		},
 	) { innerPadding ->
-		LazyColumn(
+		Box(
 			modifier = Modifier
 				.fillMaxSize()
 				.padding(innerPadding),
-			contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-			verticalArrangement = Arrangement.spacedBy(8.dp),
+			contentAlignment = Alignment.TopCenter,
 		) {
+			LazyColumn(
+				modifier = Modifier
+					.widthIn(max = 720.dp)
+					.fillMaxSize(),
+				contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+				verticalArrangement = Arrangement.spacedBy(8.dp),
+			) {
 			if (isLoading) {
 				item(key = "loading") {
 					LinearProgressIndicator(
@@ -498,6 +505,7 @@ private fun SourcePresetEditScreen(
 			item(key = "bottom_spacer") {
 				Spacer(Modifier.height(16.dp))
 			}
+		}
 		}
 	}
 }

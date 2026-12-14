@@ -52,12 +52,12 @@ fun mangaGridItemAD(
 		) {
 			binding.corners.progressView.setProgress(item.progress, true)
 		} else {
-			val gridMargin = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer)
-			val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
 			if (lastTooltipId != item.id || payloads.isEmpty()) {
 				lastTooltipId = item.id
 				itemView.setTooltipCompat(item.getSummary(context))
 			}
+			val gridMargin = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer)
+			val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
 			val coverMargin = if (item.isGridSpacingIncreased) gridMarginIncreased else gridMargin
 			val lp = itemView.layoutParams as ViewGroup.MarginLayoutParams
 			if (
@@ -77,8 +77,6 @@ fun mangaGridItemAD(
 			binding.corners.imageViewPin.isVisible = false
 			binding.corners.iconsView.isVisible = false
 			binding.corners.badge.isVisible = false
-			// Load at a stable size derived from the grid cell width (not the transient measured view
-			// size), so covers in the ViewPager2-hosted grids stay sharp after rotation/settling.
 			val coverWidth = sizeResolver.cellWidth - coverMargin * 2
 			if (coverWidth != lastCoverWidth) {
 				lastCoverWidth = coverWidth

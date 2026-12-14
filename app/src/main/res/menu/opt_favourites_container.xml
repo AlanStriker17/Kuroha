@@ -18,4 +18,11 @@
 		android:titleCondensed="@string/categories"
 		app:showAsAction="never" />
 
+	<item
+		android:id="@+id/action_pill_tabs"
+		android:checkable="true"
+		android:orderInCategory="52"
+		android:title="@string/library_pill_tabs"
+		app:showAsAction="never" />
+
 </menu>

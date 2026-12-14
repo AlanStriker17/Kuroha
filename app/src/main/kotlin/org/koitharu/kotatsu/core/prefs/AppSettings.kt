@@ -353,6 +353,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_BOOKMARKS_TAB_VISIBLE, true)
 		set(value) = prefs.edit { putBoolean(KEY_BOOKMARKS_TAB_VISIBLE, value) }
 
+	var isLibraryPillTabsEnabled: Boolean
+		get() = prefs.getBoolean(KEY_LIBRARY_PILL_TABS, false)
+		set(value) = prefs.edit { putBoolean(KEY_LIBRARY_PILL_TABS, value) }
+
 	var librarySortChips: Set<String>
 		get() = prefs.getStringSet(KEY_LIBRARY_SORT_CHIPS, null) ?: DEFAULT_LIBRARY_SORT_CHIPS
 		set(value) = prefs.edit { putStringSet(KEY_LIBRARY_SORT_CHIPS, value) }
@@ -415,7 +419,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getEnumValue(KEY_READER_BACKGROUND, ReaderBackground.DEFAULT)
 
 	val defaultReaderMode: ReaderMode
-		get() = prefs.getEnumValue(KEY_READER_MODE, ReaderMode.STANDARD)
+		get() = prefs.getEnumValue(KEY_READER_MODE, ReaderMode.REVERSED)
 
 	val isReaderModeDetectionEnabled: Boolean
 		get() = prefs.getBoolean(KEY_READER_MODE_DETECT, true)
@@ -1306,6 +1310,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_TRACKING_TAB_VISIBLE = "tracking_tab_visible"
 		const val KEY_LOCAL_TAB_VISIBLE = "local_tab_visible"
 		const val KEY_BOOKMARKS_TAB_VISIBLE = "bookmarks_tab_visible"
+		const val KEY_LIBRARY_PILL_TABS = "library_pill_tabs"
 		const val KEY_LIBRARY_SORT_CHIPS = "library_sort_chips"
 		const val KEY_LIBRARY_GENRE_FILTERS = "library_genre_filters"
 

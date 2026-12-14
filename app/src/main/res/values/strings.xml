@@ -88,6 +88,9 @@
     <string name="clear_pages_cache">Clear page cache</string>
     <string name="text_file_sizes">B|kB|MB|GB|TB</string>
     <string name="standard">Standard</string>
+    <string name="reader_mode_ltr">Paged (left to right)</string>
+    <string name="reader_mode_rtl">Paged (right to left)</string>
+    <string name="reader_mode_vertical">Paged (vertical)</string>
     <string name="webtoon">Webtoon</string>
     <string name="read_mode">Read mode</string>
     <string name="grid_size">Grid size</string>
@@ -2129,4 +2132,12 @@ Optional — skip it and you appear as anon.</string>
 	<string name="apply_font">Apply</string>
 	<string name="delete_font">Delete</string>
 	<string name="currently_applied">Currently applied</string>
+	<string name="library_pill_tabs">Pill toggle tabs</string>
+	<string name="addons">Add-ons</string>
+	<string name="novel_reader_addon">Novel Reader add-on</string>
+	<string name="local_epub_reader">Local EPUB reader</string>
+	<string name="novel_settings">Novels</string>
+	<string name="novel_typography">Typography</string>
+	<string name="novel_theme">Reading theme</string>
+	<string name="novel_addon_required_hint">Enable the Novel Reader add-on in Settings → Add-ons first</string>
 </resources>

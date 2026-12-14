@@ -128,9 +128,12 @@ class SettingsActivity :
 	}
 
 	fun setSectionTitle(title: CharSequence?) {
-		viewBinding.textViewHeader?.apply {
-			textAndVisible = title
-		} ?: setTitle(title ?: getString(R.string.settings))
+		val header = findViewById<TextView?>(R.id.textView_header)
+		if (header != null) {
+			header.textAndVisible = title
+		} else {
+			setTitle(title ?: getString(R.string.settings))
+		}
 	}
 
 	fun openFragment(fragmentClass: Class<out Fragment>, args: Bundle?, isFromRoot: Boolean) {

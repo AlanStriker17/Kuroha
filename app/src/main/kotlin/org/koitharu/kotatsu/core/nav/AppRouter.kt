@@ -172,6 +172,19 @@ class AppRouter private constructor(
 
     fun openReader(intent: ReaderIntent, anchor: View? = null) {
         val activityIntent = intent.intent
+        val manga = androidx.core.content.IntentCompat.getParcelableExtra(
+            activityIntent,
+            KEY_MANGA,
+            ParcelableManga::class.java,
+        )?.manga
+        if (manga != null && (manga.source.name.startsWith(org.koitharu.kotatsu.novel.NovelMangaSource.PREFIX) ||
+                manga.url.endsWith(".epub", ignoreCase = true))
+        ) {
+            val ctx = contextOrNull() ?: return
+            activityIntent.setClass(ctx, org.koitharu.kotatsu.novel.NovelReaderActivity::class.java)
+            startActivity(activityIntent)
+            return
+        }
         if (settings.isReaderMultiTaskEnabled && activityIntent.data != null) {
             activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
         }

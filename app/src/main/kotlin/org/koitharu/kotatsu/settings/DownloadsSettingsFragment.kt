@@ -138,7 +138,18 @@ class DownloadsSettingsFragment :
 					directoryCount = directoryCount.asStateFlow(),
 					pagesDirSummary = pagesDirSummary.asStateFlow(),
 					dozeAvailable = dozeAvailable.asStateFlow(),
-					onPickLocalManga = { router.openDirectoriesSettings() },
+					onPickLocalManga = {
+						val settingsActivity = activity as? org.koitharu.kotatsu.settings.SettingsActivity
+						if (settingsActivity != null) {
+							settingsActivity.openFragment(
+								org.koitharu.kotatsu.settings.storage.directories.MangaDirectoriesFragment::class.java,
+								null,
+								isFromRoot = false,
+							)
+						} else {
+							router.openDirectoriesSettings()
+						}
+					},
 					onPickLocalStorage = { router.showDirectorySelectDialog() },
 					onMeteredChanged = { updateDownloadsConstraints() },
 					onPickPagesDir = ::launchPagesDirPicker,

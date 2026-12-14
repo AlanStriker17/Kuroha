@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -98,6 +99,7 @@ fun StatsScreen(
 		modifier = Modifier
 			.fillMaxSize()
 			.nestedScroll(rememberNestedScrollInteropConnection()),
+		contentAlignment = Alignment.TopCenter,
 	) {
 		// Only the very first load gets a progress bar, and it floats over the content rather than
 		// pushing it down — re-filtering keeps the previous numbers on screen until the new ones
@@ -111,6 +113,7 @@ fun StatsScreen(
 		}
 		LazyColumn(
 			modifier = Modifier
+				.widthIn(max = 760.dp)
 				.fillMaxSize()
 				// cut cards under the toolbar with a card's own radius, at a card's own edges
 				.clip(RoundedTopShape(radius = STATS_CARD_CORNER, inset = STATS_PADDING)),
@@ -364,6 +367,7 @@ private fun OtherMangaSheet(
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+		sheetMaxWidth = 560.dp,
 		shape = RoundedCornerShape(topStart = STATS_CARD_CORNER, topEnd = STATS_CARD_CORNER),
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 	) {

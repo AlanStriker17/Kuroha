@@ -227,9 +227,9 @@ private fun SourceMangaListScreen(
 	LazyColumn(
 		modifier = Modifier
 			.fillMaxSize()
-			.navigationBarsPadding()
-			// cut rows under the toolbar with a row's own radius, at a row's own edges
-			.clip(RoundedTopShape(radius = 12.dp, inset = 8.dp)),
+			.navigationBarsPadding(),
+		contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+		verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
 	) {
 		items(state.manga, key = Manga::id) { manga ->
 			SourceMangaRow(
@@ -238,10 +238,6 @@ private fun SourceMangaListScreen(
 				isSelected = manga.id in state.selectedIds,
 				onClick = { onMangaClick(manga) },
 				onLongClick = { onMangaLongClick(manga) },
-			)
-			HorizontalDivider(
-				modifier = Modifier.padding(start = 92.dp, end = 16.dp),
-				color = MaterialTheme.colorScheme.outlineVariant,
 			)
 		}
 	}
@@ -257,6 +253,7 @@ private fun SourceMangaRow(
 	onLongClick: () -> Unit,
 ) {
 	val context = LocalContext.current
+	val cs = MaterialTheme.colorScheme
 	val coverRequest = remember(manga.id, manga.coverUrl, manga.source) {
 		manga.coverUrl?.takeIf { it.isNotBlank() }?.let { coverUrl ->
 			ImageRequest.Builder(context)
@@ -265,47 +262,47 @@ private fun SourceMangaRow(
 				.build()
 		}
 	}
+	val shape = RoundedCornerShape(18.dp)
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.padding(horizontal = 8.dp, vertical = 2.dp)
-			.clip(RoundedCornerShape(12.dp))
+			.clip(shape)
 			.heightIn(min = 84.dp)
 			.background(
 				if (isSelected) {
-					MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+					cs.primaryContainer.copy(alpha = 0.55f)
 				} else {
-					Color.Transparent
+					cs.surfaceContainer
 				},
 			)
 			.then(
 				if (isSelected) {
 					Modifier.border(
-						width = 1.dp,
-						color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-						shape = RoundedCornerShape(12.dp),
+						width = 1.5.dp,
+						color = cs.primary,
+						shape = shape,
 					)
 				} else {
 					Modifier
 				},
 			)
 			.combinedClickable(onClick = onClick, onLongClick = onLongClick)
-			.padding(horizontal = 8.dp, vertical = 6.dp),
+			.padding(horizontal = 12.dp, vertical = 10.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		Box(
 			modifier = Modifier
-				.width(60.dp)
+				.width(56.dp)
 				.aspectRatio(0.72f)
-				.clip(RoundedCornerShape(8.dp))
-				.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+				.clip(RoundedCornerShape(10.dp))
+				.background(cs.surfaceContainerHighest),
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
 				painter = painterResource(R.drawable.ic_placeholder),
 				contentDescription = null,
-				tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-				modifier = Modifier.size(36.dp),
+				tint = cs.onSurfaceVariant.copy(alpha = 0.6f),
+				modifier = Modifier.size(32.dp),
 			)
 			if (coverRequest != null) {
 				AsyncImage(
@@ -317,19 +314,19 @@ private fun SourceMangaRow(
 				)
 			}
 		}
-		Spacer(Modifier.width(16.dp))
+		Spacer(Modifier.width(14.dp))
 		Column(modifier = Modifier.weight(1f)) {
 			Text(
 				text = manga.title,
 				style = MaterialTheme.typography.titleMedium,
-				color = MaterialTheme.colorScheme.onSurface,
+				color = cs.onSurface,
 				maxLines = 2,
 			)
 			manga.authors.firstOrNull()?.let { author ->
 				Text(
 					text = author,
 					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					color = cs.onSurfaceVariant,
 					maxLines = 1,
 				)
 			}
