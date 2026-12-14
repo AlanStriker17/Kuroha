@@ -39,6 +39,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.ui.util.ActionModeDelegate
+import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
 import org.koitharu.kotatsu.fonts.FontAccessor
 import org.koitharu.kotatsu.core.ui.util.PredictiveBackCallback
 import org.koitharu.kotatsu.core.ui.util.predictiveBackTarget
@@ -191,13 +192,13 @@ abstract class BaseActivity<B : ViewBinding> :
 			onApplyWindowInsets(v, modifiedInsets)
 		}
 		applyNavPinnedToAppBar(binding.root)
+		applyUserFont(binding.root)
 		val toolbar = (binding.root.findViewById<View>(R.id.toolbar) as? Toolbar)
 		toolbar?.let {
 			setSupportActionBar(it)
 			it.applyTonalTopBarStyle()
 			takeOverToolbarBackHandling(it)
 		}
-		applyUserFont(binding.root)
 	}
 
 	/**

@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -126,8 +127,10 @@ private fun FontsScreen(
             if (appliedFont != null) {
                 Text(
                     "Aa The quick brown fox",
-                    style = MaterialTheme.typography.bodyLarge.copy(typeface = appliedFont.typeface),
-                    fontSize = 22.sp,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 22.sp,
+                        fontFamily = FontFamily(appliedFont.typeface),
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
@@ -162,14 +165,18 @@ private fun FontRow(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             "Aa The quick brown fox",
-            style = MaterialTheme.typography.bodyLarge.copy(typeface = font.typeface),
-            fontSize = 22.sp,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 22.sp,
+                fontFamily = FontFamily(font.typeface),
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
             "Aa The quick brown fox",
-            style = MaterialTheme.typography.bodyLarge.copy(typeface = font.typeface),
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 14.sp,
+                fontFamily = FontFamily(font.typeface),
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
         Row(

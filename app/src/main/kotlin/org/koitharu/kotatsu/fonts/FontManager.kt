@@ -73,11 +73,12 @@ class FontManager(private val context: Context) {
         return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val font = Font.Builder(file).build()
-                val familyName = font.familyName ?: file.nameWithoutExtension
-                val weight = font.weight
-                val italic = font.isItalic
+                val style = font.style
+                val weight = style.weight
+                val italic = style.slant == FontStyle.SLANT_ITALIC
+                val family = file.nameWithoutExtension
                 val typeface = Typeface.createFromFile(file)
-                FontInfo(file, familyName, weight, italic, typeface)
+                FontInfo(file, family, weight, italic, typeface)
             } else {
                 val typeface = Typeface.createFromFile(file)
                 FontInfo(file, file.nameWithoutExtension, 400, false, typeface)
@@ -104,11 +105,11 @@ class FontManager(private val context: Context) {
                 if (cursor.moveToFirst()) {
                     val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
                     if (idx >= 0) cursor.getLong(idx) else 0L
-                } else 0L
-            }
-        } catch (e: Exception) {
-            0L
-        }
+        } else 0L
+    } ?: 0L
+    } catch (e: Exception) {
+        0L
+    }
     }
 
     companion object {

@@ -196,6 +196,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getInt(KEY_GRID_SIZE_DISCOVER, 100)
 		set(value) = prefs.edit { putInt(KEY_GRID_SIZE_DISCOVER, value) }
 
+	var gridStyle: LibraryGridStyle
+		get() = prefs.getEnumValue(KEY_GRID_STYLE, LibraryGridStyle.DEFAULT)
+		set(value) = prefs.edit { putEnumValue(KEY_GRID_STYLE, value) }
+
 	val isQuickFilterEnabled: Boolean
 		get() = prefs.getBoolean(KEY_QUICK_FILTER, true)
 
