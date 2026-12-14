@@ -227,6 +227,13 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 							isFromRoot = false,
 						)
 					},
+					onOpenFonts = {
+						(activity as? SettingsActivity)?.openFragment(
+							FontsSettingsFragment::class.java,
+							null,
+							isFromRoot = false,
+						)
+					},
 				)
 			}
 		}
@@ -260,6 +267,7 @@ private fun AppearanceScreen(
 	onOpenLocaleSettings: () -> Unit,
 	onOpenDetailsAppearance: () -> Unit,
 	onOpenNavConfig: () -> Unit,
+	onOpenFonts: () -> Unit,
 ) {
 	val ctx = LocalContext.current
 
@@ -437,6 +445,16 @@ private fun AppearanceScreen(
 						icon = R.drawable.ic_eye_off,
 
 						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					NavigationSettingsItem(
+						title = stringResource(R.string.fonts),
+						subtitle = stringResource(R.string.font_settings_summary),
+						icon = R.drawable.ic_appearance,
+
+						shape = pos.shape,
+						onClick = onOpenFonts,
 					)
 				}
 			}

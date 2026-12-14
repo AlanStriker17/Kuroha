@@ -123,11 +123,6 @@ enum class SettingsSection(
 		intArrayOf(R.string.theme, R.string.list_mode, R.string.language),
 		AppearanceSettingsFragment::class.java,
 	),
-	FONTS(
-		R.string.fonts, R.drawable.ic_appearance, "fonts",
-		intArrayOf(R.string.font_settings_summary),
-		FontsSettingsFragment::class.java,
-	),
 	SOURCES(
 		R.string.sources_and_extensions, R.drawable.ic_manga_source, "sources",
 		intArrayOf(R.string.manage_sources, R.string.extensions_catalog, R.string.sort_order),
