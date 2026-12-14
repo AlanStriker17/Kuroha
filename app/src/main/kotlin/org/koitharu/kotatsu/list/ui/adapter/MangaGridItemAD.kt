@@ -10,6 +10,7 @@ import org.koitharu.kotatsu.core.ui.list.AdapterDelegateClickListenerAdapter
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.ui.image.TextDrawable
 import org.koitharu.kotatsu.core.util.ext.setTooltipCompat
+import org.koitharu.kotatsu.fonts.FontAccessor
 import org.koitharu.kotatsu.databinding.ItemMangaGridBinding
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_ANYTHING_CHANGED
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_PROGRESS_CHANGED
@@ -71,6 +72,7 @@ fun mangaGridItemAD(
 			binding.viewScrim.isVisible = false
 			binding.textViewTitle.text = item.title
 			binding.textViewTitle.isVisible = true
+			FontAccessor.getTypeface(context)?.let { binding.textViewTitle.typeface = it }
 			binding.corners.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in payloads)
 			binding.corners.imageViewPin.isVisible = false
 			binding.corners.iconsView.isVisible = false

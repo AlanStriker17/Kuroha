@@ -819,6 +819,10 @@ class AppRouter private constructor(
             Intent(context, SettingsActivity::class.java)
                 .setAction(ACTION_READER)
 
+        fun fontsSettingsIntent(context: Context) =
+            Intent(context, SettingsActivity::class.java)
+                .setAction(ACTION_FONTS)
+
         fun suggestionsSettingsIntent(context: Context) =
             Intent(context, SettingsActivity::class.java)
                 .setAction(ACTION_SUGGESTIONS)
@@ -926,6 +930,7 @@ class AppRouter private constructor(
         const val ACTION_MANGA_EXPLORE = "${BuildConfig.APPLICATION_ID}.action.EXPLORE_MANGA"
         const val ACTION_PROXY = "${BuildConfig.APPLICATION_ID}.action.MANAGE_PROXY"
         const val ACTION_READER = "${BuildConfig.APPLICATION_ID}.action.MANAGE_READER_SETTINGS"
+const val ACTION_FONTS = "${BuildConfig.APPLICATION_ID}.action.MANAGE_FONTS"
         const val ACTION_HIDDEN_IMAGES = "${BuildConfig.APPLICATION_ID}.action.MANAGE_HIDDEN_IMAGES"
         const val ACTION_SOURCE = "${BuildConfig.APPLICATION_ID}.action.MANAGE_SOURCE_SETTINGS"
         const val ACTION_SOURCES = "${BuildConfig.APPLICATION_ID}.action.MANAGE_SOURCES"

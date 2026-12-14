@@ -240,6 +240,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			}
 		}
 
+	var fontPath: String?
+		get() = prefs.getString(KEY_FONT_PATH, null)
+		set(value) {
+			prefs.edit {
+				if (value != null) putString(KEY_FONT_PATH, value) else remove(KEY_FONT_PATH)
+			}
+		}
+
 	var isReaderDoubleOnLandscape: Boolean
 		get() = prefs.getBoolean(KEY_READER_DOUBLE_PAGES, false)
 		set(value) = prefs.edit { putBoolean(KEY_READER_DOUBLE_PAGES, value) }
@@ -1339,6 +1347,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		private const val NAV_ITEMS_ALWAYS_FIT = 5
 		const val KEY_PREFETCH_CONTENT = "prefetch_content"
 		const val KEY_APP_LOCALE = "app_locale"
+const val KEY_FONT_PATH = "font_path"
 		const val KEY_SOURCES_GRID = "sources_grid"
 		const val KEY_UPDATES_UNSTABLE = "updates_unstable"
 		const val KEY_TIPS_CLOSED = "tips_closed"

@@ -12,6 +12,7 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.CallSuper
@@ -37,7 +38,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.ui.util.ActionModeDelegate
-import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
+import org.koitharu.kotatsu.fonts.FontAccessor
 import org.koitharu.kotatsu.core.ui.util.PredictiveBackCallback
 import org.koitharu.kotatsu.core.ui.util.predictiveBackTarget
 import org.koitharu.kotatsu.core.ui.util.applyTonalTopBarStyle
@@ -195,6 +196,7 @@ abstract class BaseActivity<B : ViewBinding> :
 			it.applyTonalTopBarStyle()
 			takeOverToolbarBackHandling(it)
 		}
+		applyUserFont(binding.root)
 	}
 
 	/**
@@ -204,7 +206,18 @@ abstract class BaseActivity<B : ViewBinding> :
 	 * MainActivity toggles its own app bar live; every other screen is short-lived, so applying
 	 * this once as the content is set is enough.
 	 */
-	private fun applyNavPinnedToAppBar(root: View) {
+	private fun applyUserFont(root: View) {
+		val typeface = FontAccessor.getTypeface(this) ?: return
+		val walk: (View) -> Unit = { view ->
+			if (view is TextView) view.typeface = typeface
+			if (view is ViewGroup) {
+				for (i in 0 until view.childCount) {
+					walk(view.getChildAt(i))
+				}
+			}
+		}
+		walk(root)
+	}
 		if (!entryPoint.settings.isNavBarPinned) {
 			return
 		}
