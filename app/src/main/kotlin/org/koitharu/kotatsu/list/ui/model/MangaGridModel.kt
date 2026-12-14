@@ -4,6 +4,7 @@ import org.koitharu.kotatsu.core.prefs.LibraryGridStyle
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
 import org.koitharu.kotatsu.list.domain.ReadingProgress
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_ANYTHING_CHANGED
+import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_COUNTER_CHANGED
 import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_PROGRESS_CHANGED
 import org.koitharu.kotatsu.parsers.model.Manga
 
@@ -30,9 +31,16 @@ data class MangaGridModel(
 			previousState.isTitleOverCover != isTitleOverCover ||
 			previousState.isGridSpacingIncreased != isGridSpacingIncreased ||
 			previousState.gridStyle != gridStyle ||
-			previousState.isPinned != isPinned -> PAYLOAD_ANYTHING_CHANGED
+			previousState.isPinned != isPinned ||
+			previousState.manga != manga -> PAYLOAD_ANYTHING_CHANGED
 
-		else -> super.getChangePayload(previousState)
-			?: if (previousState.progress != progress) PAYLOAD_PROGRESS_CHANGED else null
+		else -> when {
+			previousState.progress != progress && previousState.counter != counter ->
+				listOf(PAYLOAD_PROGRESS_CHANGED, PAYLOAD_COUNTER_CHANGED)
+
+			previousState.counter != counter -> PAYLOAD_COUNTER_CHANGED
+			previousState.progress != progress -> PAYLOAD_PROGRESS_CHANGED
+			else -> null
+		}
 	}
 }
