@@ -307,6 +307,7 @@ private fun AppearanceScreen(
 	var historyListMode by rememberStringPref(AppSettings.KEY_LIST_MODE_HISTORY, listMode)
 	var suggestionsListMode by rememberStringPref(AppSettings.KEY_LIST_MODE_SUGGESTIONS, listMode)
 	var gridSize by rememberIntPref(AppSettings.KEY_GRID_SIZE, 100)
+	var gridStyle by rememberStringPref(AppSettings.KEY_GRID_STYLE, LibraryGridStyle.DEFAULT.name)
 	val gridWidth = remember { GridColumns.referenceWidth(ctx.resources) }
 	val maxGridColumns = remember { GridColumns.maxColumns(ctx.resources, gridWidth) }
 	var quickFilter by rememberBooleanPref(AppSettings.KEY_QUICK_FILTER, true)
@@ -482,6 +483,26 @@ private fun AppearanceScreen(
 						
 						shape = pos.shape,
 					)
+				}
+				if (listMode == ListMode.GRID.name || listMode == ListMode.COVER_ONLY.name) {
+					item { pos ->
+						val selectedGridStyle = LibraryGridStyle.entries.find { it.name == gridStyle }
+							?: LibraryGridStyle.DEFAULT
+						SettingsItem(
+							title = stringResource(R.string.grid_style),
+							subtitle = stringResource(selectedGridStyle.labelRes),
+							icon = R.drawable.ic_grid,
+							shape = pos.shape,
+							onClick = {
+								val activity = generateSequence(ctx) { (it as? ContextWrapper)?.baseContext }
+									.filterIsInstance<FragmentActivity>()
+									.firstOrNull()
+								activity?.supportFragmentManager?.let { fm ->
+									GridStylePickerSheet().show(fm, "grid_style_picker")
+								}
+							},
+						)
+					}
 				}
 				item { pos ->
 					SwitchSettingsItem(
