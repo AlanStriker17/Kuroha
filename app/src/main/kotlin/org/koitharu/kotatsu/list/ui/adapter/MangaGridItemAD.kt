@@ -5,8 +5,7 @@ import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.util.LruCache
-	import android.view.Gravity
-import android.view.LayoutInflater
+	import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -14,7 +13,7 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import androidx.recyclerview.widget.RecyclerView
-import coil3.BitmapImage
+
 import coil3.request.SuccessResult
 import coil3.size.Size
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -53,15 +52,7 @@ private val gridTintScope = CoroutineScope(SupervisorJob() + Dispatchers.Default
 
 private const val WHITE_CONTRAST_LUMINANCE_LIMIT = 0.1833f
 
-private fun relativeLuminance(color: Int): Float {
-	fun linear(channel: Int): Float {
-		val c = channel / 255f
-		return if (c <= 0.03928f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
-	}
-	return 0.2126f * linear(Color.red(color)) +
-		0.7152f * linear(Color.green(color)) +
-		0.0722f * linear(Color.blue(color))
-}
+private fun relativeLuminance(color: Int): Float = ColorUtils.calculateLuminance(color).toFloat()
 
 private fun darkenForWhiteText(color: Int): Int {
 	var result = color
