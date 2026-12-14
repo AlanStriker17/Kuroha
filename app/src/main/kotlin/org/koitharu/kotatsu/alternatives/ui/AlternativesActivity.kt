@@ -29,6 +29,7 @@ import org.koitharu.kotatsu.core.util.ext.consumeAllSystemBarsInsets
 import org.koitharu.kotatsu.core.util.ext.getQuantityStringSafe
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
+import org.koitharu.kotatsu.core.util.ext.textAndVisible
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.databinding.ActivityAlternativesBinding
 import org.koitharu.kotatsu.list.ui.adapter.ListItemType
@@ -63,7 +64,8 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 		viewBinding.planningProgressContainer.isVisible = false
 		viewBinding.summaryContainer.isVisible = false
 		viewBinding.recyclerView.isVisible = true
-		supportActionBar?.subtitle = buildReferenceSubtitle(MangaAlternativeReference(viewModel.manga))
+		supportActionBar?.subtitle = null
+		viewBinding.textViewSubtitle.textAndVisible = buildReferenceSubtitle(MangaAlternativeReference(viewModel.manga))
 		addMenuProvider(AlternativesMenuProvider(this, viewModel))
 		filterBadge = OptionsMenuBadgeHelper(viewBinding.toolbar, R.id.action_alternatives_filter)
 		viewBinding.chipsSummary.onChipClickListener = this
@@ -96,7 +98,7 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 			updateSummaryChips()
 		}
 		viewModel.referenceManga.observe(this) {
-			supportActionBar?.subtitle = buildReferenceSubtitle(it)
+			viewBinding.textViewSubtitle.textAndVisible = buildReferenceSubtitle(it)
 		}
 		viewModel.onMigrated.observeEvent(this) {
 			Toast.makeText(this, R.string.migration_completed, Toast.LENGTH_SHORT).show()

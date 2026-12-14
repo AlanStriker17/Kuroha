@@ -45,7 +45,7 @@ class ScrollTimerControlView @JvmOverloads constructor(
 
 	private var scrollTimer: ScrollTimer? = null
 	private val percentFormat = NumberFormat.getPercentInstance()
-	private var readerMode: ReaderMode = ReaderMode.STANDARD
+	private var readerMode: ReaderMode = ReaderMode.REVERSED
 
 	init {
 		binding.switchScrollTimer.setOnCheckedChangeListener(this)

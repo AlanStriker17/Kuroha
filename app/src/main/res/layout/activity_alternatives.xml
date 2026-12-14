@@ -28,6 +28,20 @@
 
 		</org.koitharu.kotatsu.core.ui.widgets.FitTitleCollapsingToolbarLayout>
 
+		<TextView
+			android:id="@+id/textViewSubtitle"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:ellipsize="end"
+			android:maxLines="1"
+			android:paddingHorizontal="16dp"
+			android:paddingBottom="6dp"
+			android:textAppearance="?attr/textAppearanceBodySmall"
+			android:textColor="?colorOnSurfaceVariant"
+			android:visibility="gone"
+			tools:text="Missing extension (Unknown) • 0 chapters"
+			tools:visibility="visible" />
+
 		<com.google.android.material.progressindicator.LinearProgressIndicator
 			android:id="@+id/progressSources"
 			android:layout_width="match_parent"

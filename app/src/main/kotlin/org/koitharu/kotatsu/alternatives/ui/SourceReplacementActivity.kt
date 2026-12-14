@@ -312,9 +312,15 @@ class SourceReplacementActivity : BaseActivity<ActivityAlternativesBinding>(),
 		}.show()
 	}
 
+	private fun setHeaderSubtitle(text: CharSequence?) {
+		supportActionBar?.subtitle = null
+		viewBinding.textViewSubtitle.text = text
+		viewBinding.textViewSubtitle.isVisible = !text.isNullOrEmpty()
+	}
+
 	private fun updateHeader() {
 		if (isShowingSummary) {
-			supportActionBar?.subtitle = null
+			setHeaderSubtitle(null)
 			sourceMenuItem?.isVisible = false
 			sourceScopeMenuItem?.isVisible = false
 			searchMenuItem?.isVisible = false
@@ -324,7 +330,7 @@ class SourceReplacementActivity : BaseActivity<ActivityAlternativesBinding>(),
 		}
 		val total = viewModel.queueSize.value
 		if (viewModel.isPlanning.value) {
-			supportActionBar?.subtitle = null
+			setHeaderSubtitle(null)
 			sourceMenuItem?.isEnabled = false
 			sourceScopeMenuItem?.isEnabled = false
 			searchMenuItem?.isVisible = false
@@ -333,7 +339,7 @@ class SourceReplacementActivity : BaseActivity<ActivityAlternativesBinding>(),
 			return
 		}
 		if (viewModel.isComparingSources.value) {
-			supportActionBar?.subtitle = getString(R.string.compare_source_matches)
+			setHeaderSubtitle(getString(R.string.compare_source_matches))
 			sourceMenuItem?.isVisible = false
 			searchMenuItem?.isVisible = false
 			nextSourceMenuItem?.isVisible = false
@@ -349,17 +355,19 @@ class SourceReplacementActivity : BaseActivity<ActivityAlternativesBinding>(),
 		skipMenuItem?.isVisible = manual
 		val target = viewModel.selectedSource.value?.getTitle(this) ?: getString(R.string.top_source_matches)
 		val manga = viewModel.manga
-		supportActionBar?.subtitle = if (total > 1) {
-			getString(
-				R.string.source_replacement_subtitle_batch,
-				manga.title,
-				viewModel.queuePosition.value,
-				total,
-				target,
-			)
-		} else {
-			getString(R.string.source_replacement_subtitle, manga.title, target)
-		}
+		setHeaderSubtitle(
+			if (total > 1) {
+				getString(
+					R.string.source_replacement_subtitle_batch,
+					manga.title,
+					viewModel.queuePosition.value,
+					total,
+					target,
+				)
+			} else {
+				getString(R.string.source_replacement_subtitle, manga.title, target)
+			},
+		)
 		sourceMenuItem?.title = if (viewModel.selectedSource.value == null) {
 			getString(R.string.choose_source)
 		} else {
@@ -384,7 +392,7 @@ class SourceReplacementActivity : BaseActivity<ActivityAlternativesBinding>(),
 		viewBinding.planningProgressContainer.isVisible = false
 		viewBinding.summaryContainer.isVisible = true
 		supportActionBar?.title = getString(R.string.source_replacement_summary_title)
-		supportActionBar?.subtitle = null
+		setHeaderSubtitle(null)
 		sourceMenuItem?.isVisible = false
 
 		viewBinding.textViewSummaryTitle.setText(

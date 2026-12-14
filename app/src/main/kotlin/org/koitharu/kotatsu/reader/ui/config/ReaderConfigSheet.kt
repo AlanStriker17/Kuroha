@@ -89,7 +89,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 		super.onCreate(savedInstanceState)
 		mode = arguments?.getInt(AppRouter.KEY_READER_MODE)
 			?.let { ReaderMode.valueOf(it) }
-			?: ReaderMode.STANDARD
+			?: ReaderMode.REVERSED
 		imageServerDelegate = ImageServerDelegate(
 			mangaRepositoryFactory = mangaRepositoryFactory,
 			mangaSource = viewModel.getMangaOrNull()?.source,
@@ -397,9 +397,9 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 
 	private companion object {
 		val READER_MODES = listOf(
-			ReaderMode.STANDARD to R.string.standard,
-			ReaderMode.REVERSED to R.string.right_to_left,
-			ReaderMode.VERTICAL to R.string.vertical,
+			ReaderMode.STANDARD to R.string.reader_mode_ltr,
+			ReaderMode.REVERSED to R.string.reader_mode_rtl,
+			ReaderMode.VERTICAL to R.string.reader_mode_vertical,
 			ReaderMode.WEBTOON to R.string.webtoon,
 		)
 	}
