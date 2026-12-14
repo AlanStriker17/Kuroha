@@ -2114,4 +2114,8 @@ Optional — skip it and you appear as anon.</string>
 	<string name="addons">Add-ons</string>
 	<string name="novel_reader_addon">Novel Reader add-on</string>
 	<string name="local_epub_reader">Local EPUB reader</string>
+	<string name="novel_settings">Novels</string>
+	<string name="novel_typography">Typography</string>
+	<string name="novel_theme">Reading theme</string>
+	<string name="novel_addon_required_hint">Enable the Novel Reader add-on in Settings → Add-ons first</string>
 </resources>

@@ -329,7 +329,10 @@ class NovelAddonManager @Inject constructor(
 		@Volatile
 		private var instance: NovelAddonManager? = null
 
+		fun getInstanceOrNull(): NovelAddonManager? = instance
+
 		fun getSourceByName(name: String): NovelMangaSource? {
+			if (name == NovelMangaSource.LOCAL_EPUB.name) return NovelMangaSource.LOCAL_EPUB
 			if (!name.startsWith(NovelMangaSource.PREFIX)) return null
 			val pluginId = name.removePrefix(NovelMangaSource.PREFIX)
 			val mgr = instance ?: return null

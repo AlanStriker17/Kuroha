@@ -174,6 +174,8 @@ class NovelReaderActivity : ComponentActivity() {
 		when {
 			!epubPath.isNullOrBlank() -> openLocalEpub(engine, File(epubPath))
 			epubUri != null -> openLocalEpubUri(engine, epubUri)
+			parcelableManga != null && parcelableManga.manga.source.name == NovelMangaSource.LOCAL_EPUB.name ->
+				openLocalEpub(engine, File(parcelableManga.manga.url))
 			parcelableManga != null -> openWebNovel(engine, parcelableManga.manga, initialState)
 			else -> readerState.update {
 				it.copy(isLoading = false, errorMessage = "No novel or EPUB provided")

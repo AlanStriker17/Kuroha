@@ -66,6 +66,9 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 	@Inject
 	lateinit var appUpdateRepository: AppUpdateRepository
 
+	@Inject
+	lateinit var novelAddonManager: org.koitharu.kotatsu.novel.addon.NovelAddonManager
+
 	private val searchViewModel: SettingsSearchViewModel by activityViewModels()
 
 	override fun onCreateView(
@@ -77,9 +80,13 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 		setContent {
 			KurohaTheme {
 				val update by appUpdateRepository.observeAvailableUpdate().collectAsState()
+				val novelAddonStatus by novelAddonManager.status.collectAsState()
+				val showNovelSettings = novelAddonStatus is org.koitharu.kotatsu.novel.addon.NovelAddonStatus.Installed &&
+					(novelAddonStatus as org.koitharu.kotatsu.novel.addon.NovelAddonStatus.Installed).enabled
 				RootSettingsContent(
 					appVersion = BuildConfig.VERSION_NAME,
 					updateAvailable = update != null,
+					showNovelSettings = showNovelSettings,
 					onSectionClick = { section -> openSection(section) },
 					onUpdateClick = { router.openAppUpdate() },
 					onOpenGithub = ::openGithub,
@@ -138,6 +145,11 @@ enum class SettingsSection(
 		intArrayOf(R.string.read_mode, R.string.scale_mode, R.string.switch_pages),
 		ReaderSettingsFragment::class.java,
 	),
+	NOVELS(
+		R.string.novel_settings, R.drawable.ic_auto_stories, "reader",
+		intArrayOf(R.string.novel_typography, R.string.novel_theme, R.string.local_epub_reader),
+		org.koitharu.kotatsu.settings.addons.NovelSettingsFragment::class.java,
+	),
 	STORAGE(
 		R.string.storage_and_network, R.drawable.ic_storage, "storage",
 		intArrayOf(R.string.storage_usage, R.string.proxy, R.string.prefetch_content),
@@ -180,6 +192,7 @@ enum class SettingsSection(
 private fun RootSettingsContent(
 	appVersion: String,
 	updateAvailable: Boolean,
+	showNovelSettings: Boolean,
 	onSectionClick: (SettingsSection) -> Unit,
 	onUpdateClick: () -> Unit,
 	onOpenGithub: () -> Unit,
@@ -194,7 +207,9 @@ private fun RootSettingsContent(
 		}
 		item {
 			SettingsGroup {
-				SettingsSection.entries.filter { it.fragmentClass != null }.forEach { section ->
+				SettingsSection.entries
+					.filter { it.fragmentClass != null && (it != SettingsSection.NOVELS || showNovelSettings) }
+					.forEach { section ->
 					item { pos ->
 						val subtitle = if (section == SettingsSection.ABOUT) {
 							appVersion

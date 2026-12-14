@@ -13,5 +13,12 @@ data class NovelMangaSource(
 
 	companion object {
 		const val PREFIX = "NOVEL_"
+		val LOCAL_EPUB = NovelMangaSource(
+			pluginId = "__local_epub__",
+			displayName = "Local EPUB",
+			lang = "Local",
+			iconUrl = "",
+			siteUrl = "",
+		)
 	}
 }

@@ -29,6 +29,7 @@ class NovelMangaRepository(
 	)
 
 	override suspend fun getList(offset: Int, order: SortOrder?, filter: MangaListFilter?): List<Manga> {
+		if (source == NovelMangaSource.LOCAL_EPUB) return emptyList()
 		val engine = addonManager.getEngineOrNull() ?: return emptyList()
 		val page = (offset / 20) + 1
 		val query = filter?.query?.trim().orEmpty()
@@ -59,6 +60,29 @@ class NovelMangaRepository(
 	override suspend fun getDetails(manga: Manga): Manga {
 		val engine = addonManager.getEngineOrNull()
 			?: throw IllegalStateException("Novel Reader add-on is not installed or enabled")
+		if (source == NovelMangaSource.LOCAL_EPUB) {
+			val file = java.io.File(manga.url)
+			val book = engine.parseEpub(file)
+			val chapters = book.chapters.mapIndexed { idx, ch ->
+				MangaChapter(
+					id = stableId("local_epub:${file.absolutePath}", "$idx:${ch.href}"),
+					title = ch.title,
+					number = (idx + 1).toFloat(),
+					volume = 0,
+					url = ch.href,
+					scanlator = null,
+					uploadDate = 0L,
+					branch = null,
+					source = NovelMangaSource.LOCAL_EPUB,
+				)
+			}
+			return manga.copy(
+				title = book.title.ifBlank { manga.title },
+				description = book.description ?: manga.description,
+				authors = book.author?.takeIf { it.isNotBlank() }?.let(::setOf) ?: manga.authors,
+				chapters = chapters,
+			)
+		}
 		val details = engine.getDetails(source.pluginId, manga.url)
 		val chapters = details.chapters.mapIndexed { idx, ch ->
 			MangaChapter(
