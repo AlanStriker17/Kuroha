@@ -12,8 +12,8 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
-import android.widget.TextView
+import android.util.AttributeSet
+import android.view.LayoutInflater
 import android.graphics.Typeface
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -40,8 +40,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.ui.util.ActionModeDelegate
-import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
-import org.koitharu.kotatsu.fonts.FontAccessor
+import org.koitharu.kotatsu.fonts.AppFont
 import org.koitharu.kotatsu.core.ui.util.PredictiveBackCallback
 import org.koitharu.kotatsu.core.ui.util.predictiveBackTarget
 import org.koitharu.kotatsu.core.ui.util.applyTonalTopBarStyle
@@ -102,6 +101,22 @@ abstract class BaseActivity<B : ViewBinding> :
 		exceptionResolver = entryPoint.exceptionResolverFactory.create(this)
 		if (applyColorSchemeTheme) {
 			enableEdgeToEdge()
+		}
+		// Install font factory BEFORE super.onCreate so AppCompat's delegate.createView
+		// still handles widget creation; chain to any pre-existing factory.
+		val existingFactory = layoutInflater.factory2
+		layoutInflater.factory2 = object : LayoutInflater.Factory2 {
+			override fun onCreateView(parent: View?, name: String, context: Context, attrs: AttributeSet): View? {
+				if (name == "fragment") return null
+				val view = existingFactory?.onCreateView(parent, name, context, attrs)
+					?: try { delegate.createView(parent, name, context, attrs) } catch (_: Throwable) { null }
+				(view as? TextView)?.typeface = AppFont.getTypeface(context)
+				return view
+			}
+
+			override fun onCreateView(name: String, context: Context, attrs: AttributeSet): View? {
+				return onCreateView(null, name, context, attrs)
+			}
 		}
 		super.onCreate(savedInstanceState)
 		maybePlayRecreateFadeIn()
@@ -193,7 +208,6 @@ abstract class BaseActivity<B : ViewBinding> :
 			onApplyWindowInsets(v, modifiedInsets)
 		}
 		applyNavPinnedToAppBar(binding.root)
-		applyUserFont(binding.root)
 		val toolbar = (binding.root.findViewById<View>(R.id.toolbar) as? Toolbar)
 		toolbar?.let {
 			setSupportActionBar(it)
@@ -209,20 +223,6 @@ abstract class BaseActivity<B : ViewBinding> :
 	 * MainActivity toggles its own app bar live; every other screen is short-lived, so applying
 	 * this once as the content is set is enough.
 	 */
-	private fun applyUserFont(root: View) {
-		val typeface = FontAccessor.getTypeface(this) ?: return
-		applyFontToView(root, typeface)
-	}
-
-	private fun applyFontToView(view: View, typeface: Typeface) {
-		if (view is TextView) view.typeface = typeface
-		if (view is ViewGroup) {
-			for (i in 0 until view.childCount) {
-				applyFontToView(view.getChildAt(i), typeface)
-			}
-		}
-	}
-
 	private fun applyNavPinnedToAppBar(root: View) {
 		if (!entryPoint.settings.isNavBarPinned) {
 			return

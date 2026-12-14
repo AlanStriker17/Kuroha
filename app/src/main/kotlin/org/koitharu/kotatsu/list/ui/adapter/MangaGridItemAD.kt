@@ -39,6 +39,8 @@ fun mangaGridItemAD(
 		binding.textViewTitle.attachTitleClickToRead(itemView, onTitleClick)
 	}
 
+	FontAccessor.getTypeface(context)?.let { binding.textViewTitle.typeface = it }
+
 	var lastTooltipId = Long.MIN_VALUE
 	var lastCoverWidth = -1
 	var lastExactSize: Size? = null
@@ -71,7 +73,6 @@ fun mangaGridItemAD(
 			binding.viewScrim.isVisible = false
 			binding.textViewTitle.text = item.title
 			binding.textViewTitle.isVisible = true
-			FontAccessor.getTypeface(context)?.let { binding.textViewTitle.typeface = it }
 			binding.corners.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in payloads)
 			binding.corners.imageViewPin.isVisible = false
 			binding.corners.iconsView.isVisible = false

@@ -11,7 +11,7 @@ import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
-import java.util.concurrent.ConcurrentHashMap
+import android.util.LruCache
 
 class FontManager(private val context: Context) {
 
@@ -19,12 +19,12 @@ class FontManager(private val context: Context) {
         File(context.filesDir, "fonts").apply { mkdirs() }
     }
 
-    private val cache = ConcurrentHashMap<String, FontInfo>()
+    private val cache = LruCache<String, FontInfo>(3)
 
     fun getFonts(): List<FontInfo> {
         val files = fontsDir.listFiles()?.filter { it.isFile && (it.extension.equals("ttf", true) || it.extension.equals("otf", true)) } ?: emptyList()
         return files.mapNotNull { file ->
-            cache[file.absolutePath] ?: parseFont(file)?.also { cache[file.absolutePath] = it }
+            cache.get(file.absolutePath) ?: parseFont(file)?.also { cache.put(file.absolutePath, it) }
         }.sortedBy { it.family }
     }
 
@@ -48,7 +48,7 @@ class FontManager(private val context: Context) {
                 }
                 val info = parseFont(destFile)
                 if (info != null) {
-                    cache[destFile.absolutePath] = info
+                    cache.put(destFile.absolutePath, info)
                     imported.add(info)
                 } else {
                     destFile.delete()
@@ -63,10 +63,16 @@ class FontManager(private val context: Context) {
     fun deleteFont(font: FontInfo) {
         cache.remove(font.file.absolutePath)
         font.file.delete()
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+        val activePath = prefs.getString(org.koitharu.kotatsu.core.prefs.AppSettings.KEY_FONT_PATH, null)
+        if (activePath == font.file.absolutePath) {
+            prefs.edit().remove(org.koitharu.kotatsu.core.prefs.AppSettings.KEY_FONT_PATH).apply()
+            AppFont.invalidate()
+        }
     }
 
     fun getFontInfo(file: File): FontInfo? {
-        return cache[file.absolutePath] ?: parseFont(file)?.also { cache[file.absolutePath] = it }
+        return cache.get(file.absolutePath) ?: parseFont(file)?.also { cache.put(file.absolutePath, it) }
     }
 
     private fun parseFont(file: File): FontInfo? {
@@ -87,7 +93,7 @@ class FontManager(private val context: Context) {
     }
 
     private fun queryDisplayName(uri: Uri): String? {
-        return try {
+        val raw = try {
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -97,6 +103,12 @@ class FontManager(private val context: Context) {
         } catch (e: Exception) {
             null
         }
+        if (raw == null) return null
+        var name = raw.replace("\\", "/").substringAfterLast("/")
+        name = name.replace("..", "")
+        name = name.replace(Regex("[/\\\\]"), "")
+        if (name.isBlank()) name = "font_${System.currentTimeMillis()}.ttf"
+        return name
     }
 
     private fun queryFileSize(uri: Uri): Long {
