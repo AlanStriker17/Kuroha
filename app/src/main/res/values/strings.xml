@@ -2113,11 +2113,6 @@ Optional — skip it and you appear as anon.</string>
 	<string name="delete_category_confirm">Delete "%1$s"? Manga in this category will remain in your library.</string>
 	<string name="sort_categories_az">Sort A–Z</string>
 	<string name="show_all_tabs">Show all tabs</string>
-	<string name="grid_style_ultra_crisp_hairline">Ultra crisp hairline</string>
-	<string name="grid_style_seamless_attached_dock">Seamless attached dock</string>
-	<string name="grid_style_editorial_gallery_frame">Editorial gallery frame</string>
-	<string name="grid_style_dynamic_gradient_tint">Dynamic gradient tint</string>
-	<string name="grid_style_floating_elevation_card">Floating elevation card</string>
 	<string name="fonts">Fonts</string>
 	<string name="font_settings_summary">Import and apply custom fonts</string>
 	<string name="add_font">Add font</string>
