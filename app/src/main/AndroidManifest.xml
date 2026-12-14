@@ -1228,6 +1228,17 @@
 			</intent-filter>
 		</activity>
 		<activity
+			android:name="org.koitharu.kotatsu.novel.NovelReaderActivity"
+			android:exported="true"
+			android:label="@string/novel_reader_addon"
+			android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="content" android:mimeType="application/epub+zip" />
+			</intent-filter>
+		</activity>
+		<activity
 			android:name="org.koitharu.kotatsu.reader.ui.ReaderActivity"
 			android:exported="true">
 			<intent-filter>

@@ -22,6 +22,8 @@ import org.koitharu.kotatsu.extensions.runtime.getExternalExtensionLanguageDispl
 import org.koitharu.kotatsu.mihon.MihonExtensionLoader
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.mihon.model.MihonMangaSource
+import org.koitharu.kotatsu.novel.NovelMangaSource
+import org.koitharu.kotatsu.novel.addon.NovelAddonManager
 import org.koitharu.kotatsu.parsers.model.ContentType
 import org.koitharu.kotatsu.parsers.model.ParserMangaSource
 import org.koitharu.kotatsu.parsers.util.splitTwoParts
@@ -70,6 +72,9 @@ fun MangaSource(name: String?): MangaSource {
 		}
 		return MihonExtensionManager.getByName(name) ?: MissingMangaSource(name)
 	}
+	if (name.startsWith(NovelMangaSource.PREFIX)) {
+		return NovelAddonManager.getSourceByName(name) ?: MissingMangaSource(name)
+	}
 	ActiveParsers.sources.forEach {
 		if (it.name == name) return it
 	}
@@ -106,6 +111,7 @@ fun List<MangaSource>.forSuggestions(excludeNsfw: Boolean): List<MangaSource> =
 val MangaSource.homeUrl: String?
 	get() = when (val source = unwrap()) {
 		is MihonMangaSource -> (source.catalogueSource as? HttpSource)?.baseUrl
+		is NovelMangaSource -> source.siteUrl
 		else -> null
 	}?.takeIf { it.isHttpUrl() }
 
@@ -120,7 +126,7 @@ val MangaSource.isLocal: Boolean
 	get() = unwrap() == LocalMangaSource
 
 val MangaSource.isNovelSource: Boolean
-	get() = false
+	get() = unwrap() is NovelMangaSource
 
 @get:StringRes
 val ContentType.titleResId
@@ -167,10 +173,12 @@ fun MangaSource.getSummary(context: Context): String? = when (val source = unwra
 		repoLabel?.let { append(" • ").append(it) }
 	}
 
+	is NovelMangaSource -> "${context.getString(R.string.content_type_novel)} • ${source.lang}"
+
 	is ExternalMangaSource -> context.getString(R.string.external_source)
 
 	is MissingMangaSource -> {
-		if (source.name.startsWith("MIHON_")) {
+		if (source.name.startsWith("MIHON_") || source.name.startsWith(NovelMangaSource.PREFIX)) {
 			context.getString(R.string.external_source)
 		} else {
 			null
@@ -185,6 +193,7 @@ fun MangaSource.getTitle(context: Context): String = when (val source = unwrap()
 	LocalMangaSource -> context.getString(R.string.local_storage)
 	TestMangaSource -> context.getString(R.string.test_parser)
 	is MihonMangaSource -> source.displayName
+	is NovelMangaSource -> source.displayName
 	is MissingMangaSource -> source.resolveDisplayName(context)
 	is ExternalMangaSource -> source.resolveName(context)
 	else -> context.getString(R.string.unknown)
@@ -192,14 +201,16 @@ fun MangaSource.getTitle(context: Context): String = when (val source = unwrap()
 
 fun MangaSource.isExternalSource(): Boolean = when (val source = unwrap()) {
 	is MihonMangaSource -> true
+	is NovelMangaSource -> true
 	is ExternalMangaSource -> true
-	is MissingMangaSource -> source.name.startsWith("MIHON_")
+	is MissingMangaSource -> source.name.startsWith("MIHON_") || source.name.startsWith(NovelMangaSource.PREFIX)
 	else -> false
 }
 
 fun MangaSource.getStoredTitleOrNull(): String? = when (val source = unwrap()) {
 	is ParserMangaSource -> source.title
 	is MihonMangaSource -> source.displayName
+	is NovelMangaSource -> source.displayName
 	is MissingMangaSource -> source.cachedDisplayNameOrNull() ?: source.liveDisplayNameOrNull()
 	LocalMangaSource -> null
 	else -> null

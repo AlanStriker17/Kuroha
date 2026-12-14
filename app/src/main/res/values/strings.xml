@@ -2111,4 +2111,7 @@ Optional — skip it and you appear as anon.</string>
 	<string name="sort_categories_az">Sort A–Z</string>
 	<string name="show_all_tabs">Show all tabs</string>
 	<string name="library_pill_tabs">Pill toggle tabs</string>
+	<string name="addons">Add-ons</string>
+	<string name="novel_reader_addon">Novel Reader add-on</string>
+	<string name="local_epub_reader">Local EPUB reader</string>
 </resources>
