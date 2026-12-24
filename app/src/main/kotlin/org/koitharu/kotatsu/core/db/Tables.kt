@@ -10,3 +10,5 @@ const val TABLE_SOURCES = "sources"
 const val TABLE_CHAPTERS = "chapters"
 const val TABLE_PREFERENCES = "preferences"
 const val TABLE_SOURCE_PRESETS = "source_presets"
+
+const val TABLE_SOURCE_ACTIVITY = "source_activity"
