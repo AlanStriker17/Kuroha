@@ -73,6 +73,14 @@
 			android:title="@string/source_activity_log" />
 
 		<Preference
+			android:icon="@drawable/ic_history"
+			android:key="source_activity_log_view"
+			android:persistent="false"
+			android:summary="@string/source_activity_log_empty"
+			android:targetClass="org.koitharu.kotatsu.settings.sourceactivitylog.SourceActivityLogActivity"
+			android:title="@string/source_activity_log_view" />
+
+		<Preference
 			android:icon="@drawable/ic_delete"
 			android:key="source_activity_log_clear"
 			android:persistent="false"

@@ -865,6 +865,12 @@ Optional — skip it and you appear as anon.</string>
     <string name="source_activity_log_clear_summary">Remove all recorded source activity entries</string>
     <string name="source_activity_log_clear_prompt">Are you sure you want to clear the source activity log? This cannot be undone.</string>
     <string name="source_activity_log_cleared">Source activity log cleared</string>
+    <string name="source_activity_log_view">Source activity log</string>
+    <string name="source_activity_log_empty">No activity yet. Enable logging in Settings &gt; Network, then browse manga to populate entries.</string>
+    <string name="source_activity_log_status_ok">OK</string>
+    <string name="source_activity_log_status_cloudflare">Cloudflare</string>
+    <string name="source_activity_log_status_network">Network error</string>
+    <string name="source_activity_log_latency">%d ms</string>
     <string name="disable_nsfw_notifications">Disable NSFW notifications</string>
     <string name="disable_nsfw_notifications_summary">Do not show notifications about NSFW manga updates</string>
     <string name="tracker_debug_info">Checking for new chapters log</string>

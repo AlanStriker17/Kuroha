@@ -1267,6 +1267,10 @@
 			android:name="org.koitharu.kotatsu.tracker.ui.updates.UpdatesActivity"
 			android:label="@string/updates" />
 		<activity
+			android:name="org.koitharu.kotatsu.settings.sourceactivitylog.SourceActivityLogActivity"
+			android:exported="false"
+			android:label="@string/source_activity_log_view" />
+		<activity
 			android:name="org.koitharu.kotatsu.favourites.ui.FavouritesActivity"
 			android:label="@string/favourites" />
 		<activity
