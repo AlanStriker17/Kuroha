@@ -31,5 +31,23 @@ class BaselineProfileGenerator {
             device.click(device.displayWidth / 2, device.displayHeight / 2)
             device.waitForIdle(500)
         }
+
+        // source search journey (defensive: skips if no input field or no results)
+        try {
+            val searchBar = device.findObject(By.res("search_bar"))
+            searchBar?.click()
+            device.waitForIdle(1000)
+
+            val input = device.findObject(By.clazz("android.widget.EditText"))
+                ?: device.findObject(By.clazz("androidx.appcompat.widget.AppCompatEditText"))
+            input?.let {
+                it.setText("manga")
+                device.waitForIdle(2000)
+            }
+
+            device.pressBack()
+        } catch (e: Exception) {
+            // Search journey skipped: no stable input selector or no results available.
+        }
     }
 }
