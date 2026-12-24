@@ -1833,6 +1833,7 @@ Optional — skip it and you appear as anon.</string>
 	<string name="shizuku_permission_denied">Shizuku permission was denied. Allow Kuroha in Shizuku and try again.</string>
 	<string name="shizuku_install_failed">Silent installation failed. %1$s</string>
 	<string name="shizuku_invalid_package">The downloaded extension APK is invalid or has an unexpected package name.</string>
+	<string name="extension_signature_mismatch">The extension's signing key does not match the repository's published key. The installation was blocked for your safety.</string>
 	<string name="ext_auto_update_title">Auto-update extensions</string>
 	<string name="ext_auto_update_summary">Install extension updates silently as soon as they are detected, with a daily background check.</string>
 	<string name="ext_update_notifications_title">Notify about extension updates</string>

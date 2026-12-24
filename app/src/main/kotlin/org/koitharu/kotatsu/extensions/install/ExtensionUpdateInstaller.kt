@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.result.ActivityResultCaller
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
@@ -26,6 +27,7 @@ import okhttp3.Request
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.mihon.ExtensionSignatureVerifier
 import org.koitharu.kotatsu.mihon.MihonExtensionLoader
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.settings.sources.catalog.EXTENSION_APK_PREFIX
@@ -59,6 +61,7 @@ class ExtensionUpdateInstaller @AssistedInject constructor(
 	@BaseHttpClient private val httpClient: OkHttpClient,
 ) {
 
+	private val TAG = "ExtensionUpdateInstaller"
 	private var pendingResult: CompletableDeferred<Boolean>? = null
 
 	private val installLauncher = caller.registerForActivityResult(
@@ -106,9 +109,22 @@ class ExtensionUpdateInstaller @AssistedInject constructor(
 			withContext(Dispatchers.IO) {
 				download(repoRepository.resolveApkUrl(owner.indexUrl, entry.apkName), apk)
 			}
-			if (!isValidExtensionApk(apk, packageName)) {
+		if (!isValidExtensionApk(apk, packageName)) {
+			return Result.INVALID
+		}
+		val archive = getArchivePackageInfo(apk) ?: return Result.INVALID
+		val signatures = MihonExtensionLoader.getSignatures(archive)
+		when (ExtensionSignatureVerifier.verify(signatures, owner.fingerprint)) {
+			ExtensionSignatureResult.Mismatch, ExtensionSignatureResult.Unsigned -> {
+				apk.delete()
+				Log.w(TAG, "Signature issue for $packageName from store ${owner.indexUrl}; installation blocked")
 				return Result.INVALID
 			}
+			ExtensionSignatureResult.NoFingerprint -> {
+				Log.w(TAG, "Store ${owner.indexUrl} has no signing fingerprint; installing $packageName without signature verification")
+			}
+			ExtensionSignatureResult.Match -> { }
+		}
 			val installed = when {
 				mode == ExtensionInstallMode.SANDBOX -> MihonExtensionLoader.installPrivateExtensionFile(
 					context = context,

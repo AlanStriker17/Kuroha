@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -33,6 +35,8 @@ import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.awaitUniqueWorkInfoByName
 import org.koitharu.kotatsu.core.util.ext.checkNotificationPermission
+import org.koitharu.kotatsu.mihon.ExtensionSignatureResult
+import org.koitharu.kotatsu.mihon.ExtensionSignatureVerifier
 import org.koitharu.kotatsu.mihon.MihonExtensionLoader
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.settings.sources.catalog.ExternalExtensionRepoEntry
@@ -118,6 +122,24 @@ class ExtensionUpdateWorker @AssistedInject constructor(
 					val apk = File(downloadDir, "${entry.packageName}-${entry.versionCode}.apk")
 					try {
 						download(repoRepository.resolveApkUrl(state.store.indexUrl, entry.apkName), apk)
+						val pkgInfo = applicationContext.packageManager.getPackageArchiveInfo(
+							apk.absolutePath,
+							PackageManager.GET_SIGNATURES or if (
+								android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+							) PackageManager.GET_SIGNING_CERTIFICATES else 0
+						)
+						val signatures = pkgInfo?.let { MihonExtensionLoader.getSignatures(it) } ?: emptyList()
+						when (ExtensionSignatureVerifier.verify(signatures, state.store.fingerprint)) {
+							ExtensionSignatureResult.Mismatch, ExtensionSignatureResult.Unsigned -> {
+								permanentFailure = true
+								Log.w(TAG, "Signature issue for ${entry.packageName}; update blocked")
+								continue
+							}
+							ExtensionSignatureResult.NoFingerprint -> {
+								Log.w(TAG, "Store ${state.store.id} has no signing fingerprint; updating ${entry.packageName} without signature verification")
+							}
+							ExtensionSignatureResult.Match -> { }
+						}
 						when (val installResult = shizukuInstaller.install(apk, entry.packageName)) {
 							ShizukuExtensionInstaller.InstallResult.Success -> installedAny = true
 							ShizukuExtensionInstaller.InstallResult.Unavailable -> {
@@ -273,6 +295,7 @@ class ExtensionUpdateWorker @AssistedInject constructor(
 							context = applicationContext,
 							file = apk,
 							expectedPackageName = entry.packageName,
+							storeFingerprint = state.store.fingerprint,
 						)
 						if (success) {
 							installedAny = true
