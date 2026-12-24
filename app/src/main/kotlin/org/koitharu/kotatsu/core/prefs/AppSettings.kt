@@ -89,6 +89,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		prefs.edit { putBoolean(KEY_THEME_AMOLED, enabled) }
 	}
 
+	val isSourceActivityLogEnabled: Boolean
+		get() = prefs.getBoolean(KEY_SOURCE_ACTIVITY_LOG, true)
+
 	var isOnboardingCompleted: Boolean
 		get() = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
 		set(value) = prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETED, value) }
@@ -1277,6 +1280,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_PROTECT_APP = "protect_app"
 		const val KEY_PROTECT_APP_BIOMETRIC = "protect_app_bio"
 		const val KEY_ZOOM_MODE = "zoom_mode"
+		const val KEY_SOURCE_ACTIVITY_LOG = "source_activity_log"
 		const val KEY_BACKUP = "backup"
 		const val KEY_RESTORE = "restore"
 		const val KEY_BACKUP_PERIODICAL_ENABLED = "backup_periodic"
