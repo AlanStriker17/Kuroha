@@ -1281,6 +1281,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_PROTECT_APP_BIOMETRIC = "protect_app_bio"
 		const val KEY_ZOOM_MODE = "zoom_mode"
 		const val KEY_SOURCE_ACTIVITY_LOG = "source_activity_log"
+		const val KEY_SOURCE_ACTIVITY_LOG_CLEAR = "source_activity_log_clear"
 		const val KEY_BACKUP = "backup"
 		const val KEY_RESTORE = "restore"
 		const val KEY_BACKUP_PERIODICAL_ENABLED = "backup_periodic"

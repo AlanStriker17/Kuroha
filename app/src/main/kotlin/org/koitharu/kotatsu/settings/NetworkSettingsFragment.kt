@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.network.DoHProvider
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.TriStateOption
@@ -31,6 +32,9 @@ class NetworkSettingsFragment :
 	@Inject
 	lateinit var downloadsScheduler: DownloadWorker.Scheduler
 
+	@Inject
+	lateinit var database: MangaDatabase
+
 	override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
 		addPreferencesFromResource(R.xml.pref_network)
 		findPreference<ListPreference>(AppSettings.KEY_DOWNLOADS_METERED_NETWORK)?.run {
@@ -42,6 +46,34 @@ class NetworkSettingsFragment :
 			setDefaultValueCompat(DoHProvider.NONE.name)
 		}
 		bindProxySummary()
+		bindClearActivityLog()
+	}
+
+	private fun bindClearActivityLog() {
+		val dao = database.getSourceActivityDao()
+		findPreference<Preference>(AppSettings.KEY_SOURCE_ACTIVITY_LOG_CLEAR)?.setOnPreferenceClickListener {
+			androidx.appcompat.app.AlertDialog.Builder(requireContext())
+				.setTitle(R.string.source_activity_log_clear)
+				.setMessage(R.string.source_activity_log_clear_prompt)
+				.setPositiveButton(R.string.clear) { _, _ ->
+					viewLifecycleScope.launch {
+						withContext(Dispatchers.IO) {
+							try {
+								dao.clear()
+							} catch (e: Exception) {
+								e.printStackTraceDebug()
+							}
+						}
+						withContext(Dispatchers.Main) {
+							Snackbar.make(listView, R.string.source_activity_log_cleared, Snackbar.LENGTH_SHORT).show()
+						}
+					}
+				}
+				.setNegativeButton(android.R.string.cancel) { _, _ -> }
+				.create()
+				show()
+			true
+		}
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

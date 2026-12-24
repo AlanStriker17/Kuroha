@@ -66,6 +66,20 @@
 	<PreferenceCategory android:title="@string/troubleshooting">
 
 		<SwitchPreferenceCompat
+			android:defaultValue="true"
+			android:icon="@drawable/ic_web"
+			android:key="source_activity_log"
+			android:summary="@string/source_activity_log_summary"
+			android:title="@string/source_activity_log" />
+
+		<Preference
+			android:icon="@drawable/ic_delete"
+			android:key="source_activity_log_clear"
+			android:persistent="false"
+			android:summary="@string/source_activity_log_clear_summary"
+			android:title="@string/source_activity_log_clear" />
+
+		<SwitchPreferenceCompat
 			android:icon="@drawable/ic_lock"
 			android:key="ssl_bypass"
 			android:summary="@string/ignore_ssl_errors_summary"

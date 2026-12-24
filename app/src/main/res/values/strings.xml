@@ -859,6 +859,12 @@ Optional — skip it and you appear as anon.</string>
     <string name="disable_connectivity_check">Disable connectivity check</string>
     <string name="ignore_ssl_errors_summary">You can disable SSL certificates verification in case you face an SSL-related issues when accessing network resources. This may affect your security. Application restarting is required after changing this setting.</string>
     <string name="disable_connectivity_check_summary">Skip the connectivity check in case you have issues with it (e.g. going offline mode even though the network is connected)</string>
+    <string name="source_activity_log">Source activity log</string>
+    <string name="source_activity_log_summary">Records request status and timing per source host on this device only. No URLs, headers, or content are stored.</string>
+    <string name="source_activity_log_clear">Clear source activity log</string>
+    <string name="source_activity_log_clear_summary">Remove all recorded source activity entries</string>
+    <string name="source_activity_log_clear_prompt">Are you sure you want to clear the source activity log? This cannot be undone.</string>
+    <string name="source_activity_log_cleared">Source activity log cleared</string>
     <string name="disable_nsfw_notifications">Disable NSFW notifications</string>
     <string name="disable_nsfw_notifications_summary">Do not show notifications about NSFW manga updates</string>
     <string name="tracker_debug_info">Checking for new chapters log</string>
