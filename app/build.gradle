@@ -156,7 +156,6 @@ android {
 			applicationIdSuffix = '.nightly'
 		}
 	}
-	baselineProfile(project(":baseline-profile"))
 
 	buildFeatures {
 		viewBinding true
@@ -256,6 +255,7 @@ composeCompiler {
 }
 
 dependencies {
+	baselineProfile(project(":baseline-profile"))
 	implementation libs.androidx.profileinstaller
 
 	def parsersVersion = libs.versions.parsers.get()
