@@ -30,7 +30,7 @@ class SourceActivityLogActivity : BaseActivity<ActivitySourceActivityLogBinding>
 		val listAdapter = BaseListAdapter<SourceActivityLogItem>()
 			.addDelegate(ListItemType.FEED, sourceActivityLogAD())
 		viewBinding.recyclerView.adapter = listAdapter
-		viewBinding.recyclerView.addItemDecoration(TypedListSpacingDecoration(context, false))
+		viewBinding.recyclerView.addItemDecoration(TypedListSpacingDecoration(this, false))
 		viewModel.entries.observe(this, listAdapter)
 
 		listAdapter.registerAdapterDataObserver(object : androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
@@ -52,6 +52,6 @@ class SourceActivityLogActivity : BaseActivity<ActivitySourceActivityLogBinding>
 			right = barsInsets.right,
 			top = barsInsets.top,
 		)
-		return consumeAllSystemBarsInsets(v, insets)
+		return insets.consumeAllSystemBarsInsets()
 	}
 }
