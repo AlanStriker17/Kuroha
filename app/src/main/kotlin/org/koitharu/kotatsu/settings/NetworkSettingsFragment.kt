@@ -52,7 +52,7 @@ class NetworkSettingsFragment :
 	private fun bindClearActivityLog() {
 		val dao = database.getSourceActivityDao()
 		findPreference<Preference>(AppSettings.KEY_SOURCE_ACTIVITY_LOG_CLEAR)?.setOnPreferenceClickListener {
-			androidx.appcompat.app.AlertDialog.Builder(requireContext())
+			val dialog = androidx.appcompat.app.AlertDialog.Builder(requireContext())
 				.setTitle(R.string.source_activity_log_clear)
 				.setMessage(R.string.source_activity_log_clear_prompt)
 				.setPositiveButton(R.string.clear) { _, _ ->
@@ -71,7 +71,7 @@ class NetworkSettingsFragment :
 				}
 				.setNegativeButton(android.R.string.cancel) { _, _ -> }
 				.create()
-				show()
+			dialog.show()
 			true
 		}
 	}
