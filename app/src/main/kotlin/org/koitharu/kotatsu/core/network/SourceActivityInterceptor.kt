@@ -1,14 +1,15 @@
 package org.koitharu.kotatsu.core.network
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.Interceptor
 import okhttp3.Response
 import okio.IOException
@@ -20,18 +21,16 @@ import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.network.CloudFlareHelper
 import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.concurrent.mutex
 
 @Singleton
 class SourceActivityInterceptor @Inject constructor(
 	private val database: MangaDatabase,
 	private val settings: AppSettings,
-	@ApplicationContext context: Context,
 ) : Interceptor {
 
 	private val dao: SourceActivityDao = database.getSourceActivityDao()
 	private val buffer = ConcurrentLinkedQueue<SourceActivityEntity>()
-	private val flushMutex = mutex()
+	private val flushMutex = Mutex()
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 	private val isEnabled: Boolean
@@ -39,7 +38,7 @@ class SourceActivityInterceptor @Inject constructor(
 
 	init {
 		scope.launch {
-			while (scope.isActive) {
+			while (isActive) {
 				try {
 					delay(10_000)
 					flush()
@@ -82,17 +81,18 @@ class SourceActivityInterceptor @Inject constructor(
 		if (response.code in 200..299) {
 			return null
 		}
-		try {
+		return try {
 			val protection = CloudFlareHelper.checkResponseForProtection(response)
 			if (protection == CloudFlareHelper.PROTECTION_BLOCKED ||
 				protection == CloudFlareHelper.PROTECTION_CAPTCHA
 			) {
-				return "cloudflare"
+				"cloudflare"
+			} else {
+				"http_${response.code}"
 			}
 		} catch (e: Exception) {
-			// Ignore classification failures; fall through to HTTP code classification.
+			"http_${response.code}"
 		}
-		return "http_${response.code}"
 	}
 
 	private fun record(sourceId: String, host: String, status: Int, latencyMs: Long, errorType: String?) {
