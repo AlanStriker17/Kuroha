@@ -255,8 +255,6 @@ composeCompiler {
 }
 
 dependencies {
-	baselineProfile(project(":baseline-profile"))
-	implementation libs.androidx.profileinstaller
 
 	def parsersVersion = libs.versions.parsers.get()
 	if (System.properties.containsKey('parsersVersionOverride')) {
