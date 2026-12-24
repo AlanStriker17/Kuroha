@@ -55,7 +55,7 @@ import org.koitharu.kotatsu.core.exceptions.resolve.DialogErrorObserver
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.router
-import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.prefs.ReaderMode
 import org.koitharu.kotatsu.core.ui.BaseFullscreenActivity
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
@@ -77,6 +77,7 @@ import org.koitharu.kotatsu.databinding.ActivityReaderBinding
 import org.koitharu.kotatsu.details.ui.pager.pages.PagesSavedObserver
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.reader.data.TapGridSettings
+import org.koitharu.kotatsu.reader.data.MangaScrollSpeedSettings
 import org.koitharu.kotatsu.reader.domain.TapGridArea
 import org.koitharu.kotatsu.reader.domain.erase.ImageHider
 import org.koitharu.kotatsu.reader.domain.indexOfPosition
@@ -111,8 +112,11 @@ class ReaderActivity :
     @Inject
     lateinit var settings: AppSettings
 
-    @Inject
+ 	@Inject
     lateinit var tapGridSettings: TapGridSettings
+
+    @Inject
+    lateinit var mangaScrollSpeedSettings: MangaScrollSpeedSettings
 
     @Inject
     lateinit var pageSaveHelperFactory: PageSaveHelper.Factory
@@ -239,9 +243,50 @@ class ReaderActivity :
         )
 
         observeWindowLayout()
-
         // Apply initial double-mode considering foldable setting
+
         applyDoubleModeAuto()
+
+        lifecycleScope.launch(Dispatchers.Default) {
+            var currentMangaId: Long? = null
+            var skipNextSave = false
+            while (isActive) {
+                val manga = viewModel.getMangaOrNull()
+                if (manga != null && currentMangaId == null) {
+                    currentMangaId = manga.id
+                    val stored = mangaScrollSpeedSettings.get(manga.id)
+                    if (stored != null) {
+                        skipNextSave = true
+                        settings.readerAutoscrollSpeed = stored
+                    }
+                }
+                delay(500)
+            }
+        }
+
+        lifecycleScope.launch(Dispatchers.Default) {
+            var currentMangaId: Long? = null
+            var skipNextSave = false
+            settings.observeAsFlow(AppSettings.KEY_READER_AUTOSCROLL_SPEED) {
+                readerAutoscrollSpeed
+            }.collect { speed ->
+                if (currentMangaId == null) {
+                    val manga = viewModel.getMangaOrNull() ?: return@collect
+                    currentMangaId = manga.id
+                    val stored = mangaScrollSpeedSettings.get(manga.id)
+                    if (stored != null) {
+                        skipNextSave = true
+                        settings.readerAutoscrollSpeed = stored
+                        return@collect
+                    }
+                }
+                if (skipNextSave) {
+                    skipNextSave = false
+                    return@collect
+                }
+                currentMangaId?.let { mangaScrollSpeedSettings.set(it, speed) }
+            }
+        }
     }
 
     override fun getParentActivityIntent(): Intent? {
