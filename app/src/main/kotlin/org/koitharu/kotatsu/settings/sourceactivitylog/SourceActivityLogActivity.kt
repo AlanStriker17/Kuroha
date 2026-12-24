@@ -5,10 +5,11 @@ import android.view.View
 import androidx.activity.viewModels
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
-import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.BaseListAdapter
+import org.koitharu.kotatsu.core.util.ext.consumeAllSystemBarsInsets
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.databinding.ActivitySourceActivityLogBinding
@@ -26,17 +27,15 @@ class SourceActivityLogActivity : BaseActivity<ActivitySourceActivityLogBinding>
 		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
 		setTitle(getString(R.string.source_activity_log_view))
 
-		val adapter = BaseListAdapter<SourceActivityLogItem>()
+		val listAdapter = BaseListAdapter<SourceActivityLogItem>()
 			.addDelegate(ListItemType.FEED, sourceActivityLogAD())
-		with(viewBinding.recyclerView) {
-			adapter = adapter
-			addItemDecoration(TypedListSpacingDecoration(context, false))
-		}
-		viewModel.entries.observe(this, adapter)
+		viewBinding.recyclerView.adapter = listAdapter
+		viewBinding.recyclerView.addItemDecoration(TypedListSpacingDecoration(context, false))
+		viewModel.entries.observe(this, listAdapter)
 
-		adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+		listAdapter.registerAdapterDataObserver(object : androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
 			override fun onChanged() {
-				viewBinding.textViewEmpty.isVisible = adapter.itemCount == 0
+				viewBinding.textViewEmpty.visibility = if (listAdapter.itemCount == 0) View.VISIBLE else View.GONE
 			}
 		})
 	}
@@ -53,6 +52,6 @@ class SourceActivityLogActivity : BaseActivity<ActivitySourceActivityLogBinding>
 			right = barsInsets.right,
 			top = barsInsets.top,
 		)
-		return insets.consumeAllSystemBarsInsets()
+		return consumeAllSystemBarsInsets(v, insets)
 	}
 }

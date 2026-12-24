@@ -5,9 +5,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.text.buildSpannedString
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import org.koitharu.kotatsu.databinding.ItemSourceActivityLogBinding
-import androidx.appcompat.R as appcompatR
 
 fun sourceActivityLogAD() = adapterDelegateViewBinding<SourceActivityLogItem, SourceActivityLogItem, ItemSourceActivityLogBinding>(
 	{ layoutInflater, parent -> ItemSourceActivityLogBinding.inflate(layoutInflater, parent, false) },
@@ -42,10 +40,10 @@ fun sourceActivityLogAD() = adapterDelegateViewBinding<SourceActivityLogItem, So
 		}
 
 		val statusColor = when {
-			item.errorType == "cloudflare" -> ctx.getThemeColor(appcompatR.attr.colorWarning, R.color.warning)
-			item.status == 0 -> ctx.getThemeColor(appcompatR.attr.colorError, R.color.common_red)
-			item.status in 200..299 -> ctx.getThemeColor(appcompatR.attr.colorSuccess, R.color.common_green)
-			else -> ctx.getThemeColor(appcompatR.attr.colorError, R.color.common_red)
+			item.errorType == "cloudflare" -> ContextCompat.getColor(ctx, R.color.warning)
+			item.status == 0 -> ContextCompat.getColor(ctx, R.color.common_red)
+			item.status in 200..299 -> ContextCompat.getColor(ctx, R.color.common_green)
+			else -> ContextCompat.getColor(ctx, R.color.common_red)
 		}
 		binding.textViewStatus.setTextColor(statusColor)
 	}
