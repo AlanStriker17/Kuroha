@@ -56,7 +56,7 @@ android {
     }
 
     defaultConfig {
-		applicationId 'kuroha.xrnix.app'
+		applicationId 'kuroha.kuro.app'
 		minSdk = 26
 		targetSdk = 37
 		versionCode = 2350
