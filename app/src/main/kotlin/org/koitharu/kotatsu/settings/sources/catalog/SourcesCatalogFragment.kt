@@ -783,7 +783,7 @@ class SourcesCatalogFragment : Fragment(),
 			return
 		}
 		val signatures = MihonExtensionLoader.getSignatures(archive)
-		val storeFingerprint = storeManager.state(pendingDownload.storeId)?.store.fingerprint
+		val storeFingerprint = storeManager.state(pendingDownload.storeId)?.store?.fingerprint
 		when (ExtensionSignatureVerifier.verify(signatures, storeFingerprint)) {
 			ExtensionSignatureResult.Mismatch, ExtensionSignatureResult.Unsigned -> {
 				viewModel.clearExtensionInProgress(pendingDownload.packageName)
