@@ -632,6 +632,7 @@ class ReaderActivity :
         supportActionBar?.subtitle = subtitleText
         viewBinding.textViewReaderSubtitle?.textAndVisible = subtitleText
         if (
+            false &&
             settings.isReaderChapterToastEnabled &&
             chapterTitle != previous?.getChapterTitle(resources) &&
             chapterTitle.isNotEmpty()
