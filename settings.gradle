@@ -29,5 +29,4 @@ dependencyResolutionManagement {
 }
 
 include ':app'
-include ':baseline-profile'
 rootProject.name = "Kuroha"

@@ -9,7 +9,6 @@ plugins {
 	id 'androidx.room'
 	id 'org.jetbrains.kotlin.plugin.serialization'
 	id 'org.jetbrains.kotlin.plugin.compose'
-alias(libs.plugins.androidx.baselineprofile)
 	// enable if needed
 	// id 'dev.reformator.stacktracedecoroutinator'
 }
@@ -255,8 +254,6 @@ composeCompiler {
 }
 
 dependencies {
-	baselineProfile(project(":baseline-profile"))
-	implementation libs.androidx.profileinstaller
 
 	def parsersVersion = libs.versions.parsers.get()
 	if (System.properties.containsKey('parsersVersionOverride')) {
