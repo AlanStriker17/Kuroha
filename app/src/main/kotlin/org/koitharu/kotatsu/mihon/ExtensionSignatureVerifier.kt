@@ -36,5 +36,5 @@ object ExtensionSignatureVerifier {
         }
     }
 
-    private fun normalize(value: String?): String? = value?.replace(Regex("[\\s:]+"), "")?.lowercase()
+    private fun normalize(value: String?): String? = value?.replace(Regex("[\\s:]+"), "")?.lowercase()?.takeUnless { it.isEmpty() }
 }
