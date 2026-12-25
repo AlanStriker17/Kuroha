@@ -7,8 +7,10 @@ import android.os.StrictMode
 import androidx.core.content.edit
 import androidx.fragment.app.strictmode.FragmentStrictMode
 import leakcanary.LeakCanary
+import dagger.hilt.android.HiltAndroidApp
 import org.koitharu.kotatsu.core.BaseApp
 
+@HiltAndroidApp
 class KotatsuApp : BaseApp() {
 
 	var isLeakCanaryEnabled: Boolean

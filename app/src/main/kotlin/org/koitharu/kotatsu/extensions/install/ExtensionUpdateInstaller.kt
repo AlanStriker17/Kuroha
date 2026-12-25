@@ -27,6 +27,7 @@ import okhttp3.Request
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.mihon.ExtensionSignatureResult
 import org.koitharu.kotatsu.mihon.ExtensionSignatureVerifier
 import org.koitharu.kotatsu.mihon.MihonExtensionLoader
 import org.koitharu.kotatsu.mihon.MihonExtensionManager

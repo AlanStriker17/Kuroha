@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ExtensionSignatureVerifierTest {
 
-	private const val MATCH_HASH = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
+	private val MATCH_HASH = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
 
 	@Test
 	fun match_whenStoreFingerprintEqualsAnyApkCertHash() {

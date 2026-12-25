@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
 import leakcanary.LeakCanary
+import dagger.hilt.android.HiltAndroidApp
 import org.koitharu.kotatsu.core.BaseApp
 
+@HiltAndroidApp
 class KotatsuApp : BaseApp(), SharedPreferences.OnSharedPreferenceChangeListener {
 
 	override fun attachBaseContext(base: Context) {
