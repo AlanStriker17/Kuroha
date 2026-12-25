@@ -34,7 +34,7 @@ class ChapterMigrationMatcher {
         }
 
         // 3. one-shot: one chapter on each side
-        if (oldCount == 1 && candidates.size == 1) {
+        if (old.number <= 0f && oldCount == 1 && candidates.size == 1 && candidates.first().number <= 0f) {
             return candidates.first()
         }
 
