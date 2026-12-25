@@ -18,8 +18,21 @@ import java.util.Locale
 object CrashLogWriter {
 
     private const val FILENAME_PREFIX = "kuroha-crash-"
+    private const val STARTED_FILENAME_PREFIX = "kuroha-started-"
     private const val FILENAME_SUFFIX = ".txt"
     private const val CRASH_DIR_NAME = "crash"
+
+    sealed class CrashStorageResult {
+        data class Success(
+            val output: CrashOutput,
+            val target: String
+        ) : CrashStorageResult()
+        data class Failure(
+            val failures: List<TargetFailure>
+        ) : CrashStorageResult() {
+            data class TargetFailure(val target: String, val exception: Exception)
+        }
+    }
 
     private sealed interface CrashOutput {
         fun write(report: String, context: Context)
@@ -52,11 +65,66 @@ object CrashLogWriter {
     private fun writeReport(context: Context, thread: Thread?, throwable: Throwable) {
         val report = buildReport(context, thread, throwable)
         runCatching {
-            val output = selectOutput(context) ?: return@runCatching
-            output.write(report, context)
+            val result = attemptStorage(context, FILENAME_PREFIX)
+            if (result is CrashStorageResult.Success) {
+                result.output.write(report, context)
+            }
         }.onFailure {
             // Swallow all errors: the crash logger must never cause a second crash.
         }
+    }
+
+    fun attemptStorage(context: Context, prefix: String): CrashStorageResult {
+        val filename = prefix +
+            SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) +
+            FILENAME_SUFFIX
+        val failures = mutableListOf<CrashStorageResult.Failure.TargetFailure>()
+
+        val mediaStoreResult = runCatching { tryMediaStoreDownloads(context, filename) }
+        if (mediaStoreResult.isSuccess) {
+            mediaStoreResult.getOrNull()?.let {
+                return CrashStorageResult.Success(it, "MediaStore")
+            }
+        } else {
+            mediaStoreResult.exceptionOrNull()?.let {
+                failures.add(CrashStorageResult.Failure.TargetFailure("MediaStore", it))
+            }
+        }
+
+        val legacyResult = runCatching { tryLegacyExternalStorage(filename) }
+        if (legacyResult.isSuccess) {
+            legacyResult.getOrNull()?.let {
+                return CrashStorageResult.Success(it, "legacy")
+            }
+        } else {
+            legacyResult.exceptionOrNull()?.let {
+                failures.add(CrashStorageResult.Failure.TargetFailure("legacy", it))
+            }
+        }
+
+        val externalFilesResult = runCatching { tryExternalFilesDir(context, filename) }
+        if (externalFilesResult.isSuccess) {
+            externalFilesResult.getOrNull()?.let {
+                return CrashStorageResult.Success(it, "external files")
+            }
+        } else {
+            externalFilesResult.exceptionOrNull()?.let {
+                failures.add(CrashStorageResult.Failure.TargetFailure("external files", it))
+            }
+        }
+
+        val internalFilesResult = runCatching { tryInternalFilesDir(context, filename) }
+        if (internalFilesResult.isSuccess) {
+            internalFilesResult.getOrNull()?.let {
+                return CrashStorageResult.Success(it, "internal files")
+            }
+        } else {
+            internalFilesResult.exceptionOrNull()?.let {
+                failures.add(CrashStorageResult.Failure.TargetFailure("internal files", it))
+            }
+        }
+
+        return CrashStorageResult.Failure(failures)
     }
 
     private fun buildReport(context: Context, thread: Thread?, throwable: Throwable): String {
@@ -93,62 +161,36 @@ object CrashLogWriter {
             .toString()
     }
 
-    private fun selectOutput(context: Context): CrashOutput? {
-        val filename = FILENAME_PREFIX +
-            SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) +
-            FILENAME_SUFFIX
-
-        var output = tryMediaStoreDownloads(context, filename)
-        if (output == null) {
-            output = tryLegacyExternalStorage(filename)
-        }
-        if (output == null) {
-            output = tryExternalFilesDir(context, filename)
-        }
-        if (output == null) {
-            output = tryInternalFilesDir(context, filename)
-        }
-        return output
-    }
-
     private fun tryMediaStoreDownloads(context: Context, filename: String): CrashOutput? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        return runCatching {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, filename)
-                put(MediaStore.Downloads.RELATIVE_PATH, "Download/Kuroha")
-                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-            }
-            val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            uri?.let { UriOutput(it) }
-        }.getOrNull()
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, filename)
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download/Kuroha")
+            put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+        }
+        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        return uri?.let { UriOutput(it) }
     }
 
     private fun tryLegacyExternalStorage(filename: String): CrashOutput? {
         if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return null
-        return runCatching {
-            val root = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            val crashDir = File(root, "Kuroha")
-            crashDir.mkdirs()
-            FileOutput(File(crashDir, filename))
-        }.getOrNull()
+        val root = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val crashDir = File(root, "Kuroha")
+        crashDir.mkdirs()
+        return FileOutput(File(crashDir, filename))
     }
 
     private fun tryExternalFilesDir(context: Context, filename: String): CrashOutput? {
-        return runCatching {
-            val root = context.getExternalFilesDir(null) ?: return@runCatching null
-            val crashDir = File(root, CRASH_DIR_NAME)
-            crashDir.mkdirs()
-            FileOutput(File(crashDir, filename))
-        }.getOrNull()
+        val root = context.getExternalFilesDir(null) ?: return null
+        val crashDir = File(root, CRASH_DIR_NAME)
+        crashDir.mkdirs()
+        return FileOutput(File(crashDir, filename))
     }
 
     private fun tryInternalFilesDir(context: Context, filename: String): CrashOutput? {
-        return runCatching {
-            val root = context.filesDir
-            val crashDir = File(root, CRASH_DIR_NAME)
-            crashDir.mkdirs()
-            FileOutput(File(crashDir, filename))
-        }.getOrNull()
+        val root = context.filesDir
+        val crashDir = File(root, CRASH_DIR_NAME)
+        crashDir.mkdirs()
+        return FileOutput(File(crashDir, filename))
     }
 }
