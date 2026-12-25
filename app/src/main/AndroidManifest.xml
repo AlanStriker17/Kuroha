@@ -1390,7 +1390,7 @@
 				<action android:name="android.intent.action.VIEW" />
 				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.BROWSABLE" />
-				<data android:scheme="kuroha.xrnix.app" />
+				<data android:scheme="kuroha.kuro.app" />
 			</intent-filter>
 
 			<intent-filter>

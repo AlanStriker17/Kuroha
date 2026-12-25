@@ -7,7 +7,7 @@ package org.koitharu.kotatsu.core.logs
  * an app bug but used to fill most of the log (graphics driver, framework info, known-harmless warnings).
  *
  * @param processTag the tag ART logs this process's runtime messages under: the last 15 characters of
- * the process name (e.g. "kuroha.xrnix.app").
+ * the process name (e.g. "kuroha.kuro.app").
  */
 internal class LogcatLineFilter(private val processTag: String) {
 
