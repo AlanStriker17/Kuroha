@@ -42,17 +42,24 @@ class ChapterMigrationMatcher {
     }
 
     private fun pickBest(old: MangaChapter, tied: List<MangaChapter>): MangaChapter {
-        return tied.minBy {
-            val scanlatorScore = if (it.scanlator == old.scanlator) 0 else 1
-            val dateDistance = abs(it.uploadDate - old.uploadDate)
-            scanlatorScore to dateDistance
-        }
+        return tied.minWithOrNull(
+            compareBy<MangaChapter>(
+                { if (it.scanlator == old.scanlator) 0 else 1 },
+                { abs(it.uploadDate - old.uploadDate) },
+            )
+        )!!
     }
 
     private fun normalizeTitle(title: String?): String {
         var s = title?.lowercase() ?: return ""
         s = s.replace(Regex("\\bchapter\\b"), "")
         s = s.replace(Regex("\\bch\\b"), "")
-        return s.replace(Regex("[^a-z0-9]"), "")
+        val sb = StringBuilder()
+        for ((i, c) in s.withIndex()) {
+            val keep = c.isLetterOrDigit() ||
+                (c == '.' && i > 0 && i < s.lastIndex && s[i - 1].isDigit() && s[i + 1].isDigit())
+            sb.append(if (keep) c else ' ')
+        }
+        return sb.toString().replace(Regex("\\s+"), " ").trim()
     }
 }

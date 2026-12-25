@@ -106,4 +106,21 @@ class ChapterMigrationMatcherTest {
 		)
 		assertNull(matcher.match(old, candidates, oldCount = 2))
 	}
+
+	@Test
+	fun dotBetweenDigitsIsPreserved() {
+		val old = chapter(id = 1, number = 0f, title = "Chapter 5.5", scanlator = "A")
+		val candidates = listOf(
+			chapter(id = 10, number = 0f, title = "Chapter 55", scanlator = "A"),
+			chapter(id = 11, number = 0f, title = "Chapter 5.5", scanlator = "B"),
+		)
+		assertEquals(11L, matcher.match(old, candidates, oldCount = 2)?.id)
+	}
+
+	@Test
+	fun japaneseTitleMatchesItself() {
+		val old = chapter(id = 1, number = 0f, title = "漫画 第1話", scanlator = "A")
+		val candidates = listOf(chapter(id = 10, number = 0f, title = "漫画　第1話！", scanlator = "B"))
+		assertEquals(10L, matcher.match(old, candidates, oldCount = 2)?.id)
+	}
 }
