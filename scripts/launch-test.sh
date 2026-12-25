@@ -12,30 +12,79 @@ OUT_DIR="out"
 
 mkdir -p "$OUT_DIR"
 
-echo "==> Package: $APK"
-echo "==> Monitoring for ${SECONDS_LIMIT}s"
-
 # Get the application ID from the APK manifest.
 PKG=$(apkanalyzer manifest application-id "$APK" | tail -n 1 | tr -d '\r')
-echo "==> Package ID: $PKG"
+
+echo "==> Package: $PKG"
+echo "==> APK: $APK"
+echo "==> Monitoring for ${SECONDS_LIMIT}s"
 
 # Part 3: print manifest application class and verify Hilt dex package.
 echo "==> Part 3: manifest application class and Hilt dex check"
-APP_CLASS=$(apkanalyzer manifest print "$APK" 2>/dev/null | grep -oP '(?<=<application[^>]*android:name=")[^"]*"' | head -n 1 | tr -d '\r' || true)
+APP_CLASS=$(python3 - "$APK" <<'PY' || true
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+try:
+    manifest = subprocess.run(
+        ["apkanalyzer", "manifest", "print", sys.argv[1]],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    root = ET.fromstring(manifest)
+    android = "{http://schemas.android.com/apk/res/android}"
+    package = root.get("package", "")
+    application = root.find("application")
+    name = application.get(f"{android}name", "") if application is not None else ""
+    if not name:
+        print("")
+    elif name.startswith("."):
+        print(package + name)
+    else:
+        print(name)
+except Exception as exc:
+    print(f"manifest parse error: {exc}", file=sys.stderr)
+    print("")
+PY
+)
+APP_CLASS=$(printf '%s' "$APP_CLASS" | tr -d '\r')
 echo "==> Manifest application class: ${APP_CLASS:-<not found>}"
 
-HILT_CLASS="Hilt_$(basename "$APP_CLASS")"
-HILT_PRESENT=""
+HILT_CLASS=""
+HILT_FQN=""
+HILT_MATCH=""
 if [[ -n "$APP_CLASS" ]]; then
-    HILT_PRESENT=$(apkanalyzer dex packages "$APK" 2>/dev/null | grep -i "$HILT_CLASS" || true)
+    APP_PACKAGE="${APP_CLASS%.*}"
+    SIMPLE_CLASS="${APP_CLASS##*.}"
+    HILT_CLASS="Hilt_${SIMPLE_CLASS}"
+    HILT_FQN="${APP_PACKAGE}.${HILT_CLASS}"
 fi
-echo "==> Expected Hilt dex package: ${HILT_CLASS:-<unknown>}"
-echo "==> Hilt dex packages found: ${HILT_PRESENT:-<none>}"
 
-if [[ -z "$HILT_PRESENT" ]]; then
-    echo "==> FAIL: Hilt_<ApplicationClass> ($HILT_CLASS) not found in dex packages"
-    exit 1
+DEX_PACKAGES=$(apkanalyzer dex packages --defined-only "$APK" 2>/dev/null | tr -d '\r' || true)
+if [[ -n "$HILT_FQN" ]]; then
+    HILT_MATCH=$(printf '%s\n' "$DEX_PACKAGES" | awk -v expected="$HILT_FQN" '$1 == "C" && $NF == expected { print; exit }')
 fi
+if [[ -n "$HILT_MATCH" ]]; then
+    HILT_RESULT="PASS"
+else
+    HILT_RESULT="FAIL"
+fi
+
+echo "==> Expected Hilt dex class: ${HILT_FQN:-<unknown>}"
+echo "==> Hilt dex class: ${HILT_MATCH:-<none>}"
+echo "==> Hilt check: $HILT_RESULT"
+
+{
+    echo "package=$PKG"
+    echo "app_class=${APP_CLASS:-<not found>}"
+    echo "hilt_class=${HILT_CLASS:-<not found>}"
+    echo "hilt_fqn=${HILT_FQN:-<unknown>}"
+    echo "hilt_dex=${HILT_MATCH:-<none>}"
+    echo "hilt_result=$HILT_RESULT"
+    echo "duration_limit=${SECONDS_LIMIT}s"
+} > "$OUT_DIR/summary.txt"
 
 
 # Install the APK.
@@ -91,12 +140,19 @@ adb pull /sdcard/Download/Kuroha "$OUT_DIR/app-crash" 2>/dev/null || true
 {
     echo "package=$PKG"
     echo "app_class=${APP_CLASS:-<not found>}"
-    echo "hilt_class=$HILT_CLASS"
+    echo "hilt_class=${HILT_CLASS:-<not found>}"
+    echo "hilt_fqn=${HILT_FQN:-<unknown>}"
+    echo "hilt_dex=${HILT_MATCH:-<none>}"
+    echo "hilt_result=$HILT_RESULT"
     echo "duration_limit=${SECONDS_LIMIT}s"
-    if [[ -n "$FAIL_REASON" ]]; then
+    if [[ "$HILT_RESULT" != "PASS" || -n "$FAIL_REASON" ]]; then
         echo "result=FAIL"
-        echo "fail_time=${FAIL_TIME}s"
-        echo "fail_reason=$FAIL_REASON"
+        if [[ -n "${FAIL_TIME:-}" ]]; then
+            echo "fail_time=${FAIL_TIME}s"
+        else
+            echo "fail_time="
+        fi
+        echo "fail_reason=${FAIL_REASON:-hilt check failed}"
     else
         echo "result=PASS"
         echo "fail_time="
@@ -104,8 +160,26 @@ adb pull /sdcard/Download/Kuroha "$OUT_DIR/app-crash" 2>/dev/null || true
     fi
 } > "$OUT_DIR/summary.txt"
 
-if [[ -n "$FAIL_REASON" ]]; then
-    echo "==> FAIL at ${FAIL_TIME}s: $FAIL_REASON"
+echo "==> Summary:"
+cat "$OUT_DIR/summary.txt"
+
+if [[ "$HILT_RESULT" != "PASS" || -n "$FAIL_REASON" ]]; then
+    echo "==> FAIL: hilt=$HILT_RESULT launch=${FAIL_REASON:-passed}"
+    CRASH_FILE="$OUT_DIR/logcat-crash.txt"
+    if [[ ! -s "$CRASH_FILE" ]]; then
+        CRASH_FILE="$OUT_DIR/errors.txt"
+    fi
+    if [[ -s "$CRASH_FILE" ]]; then
+        FIRST_EXCEPTION=$(grep -m1 -E 'FATAL EXCEPTION|Exception' "$CRASH_FILE" || true)
+        CAUSED_BY=$(grep -E 'Caused by:' "$CRASH_FILE" || true)
+        echo "==> First exception: ${FIRST_EXCEPTION:-<not found>}"
+        if [[ -n "$CAUSED_BY" ]]; then
+            echo "==> Caused by lines:"
+            printf '%s\n' "$CAUSED_BY"
+        else
+            echo "==> Caused by lines: <none>"
+        fi
+    fi
     echo "==> logcat-crash.txt:"
     cat "$OUT_DIR/logcat-crash.txt" 2>/dev/null || true
     echo "==> Top 120 lines of errors.txt:"
