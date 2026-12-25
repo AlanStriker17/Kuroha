@@ -28,7 +28,7 @@ class CrashInstallerProvider : ContentProvider() {
 
     private fun writeStartedFile(context: Context) {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date())
-        val processName = context.processName ?: "unknown"
+        val processName = context.applicationContext.applicationInfo.processName ?: "unknown"
         val appClass = context.applicationContext::class.java.name
 
         val startedContent = StringBuilder()
@@ -61,7 +61,7 @@ class CrashInstallerProvider : ContentProvider() {
         }
     }
 
-    private fun writeErrorFile(context: Context, exception: Exception) {
+    private fun writeErrorFile(context: Context, exception: Throwable) {
         runCatching {
             val errorFile = File(context.filesDir, "crash-logger-error.txt")
             errorFile.parentFile.mkdirs()

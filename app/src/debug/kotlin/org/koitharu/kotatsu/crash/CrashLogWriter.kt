@@ -18,7 +18,7 @@ import java.util.Locale
 object CrashLogWriter {
 
     private const val FILENAME_PREFIX = "kuroha-crash-"
-    private const val STARTED_FILENAME_PREFIX = "kuroha-started-"
+    const val STARTED_FILENAME_PREFIX = "kuroha-started-"
     private const val FILENAME_SUFFIX = ".txt"
     private const val CRASH_DIR_NAME = "crash"
 
@@ -30,11 +30,11 @@ object CrashLogWriter {
         data class Failure(
             val failures: List<TargetFailure>
         ) : CrashStorageResult() {
-            data class TargetFailure(val target: String, val exception: Exception)
+            data class TargetFailure(val target: String, val exception: Throwable)
         }
     }
 
-    private sealed interface CrashOutput {
+    sealed interface CrashOutput {
         fun write(report: String, context: Context)
     }
 
