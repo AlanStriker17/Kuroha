@@ -198,7 +198,7 @@ constructor(
 			checkNotNull(newChapters[newBranch])
 				.let {
 					val oldChapter = oldChapters[index]
-					it.findByNumber(oldChapter.volume, oldChapter.number) ?: it.getOrNull(index) ?: it.last()
+					it.findByNumber(oldChapter, oldChapters.size) ?: it.getOrNull(index) ?: it.last()
 				}.id
 
 		return HistoryEntity(
@@ -215,14 +215,9 @@ constructor(
 	}
 
 	private fun List<MangaChapter>.findByNumber(
-		volume: Int,
-		number: Float,
-	): MangaChapter? =
-		if (number <= 0f) {
-			null
-		} else {
-			firstOrNull { it.volume == volume && it.number == number }
-		}
+		oldChapter: MangaChapter,
+		oldChapterCount: Int,
+	): MangaChapter? = ChapterMigrationMatcher().match(oldChapter, this, oldChapterCount)
 
 	private companion object {
 		const val TAG = "SourceReplacement"

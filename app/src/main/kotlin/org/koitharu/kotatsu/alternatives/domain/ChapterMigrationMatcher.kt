@@ -1,0 +1,58 @@
+package org.koitharu.kotatsu.alternatives.domain
+
+import kotlin.math.abs
+import org.koitharu.kotatsu.parsers.model.MangaChapter
+
+/**
+ * Picks the replacement chapter for a migrated manga on a single branch.
+ *
+ * Resolution order:
+ *  1. exact volume + number
+ *  2. normalized title (lowercase, punctuation and "chapter"/"ch" tokens removed)
+ *  3. one-shot: one chapter on each side
+ *  4. when several candidates tie, prefer matching scanlator, then closest upload date
+ *  5. null when nothing matches
+ *
+ * Pure Kotlin: no Android dependencies.
+ */
+class ChapterMigrationMatcher {
+
+    fun match(old: MangaChapter, candidates: List<MangaChapter>, oldCount: Int): MangaChapter? {
+        if (candidates.isEmpty()) return null
+
+        // 1. exact volume + number
+        if (old.number > 0f) {
+            val exact = candidates.filter { it.volume == old.volume && it.number == old.number }
+            if (exact.isNotEmpty()) return pickBest(old, exact)
+        }
+
+        // 2. normalized title
+        val oldNorm = normalizeTitle(old.title)
+        if (oldNorm.isNotBlank()) {
+            val byTitle = candidates.filter { normalizeTitle(it.title) == oldNorm }
+            if (byTitle.isNotEmpty()) return pickBest(old, byTitle)
+        }
+
+        // 3. one-shot: one chapter on each side
+        if (oldCount == 1 && candidates.size == 1) {
+            return candidates.first()
+        }
+
+        return null
+    }
+
+    private fun pickBest(old: MangaChapter, tied: List<MangaChapter>): MangaChapter {
+        return tied.minBy {
+            val scanlatorScore = if (it.scanlator == old.scanlator) 0 else 1
+            val dateDistance = abs(it.uploadDate - old.uploadDate)
+            scanlatorScore to dateDistance
+        }
+    }
+
+    private fun normalizeTitle(title: String?): String {
+        var s = title?.lowercase() ?: return ""
+        s = s.replace(Regex("\\bchapter\\b"), "")
+        s = s.replace(Regex("\\bch\\b"), "")
+        return s.replace(Regex("[^a-z0-9]"), "")
+    }
+}
