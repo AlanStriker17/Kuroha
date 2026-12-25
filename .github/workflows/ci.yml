@@ -88,3 +88,34 @@ jobs:
         with:
           name: launch-test-logs
           path: out/
+
+  historical-launch-test:
+    name: Historical launch test (run 49323182294)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download historical APK
+        run: gh run download 49323182294 -n debug-apk -D /tmp/histapk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: KVM permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name=kvm
+      - name: Launch test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/launch-test.sh /tmp/histapk/*.apk 30
+      - name: Upload launch test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-launch-test-logs
+          path: out/
