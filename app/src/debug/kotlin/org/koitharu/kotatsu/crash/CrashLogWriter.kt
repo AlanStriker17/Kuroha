@@ -68,8 +68,9 @@ object CrashLogWriter {
             context.applicationContext.packageManager
                 .getPackageInfo(context.applicationContext.packageName, 0)
                 .applicationInfo
-                .loadLabel(context.applicationContext.packageManager)
-                .toString()
+                ?.loadLabel(context.applicationContext.packageManager)
+                ?.toString()
+                ?: context.applicationContext.packageName
         } catch (e: Exception) {
             context.applicationContext.packageName
         }
@@ -97,10 +98,17 @@ object CrashLogWriter {
             SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) +
             FILENAME_SUFFIX
 
-        return tryMediaStoreDownloads(context, filename) ?::
-            tryLegacyExternalStorage(filename) ?::
-            tryExternalFilesDir(context, filename) ?::
-            tryInternalFilesDir(context, filename)
+        var output = tryMediaStoreDownloads(context, filename)
+        if (output == null) {
+            output = tryLegacyExternalStorage(filename)
+        }
+        if (output == null) {
+            output = tryExternalFilesDir(context, filename)
+        }
+        if (output == null) {
+            output = tryInternalFilesDir(context, filename)
+        }
+        return output
     }
 
     private fun tryMediaStoreDownloads(context: Context, filename: String): CrashOutput? {
