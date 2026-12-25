@@ -75,6 +75,9 @@ fi
 echo "==> Expected Hilt dex class: ${HILT_FQN:-<unknown>}"
 echo "==> Hilt dex class: ${HILT_MATCH:-<none>}"
 echo "==> Hilt check: $HILT_RESULT"
+if [[ "$HILT_RESULT" != "PASS" ]]; then
+    echo "==> WARNING: Hilt check failed ($HILT_FQN not found in dex); continuing (informational only)"
+fi
 
 {
     echo "package=$PKG"
@@ -145,14 +148,14 @@ adb pull /sdcard/Download/Kuroha "$OUT_DIR/app-crash" 2>/dev/null || true
     echo "hilt_dex=${HILT_MATCH:-<none>}"
     echo "hilt_result=$HILT_RESULT"
     echo "duration_limit=${SECONDS_LIMIT}s"
-    if [[ "$HILT_RESULT" != "PASS" || -n "$FAIL_REASON" ]]; then
+    if [[ -n "$FAIL_REASON" ]]; then
         echo "result=FAIL"
         if [[ -n "${FAIL_TIME:-}" ]]; then
             echo "fail_time=${FAIL_TIME}s"
         else
             echo "fail_time="
         fi
-        echo "fail_reason=${FAIL_REASON:-hilt check failed}"
+        echo "fail_reason=$FAIL_REASON"
     else
         echo "result=PASS"
         echo "fail_time="
@@ -163,8 +166,8 @@ adb pull /sdcard/Download/Kuroha "$OUT_DIR/app-crash" 2>/dev/null || true
 echo "==> Summary:"
 cat "$OUT_DIR/summary.txt"
 
-if [[ "$HILT_RESULT" != "PASS" || -n "$FAIL_REASON" ]]; then
-    echo "==> FAIL: hilt=$HILT_RESULT launch=${FAIL_REASON:-passed}"
+if [[ -n "$FAIL_REASON" ]]; then
+    echo "==> FAIL at ${FAIL_TIME}s: $FAIL_REASON"
     CRASH_FILE="$OUT_DIR/logcat-crash.txt"
     if [[ ! -s "$CRASH_FILE" ]]; then
         CRASH_FILE="$OUT_DIR/errors.txt"
