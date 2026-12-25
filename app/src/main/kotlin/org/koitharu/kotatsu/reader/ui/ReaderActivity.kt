@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -610,9 +611,15 @@ class ReaderActivity :
 
     private fun onUiStateChanged(pair: Pair<ReaderUiState?, ReaderUiState?>) {
         val (previous: ReaderUiState?, uiState: ReaderUiState?) = pair
+        Log.d(
+            "ReaderSubtitleTest",
+            "uiState emitted at ${System.currentTimeMillis()}, chapterChanged: ${previous?.chapter?.id != uiState?.chapter?.id}"
+        )
         val titleText = uiState?.mangaName ?: getString(R.string.loading_)
         title = titleText
-        viewBinding.textViewReaderTitle?.text = titleText
+        if (false) {
+            viewBinding.textViewReaderTitle?.text = titleText
+        }
         viewBinding.infoBar.update(uiState)
         if (uiState == null) {
             supportActionBar?.subtitle = null
@@ -629,8 +636,10 @@ class ReaderActivity :
             uiState.incognito -> getString(R.string.incognito_mode)
             else -> chapterTitle
         }
-        supportActionBar?.subtitle = subtitleText
-        viewBinding.textViewReaderSubtitle?.textAndVisible = subtitleText
+        if (false) {
+            supportActionBar?.subtitle = subtitleText
+            viewBinding.textViewReaderSubtitle?.textAndVisible = subtitleText
+        }
         if (
             false &&
             settings.isReaderChapterToastEnabled &&
