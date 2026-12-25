@@ -21,12 +21,15 @@ echo "==> Package ID: $PKG"
 
 # Part 3: print manifest application class and verify Hilt dex package.
 echo "==> Part 3: manifest application class and Hilt dex check"
-APP_CLASS=$(apkanalyzer manifest print "$APK" 2>/dev/null | grep -i "android:name" | grep -i "application" | head -n 1 | sed 's/.*android:name="//' | sed 's/".*//' | tr -d '\r' || true)
+APP_CLASS=$(apkanalyzer manifest print "$APK" 2>/dev/null | grep -oP '(?<=<application[^>]*android:name=")[^"]*"' | head -n 1 | tr -d '\r' || true)
 echo "==> Manifest application class: ${APP_CLASS:-<not found>}"
 
 HILT_CLASS="Hilt_$(basename "$APP_CLASS")"
-HILT_PRESENT=$(apkanalyzer dex packages "$APK" 2>/dev/null | grep -i "$HILT_CLASS" || true)
-echo "==> Expected Hilt dex package: $HILT_CLASS"
+HILT_PRESENT=""
+if [[ -n "$APP_CLASS" ]]; then
+    HILT_PRESENT=$(apkanalyzer dex packages "$APK" 2>/dev/null | grep -i "$HILT_CLASS" || true)
+fi
+echo "==> Expected Hilt dex package: ${HILT_CLASS:-<unknown>}"
 echo "==> Hilt dex packages found: ${HILT_PRESENT:-<none>}"
 
 if [[ -z "$HILT_PRESENT" ]]; then
