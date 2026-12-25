@@ -1,10 +1,12 @@
 package org.koitharu.kotatsu.crash
 
+import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
@@ -28,7 +30,13 @@ class CrashInstallerProvider : ContentProvider() {
 
     private fun writeStartedFile(context: Context) {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date())
-        val processName = context.applicationContext.applicationInfo.processName ?: "unknown"
+        val processName = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                Application.getProcessName()
+            } else {
+                File("/proc/self/cmdline").readText().trim('\u0000', ' ')
+            }
+        }.getOrNull() ?: "unknown"
         val appClass = context.applicationContext::class.java.name
 
         val startedContent = StringBuilder()
