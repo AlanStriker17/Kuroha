@@ -19,6 +19,22 @@ echo "==> Monitoring for ${SECONDS_LIMIT}s"
 PKG=$(apkanalyzer manifest application-id "$APK" | tail -n 1 | tr -d '\r')
 echo "==> Package ID: $PKG"
 
+# Part 3: print manifest application class and verify Hilt dex package.
+echo "==> Part 3: manifest application class and Hilt dex check"
+APP_CLASS=$(apkanalyzer manifest print "$APK" 2>/dev/null | grep -i "android:name" | grep -i "application" | head -n 1 | sed 's/.*android:name="//' | sed 's/".*//' | tr -d '\r' || true)
+echo "==> Manifest application class: ${APP_CLASS:-<not found>}"
+
+HILT_CLASS="Hilt_$(basename "$APP_CLASS")"
+HILT_PRESENT=$(apkanalyzer dex packages "$APK" 2>/dev/null | grep -i "$HILT_CLASS" || true)
+echo "==> Expected Hilt dex package: $HILT_CLASS"
+echo "==> Hilt dex packages found: ${HILT_PRESENT:-<none>}"
+
+if [[ -z "$HILT_PRESENT" ]]; then
+    echo "==> FAIL: Hilt_<ApplicationClass> ($HILT_CLASS) not found in dex packages"
+    exit 1
+fi
+
+
 # Install the APK.
 adb install -r "$APK"
 
@@ -71,6 +87,8 @@ adb pull /sdcard/Download/Kuroha "$OUT_DIR/app-crash" 2>/dev/null || true
 # Write summary.
 {
     echo "package=$PKG"
+    echo "app_class=${APP_CLASS:-<not found>}"
+    echo "hilt_class=$HILT_CLASS"
     echo "duration_limit=${SECONDS_LIMIT}s"
     if [[ -n "$FAIL_REASON" ]]; then
         echo "result=FAIL"
