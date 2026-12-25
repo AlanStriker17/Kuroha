@@ -3,8 +3,8 @@ package org.koitharu.kotatsu.alternatives.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.koitharu.kotatsu.core.model.TestMangaSource
 import org.koitharu.kotatsu.parsers.model.MangaChapter
-import org.koitharu.kotatsu.parsers.model.MangaSource
 
 class ChapterMigrationMatcherTest {
 
@@ -24,7 +24,7 @@ class ChapterMigrationMatcherTest {
 		scanlator = scanlator,
 		uploadDate = uploadDate,
 		branch = scanlator,
-		source = MangaSource("src"),
+		source = TestMangaSource,
 	)
 
 	private val matcher = ChapterMigrationMatcher()
