@@ -141,6 +141,18 @@ class MihonExtensionLoader @Inject constructor(
 			if (expectedPackageName != null && pkgInfo.packageName != expectedPackageName) return false
 			if (!isPackageAnExtensionStatic(pkgInfo)) return false
 
+			val targetDir = getPrivateExtensionDir(context)
+			val target = File(targetDir, "${pkgInfo.packageName}.$PRIVATE_EXTENSION_EXT")
+			val staged = File(targetDir, "${pkgInfo.packageName}.new")
+			val backup = File(targetDir, "${pkgInfo.packageName}.bak")
+			if (!target.exists() && backup.exists() && !backup.renameTo(target)) {
+				Log.e(TAG, "Failed to restore the previous private extension.")
+				return false
+			}
+			val currentPkgInfo = if (target.exists()) {
+				pkgManager.getPackageArchiveInfo(target.absolutePath, flags)
+			} else null
+
 			val newSignatures = getSignatures(pkgInfo)
 			if (newSignatures.isEmpty()) {
 				Log.e(TAG, "Extension to be installed is not signed.")
@@ -157,15 +169,6 @@ class MihonExtensionLoader @Inject constructor(
 			}
 			ExtensionSignatureResult.Match -> { }
 		}
-			val currentPkgInfo = if (target.exists()) {
-				pkgManager.getPackageArchiveInfo(target.absolutePath, flags)
-			} else null
-
-			val newSignatures = getSignatures(pkgInfo)
-			if (newSignatures.isEmpty()) {
-				Log.e(TAG, "Extension to be installed is not signed.")
-				return false
-			}
 			if (currentPkgInfo != null && !replaceExistingProvider) {
 				if (PackageInfoCompat.getLongVersionCode(pkgInfo) < PackageInfoCompat.getLongVersionCode(currentPkgInfo)) {
 					Log.e(TAG, "Installed private extension version is higher. Downgrading is not allowed.")
