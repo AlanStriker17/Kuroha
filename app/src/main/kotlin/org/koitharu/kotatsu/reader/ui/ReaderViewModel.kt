@@ -362,6 +362,7 @@ class ReaderViewModel @Inject constructor(
             val newState = ReaderState(id, page, 0)
             publishPages(newState)
             saveCurrentState(newState)
+            markChapterRead(id)
         }
     }
 
@@ -390,6 +391,23 @@ class ReaderViewModel @Inject constructor(
             )
             publishPages(newState)
             saveCurrentState(newState)
+            markChapterRead(newChapterId)
+        }
+    }
+
+    /**
+     * Marks the chapters up to and including [chapterId] as read for the current manga.
+     * Runs off the main thread and never throws into the reader: a tracking write failure
+     * must not interrupt reading.
+     */
+    private suspend fun markChapterRead(currentChapterId: Long) {
+        val mangaId = mangaDetails.value?.id ?: return
+        val chapterIndex = mangaDetails.value?.allChapters?.indexOfFirst { it.id == currentChapterId } ?: -1
+        if (chapterIndex < 0) return
+        try {
+            trackingRepository.markChaptersReadUpTo(mangaId, chapterIndex)
+        } catch (e: Exception) {
+            // A tracking write failure must never interrupt reading.
         }
     }
 

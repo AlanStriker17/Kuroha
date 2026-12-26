@@ -1,0 +1,206 @@
+package org.koitharu.kotatsu.tracker.domain
+
+import android.content.Context
+import android.net.ConnectivityManager
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.koitharu.kotatsu.core.cache.MemoryContentCache
+import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.os.NetworkState
+import org.koitharu.kotatsu.core.parser.MangaLoaderContext
+import org.koitharu.kotatsu.core.parser.MangaRepository
+import org.koitharu.kotatsu.core.parser.MirrorSwitcher
+import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.details.domain.ProgressUpdateUseCase
+import org.koitharu.kotatsu.local.data.LocalMangaRepository
+import org.koitharu.kotatsu.local.data.LocalStorageManager
+import org.koitharu.kotatsu.local.data.index.LocalMangaIndex
+import org.koitharu.kotatsu.local.domain.MangaLock
+import org.koitharu.kotatsu.local.domain.model.LocalManga
+import org.koitharu.kotatsu.mihon.MihonExtensionManager
+import org.koitharu.kotatsu.novel.addon.NovelAddonManager
+import org.koitharu.kotatsu.tracker.data.TrackEntity
+import org.koitharu.kotatsu.tracker.data.TrackLogEntity
+import org.koitharu.kotatsu.tracker.domain.TrackingRepository
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlinx.coroutines.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+class TrackingRepositoryTest {
+
+	private lateinit var context: Context
+	private lateinit var db: MangaDatabase
+	private lateinit var repo: TrackingRepository
+
+	@Before
+	fun setUp() {
+		context = ApplicationProvider.getApplicationContext<Context>()
+		db = Room.inMemoryDatabaseBuilder(context, MangaDatabase::class.java).build()
+		repo = buildRepository(db, context)
+	}
+
+	@After
+	fun tearDown() {
+		db.close()
+	}
+
+	private fun buildRepository(db: MangaDatabase, context: Context): TrackingRepository {
+		val settings = AppSettings(context)
+		val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+		val networkState = NetworkState(connectivityManager, settings)
+		val localMangaRepository = LocalMangaRepository(
+			null as LocalStorageManager,
+			null as LocalMangaIndex,
+			MutableSharedFlow<LocalManga?>(),
+			settings,
+			null as MangaLock,
+		)
+		val factory = MangaRepository.Factory(
+			context,
+			localMangaRepository,
+			null as MangaLoaderContext,
+			null as MemoryContentCache,
+			null as MirrorSwitcher,
+			null as MihonExtensionManager,
+			null as NovelAddonManager,
+		)
+		val progressUpdateUseCase = ProgressUpdateUseCase(factory, db, localMangaRepository, networkState)
+		return TrackingRepository(db, settings, progressUpdateUseCase, context, factory)
+	}
+
+	private fun track(mangaId: Long, newChapters: Int): TrackEntity =
+		TrackEntity(
+			mangaId = mangaId,
+			lastChapterId = 1L,
+			newChapters = newChapters,
+			lastCheckTime = 0,
+			lastChapterDate = 0,
+			lastResult = TrackEntity.RESULT_NONE,
+			lastError = null,
+		)
+
+	private fun log(mangaId: Long, chapters: String, unread: Boolean): TrackLogEntity =
+		TrackLogEntity(
+			mangaId = mangaId,
+			chapters = chapters,
+			chapterIds = "",
+			createdAt = TimeUnit.DAYS.toMillis(1),
+			isUnread = unread,
+		)
+
+	@Test
+	fun `markMangaRead clears the counter and marks all unread logs for that manga read`() = runBlocking {
+		val other = 42L
+		db.getTracksDao().upsert(track(100L, 5))
+		db.getTracksDao().upsert(track(other, 3))
+		db.getTrackLogsDao().insert(log(100L, "A\nB", true))
+		db.getTrackLogsDao().insert(log(100L, "C", true))
+		db.getTrackLogsDao().insert(log(100L, "D", false))
+		db.getTrackLogsDao().insert(log(other, "E", true))
+
+		repo.markMangaRead(100L)
+
+		assertEquals(0, db.getTracksDao().findNewChapters(100L))
+		assertEquals(3, db.getTracksDao().findNewChapters(other))
+		assertTrue(db.getTrackLogsDao().findUnreadByManga(100L).isEmpty())
+		assertEquals(1, db.getTrackLogsDao().findUnreadByManga(other).size)
+	}
+
+	@Test
+	fun `clearUpdates clears counters and track logs for the given ids`() = runBlocking {
+		db.getTracksDao().upsert(track(100L, 3))
+		db.getTracksDao().upsert(track(200L, 2))
+		db.getTrackLogsDao().insert(log(100L, "A", true))
+		db.getTrackLogsDao().insert(log(200L, "B", true))
+		db.getTrackLogsDao().insert(log(200L, "C", true))
+
+		repo.clearUpdates(listOf(100L, 200L))
+
+		assertEquals(0, db.getTracksDao().findNewChapters(100L))
+		assertEquals(0, db.getTracksDao().findNewChapters(200L))
+		assertTrue(db.getTrackLogsDao().findUnreadByManga(100L).isEmpty())
+		assertTrue(db.getTrackLogsDao().findUnreadByManga(200L).isEmpty())
+	}
+
+	@Test
+	fun `clearUpdates on empty ids is a no-op`() = runBlocking {
+		db.getTracksDao().upsert(track(100L, 3))
+		db.getTrackLogsDao().insert(log(100L, "A", true))
+
+		repo.clearUpdates(emptyList())
+
+		assertEquals(3, db.getTracksDao().findNewChapters(100L))
+		assertEquals(1, db.getTrackLogsDao().findUnreadByManga(100L).size)
+	}
+
+	@Test
+	fun `markLogReadConsumingChapters decrements the counter and marks the log read`() = runBlocking {
+		db.getTracksDao().upsert(track(100L, 5))
+		val logId = db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
+
+		repo.markLogReadConsumingChapters(logId)
+
+		val entity = db.getTrackLogsDao().find(logId)
+		assertFalse(entity?.isUnread ?: true)
+		assertEquals(2, db.getTracksDao().findNewChapters(100L))
+	}
+
+	@Test
+	fun `markLogReadConsumingChapters floors the counter at zero`() = runBlocking {
+		db.getTracksDao().upsert(track(100L, 1))
+		val logId = db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
+
+		repo.markLogReadConsumingChapters(logId)
+
+		assertEquals(0, db.getTracksDao().findNewChapters(100L))
+		val entity = db.getTrackLogsDao().find(logId)
+		assertFalse(entity?.isUnread ?: true)
+	}
+
+	@Test
+	fun `markChaptersReadUpTo decrements by chapters up to and including the read chapter`() = runBlocking {
+		db.getTracksDao().upsert(track(100L, 10))
+		db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
+
+		// zero-based index 2 => chapters 0,1,2 read => 3 chapters consumed
+		repo.markChaptersReadUpTo(100L, 2)
+
+		assertEquals(7, db.getTracksDao().findNewChapters(100L))
+		assertTrue(db.getTrackLogsDao().findUnreadByManga(100L).isEmpty())
+	}
+
+	@Test
+	fun `markChaptersReadUpTo floors the counter at zero`() = runBlocking {
+		db.getTracksDao().upsert(track(100L, 1))
+		db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
+
+		// index 5 => 6 chapters consumed > 1 available => floor at 0
+		repo.markChaptersReadUpTo(100L, 5)
+
+		assertEquals(0, db.getTracksDao().findNewChapters(100L))
+		assertTrue(db.getTrackLogsDao().findUnreadByManga(100L).isEmpty())
+	}
+
+	@Test
+	fun `markChaptersReadUpTo with unknown chapter index leaves counters untouched`() = runBlocking {
+		db.getTracksDao().upsert(track(100L, 10))
+		db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
+
+		repo.markChaptersReadUpTo(100L, -1)
+
+		assertEquals(10, db.getTracksDao().findNewChapters(100L))
+		assertEquals(1, db.getTrackLogsDao().findUnreadByManga(100L).size)
+	}
+
+}

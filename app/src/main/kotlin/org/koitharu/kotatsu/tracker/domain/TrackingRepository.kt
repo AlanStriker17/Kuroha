@@ -238,6 +238,41 @@ class TrackingRepository @Inject constructor(
 	suspend fun markAsRead(trackLogId: Long) = db.getTrackLogsDao().markAsRead(trackLogId)
 
 	/**
+	 * Marks a manga as read: clears its unread-chapter counter and all its unread feed logs,
+	 * atomically, in a single transaction. Used when a chapter is opened.
+	 */
+	suspend fun markMangaRead(mangaId: Long) = db.withTransaction {
+		db.getTracksDao().clearCounter(mangaId)
+		db.getTrackLogsDao().markAllAsRead(listOf(mangaId))
+	}
+
+	/**
+	 * Marks the chapters up to and including [chapterId] as read for [mangaId]: decrements
+	 * [tracks.chapters_new] by the chapter's one-based index (floored at 0) and marks the manga's
+	 * unread [track_logs] rows read, all in a single transaction. Used by the reader when the
+	 * chapter changes, so reading chapter N does not clear chapters N+1 onwards.
+	 */
+	suspend fun markChaptersReadUpTo(mangaId: Long, chapterIndexZeroBased: Int) = db.withTransaction {
+		val chaptersRead = chapterIndexZeroBased.coerceAtLeast(0) + 1
+		val current = db.getTracksDao().findNewChapters(mangaId)
+		db.getTracksDao().setCounter(mangaId, (current - chaptersRead).coerceAtLeast(0))
+		db.getTrackLogsDao().markAllAsRead(listOf(mangaId))
+	}
+
+	/**
+	 * Marks a single feed entry read and decrements the manga's unread-chapter counter by the
+	 * number of chapters in that entry (floored at 0), atomically, so the Updates counter stays
+	 * consistent with the Feed's unread state.
+	 */
+	suspend fun markLogReadConsumingChapters(trackLogId: Long) = db.withTransaction {
+		val log = db.getTrackLogsDao().find(trackLogId) ?: return@withTransaction
+		db.getTrackLogsDao().markAsRead(trackLogId)
+		val chapterCount = log.chapters.lineSequence().count { it.isNotBlank() }
+		val current = db.getTracksDao().findNewChapters(log.mangaId)
+		db.getTracksDao().setCounter(log.mangaId, (current - chapterCount).coerceAtLeast(0))
+	}
+
+	/**
 	 * Deletes a single feed entry and returns it, so the caller can offer to put it back.
 	 * Returns null if it was already gone.
 	 */
@@ -279,14 +314,13 @@ class TrackingRepository @Inject constructor(
 	}
 
 	suspend fun clearUpdates(ids: Collection<Long>) {
-		when {
-			ids.isEmpty() -> return
-			ids.size == 1 -> db.getTracksDao().clearCounter(ids.single())
-			else -> db.withTransaction {
-				for (id in ids) {
-					db.getTracksDao().clearCounter(id)
-				}
+		if (ids.isEmpty()) return
+		db.withTransaction {
+			val tracksDao = db.getTracksDao()
+			for (id in ids) {
+				tracksDao.clearCounter(id)
 			}
+			db.getTrackLogsDao().markAllAsRead(ids)
 		}
 	}
 
