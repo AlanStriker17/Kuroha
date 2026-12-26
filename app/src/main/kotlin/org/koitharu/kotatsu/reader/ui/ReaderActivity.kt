@@ -660,7 +660,9 @@ class ReaderActivity :
             viewBinding.actionsView.isPrevEnabled = uiState.hasPreviousChapter()
         }
 
-        flashOnPageChanged(previous, uiState)
+        if (uiState != null) {
+            flashOnPageChanged(previous, uiState)
+        }
     }
 
     private fun createEInkFlashView(): View {
