@@ -252,11 +252,14 @@ class TrackingRepository @Inject constructor(
 	 * unread [track_logs] rows read, all in a single transaction. Used by the reader when the
 	 * chapter changes, so reading chapter N does not clear chapters N+1 onwards.
 	 */
-	suspend fun markChaptersReadUpTo(mangaId: Long, chapterIndexZeroBased: Int) = db.withTransaction {
-		val chaptersRead = chapterIndexZeroBased.coerceAtLeast(0) + 1
-		val current = db.getTracksDao().findNewChapters(mangaId)
-		db.getTracksDao().setCounter(mangaId, (current - chaptersRead).coerceAtLeast(0))
-		db.getTrackLogsDao().markAllAsRead(listOf(mangaId))
+	suspend fun markChaptersReadUpTo(mangaId: Long, chapterIndexZeroBased: Int) {
+		if (chapterIndexZeroBased < 0) return
+		db.withTransaction {
+			val chaptersRead = chapterIndexZeroBased.coerceAtLeast(0) + 1
+			val current = db.getTracksDao().findNewChapters(mangaId)
+			db.getTracksDao().setCounter(mangaId, (current - chaptersRead).coerceAtLeast(0))
+			db.getTrackLogsDao().markAllAsRead(listOf(mangaId))
+		}
 	}
 
 	/**
