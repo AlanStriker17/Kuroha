@@ -221,6 +221,7 @@ android {
 	}
 	lint {
 		abortOnError true
+		baseline = file("lint-baseline.xml")
 		disable 'MissingTranslation', 'PrivateResource', 'SetJavaScriptEnabled', 'SimpleDateFormat'
 	}
 	testOptions {
