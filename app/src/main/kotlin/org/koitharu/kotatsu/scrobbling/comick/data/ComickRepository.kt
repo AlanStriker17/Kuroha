@@ -35,7 +35,7 @@ import javax.inject.Singleton
 import kotlin.math.roundToInt
 
 // Comick only accepts reverse-domain schemes without a host (`scheme:/path`) for native apps
-private const val REDIRECT_URI = "kuroha.xrnix.app:/comick-auth"
+private const val REDIRECT_URI = "kuroha.kuro.app:/comick-auth"
 private const val OAUTH_URL = "https://comick.dev/api/auth/oauth2"
 private const val API_URL = "https://api.comick.dev/integrations/v1"
 private const val LIBRARY_WRITE_SCOPE = "library:write"
