@@ -610,46 +610,57 @@ class ReaderActivity :
 
     private fun onUiStateChanged(pair: Pair<ReaderUiState?, ReaderUiState?>) {
         val (previous: ReaderUiState?, uiState: ReaderUiState?) = pair
-        val titleText = uiState?.mangaName ?: getString(R.string.loading_)
-        title = titleText
-        viewBinding.textViewReaderTitle?.text = titleText
+        val chapterChanged = previous == null ||
+            previous!!.chapter.id != uiState?.chapter?.id ||
+            previous!!.mangaName != uiState?.mangaName ||
+            previous!!.incognito != uiState?.incognito
+
+        if (chapterChanged) {
+            if (uiState == null) {
+                supportActionBar?.subtitle = null
+                viewBinding.textViewReaderSubtitle?.isVisible = false
+            } else {
+                val titleText = uiState.mangaName ?: getString(R.string.loading_)
+                title = titleText
+                viewBinding.textViewReaderTitle?.text = titleText
+
+                val chapterTitle = uiState.getChapterTitle(resources)
+                val subtitleText = when {
+                    uiState.incognito -> getString(R.string.incognito_mode)
+                    else -> chapterTitle
+                }
+                supportActionBar?.subtitle = subtitleText
+                viewBinding.textViewReaderSubtitle?.textAndVisible = subtitleText
+
+                if (
+                    settings.isReaderChapterToastEnabled &&
+                    chapterTitle != previous?.getChapterTitle(resources) &&
+                    chapterTitle.isNotEmpty()
+                ) {
+                    viewBinding.toastView.showTemporary(chapterTitle, TOAST_DURATION)
+                }
+            }
+        }
+
         viewBinding.infoBar.update(uiState)
+
         if (uiState == null) {
-            supportActionBar?.subtitle = null
-            viewBinding.textViewReaderSubtitle?.isVisible = false
             viewBinding.actionsView.setSliderValue(0, 1)
             viewBinding.actionsView.isSliderEnabled = false
             viewBinding.actionsView.isScrubPreviewEnabled = false
-            return
-        }
-        viewBinding.actionsView.isScrubPreviewEnabled = uiState.isSliderAvailable() &&
-            getPageAt(uiState.currentPage) != null
-        val chapterTitle = uiState.getChapterTitle(resources)
-        val subtitleText = when {
-            uiState.incognito -> getString(R.string.incognito_mode)
-            else -> chapterTitle
-        }
-        supportActionBar?.subtitle = subtitleText
-        viewBinding.textViewReaderSubtitle?.textAndVisible = subtitleText
-        if (
-            settings.isReaderChapterToastEnabled &&
-            chapterTitle != previous?.getChapterTitle(resources) &&
-            chapterTitle.isNotEmpty()
-        ) {
-            viewBinding.toastView.showTemporary(chapterTitle, TOAST_DURATION)
-        }
-        flashOnPageChanged(previous, uiState)
-        if (uiState.isSliderAvailable()) {
+        } else {
+            viewBinding.actionsView.isScrubPreviewEnabled = uiState.isSliderAvailable() &&
+                getPageAt(uiState.currentPage) != null
             viewBinding.actionsView.setSliderValue(
                 value = uiState.currentPage,
                 max = uiState.totalPages - 1,
             )
-        } else {
-            viewBinding.actionsView.setSliderValue(0, 1)
+            viewBinding.actionsView.isSliderEnabled = uiState.isSliderAvailable()
+            viewBinding.actionsView.isNextEnabled = uiState.hasNextChapter()
+            viewBinding.actionsView.isPrevEnabled = uiState.hasPreviousChapter()
         }
-        viewBinding.actionsView.isSliderEnabled = uiState.isSliderAvailable()
-        viewBinding.actionsView.isNextEnabled = uiState.hasNextChapter()
-        viewBinding.actionsView.isPrevEnabled = uiState.hasPreviousChapter()
+
+        flashOnPageChanged(previous, uiState)
     }
 
     private fun createEInkFlashView(): View {
