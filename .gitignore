@@ -34,4 +34,5 @@
 /app-debug.apk
 *.jks
 *.keystore
+*.b64
 keystore.properties
