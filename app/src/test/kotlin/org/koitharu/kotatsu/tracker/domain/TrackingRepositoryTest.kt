@@ -14,7 +14,6 @@ import org.junit.runner.RunWith
 import org.koitharu.kotatsu.core.cache.MemoryContentCache
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.os.NetworkState
-import org.koitharu.kotatsu.core.parser.MangaLoaderContext
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.core.parser.MirrorSwitcher
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -26,12 +25,14 @@ import org.koitharu.kotatsu.local.domain.MangaLock
 import org.koitharu.kotatsu.local.domain.model.LocalManga
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.novel.addon.NovelAddonManager
+import org.koitharu.kotatsu.parsers.MangaLoaderContext
+import org.koitharu.kotatsu.core.parser.bundle.ParsersUpdater
 import org.koitharu.kotatsu.tracker.data.TrackEntity
 import org.koitharu.kotatsu.tracker.data.TrackLogEntity
 import org.koitharu.kotatsu.tracker.domain.TrackingRepository
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlinx.coroutines.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 
@@ -72,6 +73,7 @@ class TrackingRepositoryTest {
 			null as MangaLoaderContext,
 			null as MemoryContentCache,
 			null as MirrorSwitcher,
+			null as ParsersUpdater,
 			null as MihonExtensionManager,
 			null as NovelAddonManager,
 		)
