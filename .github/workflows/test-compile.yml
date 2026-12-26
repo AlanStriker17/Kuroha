@@ -1,0 +1,83 @@
+name: Test compile (debug)
+
+on:
+  push:
+    branches:
+      - test/upstream-compile
+  workflow_dispatch:
+
+jobs:
+  test-compile:
+    name: Test compile debug APK, lint, unit tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Rust toolchain for Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Install cargo-ndk
+        run: command -v cargo-ndk >/dev/null 2>&1 || cargo install cargo-ndk --locked
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Build Rust parser JNI library (arm64-v8a & armeabi-v7a)
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$ANDROID_NDK_LATEST_HOME}}"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          export NDK_SYSROOT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          export BORING_BSSL_RUST_CPPLIB="c++_shared"
+          export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--sysroot=$NDK_SYSROOT -I$NDK_SYSROOT/usr/include -I$NDK_SYSROOT/usr/include/aarch64-linux-android"
+          export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--sysroot=$NDK_SYSROOT -I$NDK_SYSROOT/usr/include -I$NDK_SYSROOT/usr/include/arm-linux-androideabi"
+          echo "Using ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          cd rust
+          cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -o ../app/src/main/jniLibs build --release -p kuroha-jni
+          cp "$NDK_SYSROOT/usr/lib/aarch64-linux-android/libc++_shared.so" ../app/src/main/jniLibs/arm64-v8a/
+          cp "$NDK_SYSROOT/usr/lib/arm-linux-androideabi/libc++_shared.so" ../app/src/main/jniLibs/armeabi-v7a/
+          ls -lh ../app/src/main/jniLibs/*/*.so
+
+      - name: Make Gradle script executable
+        run: chmod +x ./gradlew
+
+      - name: Assemble debug APK, lint, unit tests
+        run: ./gradlew :app:assembleDebug :app:lintDebug testDebugUnitTest --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuroha-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload lint report
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload unit test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 7
+          if-no-files-found: error
