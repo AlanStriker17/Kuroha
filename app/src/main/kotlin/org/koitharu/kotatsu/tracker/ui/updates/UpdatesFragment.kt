@@ -8,11 +8,9 @@ import androidx.appcompat.view.ActionMode
 import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.list.ListSelectionController
 import org.koitharu.kotatsu.list.ui.MangaListFragment
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
-import org.koitharu.kotatsu.search.ui.MangaListActivity
 
 @AndroidEntryPoint
 class UpdatesFragment : MangaListFragment() {
@@ -24,12 +22,7 @@ class UpdatesFragment : MangaListFragment() {
 
 	override fun onItemClick(item: MangaListModel, view: View) {
 		viewModel.markRead(item.manga.id)
-		if (selectionController?.onItemClick(item.id) != true) {
-			val manga = item.toMangaWithOverride()
-			if ((activity as? MangaListActivity)?.showPreview(manga) != true) {
-				router.openDetails(manga)
-			}
-		}
+		super.onItemClick(item, view)
 	}
 
 	override fun onCreateActionMode(
