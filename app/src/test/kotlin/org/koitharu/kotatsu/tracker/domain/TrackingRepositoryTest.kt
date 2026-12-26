@@ -13,7 +13,7 @@ import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koitharu.kotatsu.core.cache.MemoryContentCache
-import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.ChapterEntity
 import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.core.parser.MirrorSwitcher
@@ -178,6 +178,11 @@ class TrackingRepositoryTest {
 	fun `markChaptersReadUpTo decrements by chapters up to and including the read chapter`() = runBlocking {
 		db.getTracksDao().upsert(track(100L, 10))
 		db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
+		db.getChaptersDao().replaceAll(100L, listOf(
+			ChapterEntity(1L, 100L, "A", 1f, 0, "", null, 0, null, "src", 0),
+			ChapterEntity(2L, 100L, "B", 2f, 0, "", null, 0, null, "src", 1),
+			ChapterEntity(3L, 100L, "C", 3f, 0, "", null, 0, null, "src", 2),
+		))
 
 		// zero-based index 2 => chapters 0,1,2 read => 3 chapters consumed
 		repo.markChaptersReadUpTo(100L, 2)
@@ -190,6 +195,11 @@ class TrackingRepositoryTest {
 	fun `markChaptersReadUpTo floors the counter at zero`() = runBlocking {
 		db.getTracksDao().upsert(track(100L, 1))
 		db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
+		db.getChaptersDao().replaceAll(100L, listOf(
+			ChapterEntity(1L, 100L, "A", 1f, 0, "", null, 0, null, "src", 0),
+			ChapterEntity(2L, 100L, "B", 2f, 0, "", null, 0, null, "src", 1),
+			ChapterEntity(3L, 100L, "C", 3f, 0, "", null, 0, null, "src", 2),
+		))
 
 		// index 5 => 6 chapters consumed > 1 available => floor at 0
 		repo.markChaptersReadUpTo(100L, 5)
@@ -202,6 +212,11 @@ class TrackingRepositoryTest {
 	fun `markChaptersReadUpTo with unknown chapter index leaves counters untouched`() = runBlocking {
 		db.getTracksDao().upsert(track(100L, 10))
 		db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
+		db.getChaptersDao().replaceAll(100L, listOf(
+			ChapterEntity(1L, 100L, "A", 1f, 0, "", null, 0, null, "src", 0),
+			ChapterEntity(2L, 100L, "B", 2f, 0, "", null, 0, null, "src", 1),
+			ChapterEntity(3L, 100L, "C", 3f, 0, "", null, 0, null, "src", 2),
+		))
 
 		repo.markChaptersReadUpTo(100L, -1)
 

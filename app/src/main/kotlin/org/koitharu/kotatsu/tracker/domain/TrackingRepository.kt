@@ -247,18 +247,36 @@ class TrackingRepository @Inject constructor(
 	}
 
 	/**
-	 * Marks the chapters up to and including [chapterId] as read for [mangaId]: decrements
-	 * [tracks.chapters_new] by the chapter's one-based index (floored at 0) and marks the manga's
-	 * unread [track_logs] rows read, all in a single transaction. Used by the reader when the
-	 * chapter changes, so reading chapter N does not clear chapters N+1 onwards.
+	 * Marks the feed entries that are fully read by reaching [chapterIndexZeroBased] (a chapter
+	 * whose stored index is at or before it) as read, decrementing [tracks.chapters_new] by their
+	 * chapter counts. Entries whose chapters lie beyond the read position stay unread, so reading
+	 * an early chapter does not clear later new chapters. Guarded against a negative index.
 	 */
 	suspend fun markChaptersReadUpTo(mangaId: Long, chapterIndexZeroBased: Int) {
 		if (chapterIndexZeroBased < 0) return
+		val readIndex = chapterIndexZeroBased.coerceAtLeast(0)
 		db.withTransaction {
-			val chaptersRead = chapterIndexZeroBased.coerceAtLeast(0) + 1
+			// Resolve each unread feed entry's chapter names to stored chapter indices so we
+			// only mark (and consume) the entries that are fully at or before the read position.
+			// Without the stored chapter list we cannot tell which entries are consumed, so we
+			// leave everything untouched rather than risk clearing unread updates.
+			val chapters = db.getChaptersDao().findAll(mangaId)
+			if (chapters.isEmpty()) return@withTransaction
+			val indexByTitle = chapters.associate { it.title to it.index }
+			val unreadLogs = db.getTrackLogsDao().findUnreadByManga(mangaId)
+			var consumed = 0
+			for (log in unreadLogs) {
+				val names = log.chapters.lineSequence().filter { it.isNotBlank() }.toList()
+				if (names.isEmpty()) continue
+				val indices = names.mapNotNull { indexByTitle[it] }
+				if (indices.size != names.size) continue
+				if (indices.all { it <= readIndex }) {
+					db.getTrackLogsDao().markAsRead(log.id)
+					consumed += names.size
+				}
+			}
 			val current = db.getTracksDao().findNewChapters(mangaId)
-			db.getTracksDao().setCounter(mangaId, (current - chaptersRead).coerceAtLeast(0))
-			db.getTrackLogsDao().markAllAsRead(listOf(mangaId))
+			db.getTracksDao().setCounter(mangaId, (current - consumed).coerceAtLeast(0))
 		}
 	}
 
