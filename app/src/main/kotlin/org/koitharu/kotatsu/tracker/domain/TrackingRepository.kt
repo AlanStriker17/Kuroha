@@ -257,7 +257,9 @@ class TrackingRepository @Inject constructor(
 		val readIndex = chapterIndexZeroBased.coerceAtLeast(0)
 		db.withTransaction {
 			// Resolve each unread feed entry's chapter names to stored chapter indices so we
-			// only mark (and consume) the entries that are fully at or before the read position.
+			// consume only the chapters at or before the read position, and mark an entry read
+			// only when ALL of its chapters are consumed. Entries that extend beyond the read
+			// position stay unread, so reading an early chapter does not clear later chapters.
 			// Without the stored chapter list we cannot tell which entries are consumed, so we
 			// leave everything untouched rather than risk clearing unread updates.
 			val chapters = db.getChaptersDao().findAll(mangaId)
@@ -270,9 +272,9 @@ class TrackingRepository @Inject constructor(
 				if (names.isEmpty()) continue
 				val indices = names.mapNotNull { indexByTitle[it] }
 				if (indices.size != names.size) continue
+				consumed += indices.count { it <= readIndex }
 				if (indices.all { it <= readIndex }) {
 					db.getTrackLogsDao().markAsRead(log.id)
-					consumed += names.size
 				}
 			}
 			val current = db.getTracksDao().findNewChapters(mangaId)

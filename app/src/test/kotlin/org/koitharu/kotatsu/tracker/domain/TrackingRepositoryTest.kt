@@ -178,18 +178,21 @@ class TrackingRepositoryTest {
 	@Test
 	fun `markChaptersReadUpTo decrements by chapters up to and including the read chapter`() = runBlocking {
 		db.getTracksDao().upsert(track(100L, 10))
-		db.getTrackLogsDao().insert(log(100L, "A\nB\nC", true))
-		db.getChaptersDao().replaceAll(100L, listOf(
-			ChapterEntity(1L, 100L, "A", 1f, 0, "", null, 0, null, "src", 0),
-			ChapterEntity(2L, 100L, "B", 2f, 0, "", null, 0, null, "src", 1),
-			ChapterEntity(3L, 100L, "C", 3f, 0, "", null, 0, null, "src", 2),
-		))
+		val chapters = (91..100).mapIndexed { i, n ->
+			ChapterEntity((i + 1).toLong(), 100L, n.toString(), 1f, 0, "", null, 0, null, "src", 90 + i)
+		}
+		db.getChaptersDao().replaceAll(100L, chapters)
+		db.getTrackLogsDao().insert(log(100L, (91..100).joinToString("\n") { it.toString() }, true))
 
-		// zero-based index 2 => chapters 0,1,2 read => 3 chapters consumed
-		repo.markChaptersReadUpTo(100L, 2)
+		// chapter 91 (index 90): only chapter 91 is consumed; counter 10 -> 9, log stays unread
+		repo.markChaptersReadUpTo(100L, 90)
+		assertEquals(9, db.getTracksDao().findNewChapters(100L))
+		assertEquals(1, db.getTrackLogsDao().findUnreadByManga(100L).size)
 
-		assertEquals(7, db.getTracksDao().findNewChapters(100L))
-		assertTrue(db.getTrackLogsDao().findUnreadByManga(100L).isEmpty())
+		// chapter 95 (index 94): chapters 92-95 consumed; counter 9 -> 5, log still not fully read
+		repo.markChaptersReadUpTo(100L, 94)
+		assertEquals(5, db.getTracksDao().findNewChapters(100L))
+		assertEquals(1, db.getTrackLogsDao().findUnreadByManga(100L).size)
 	}
 
 	@Test
