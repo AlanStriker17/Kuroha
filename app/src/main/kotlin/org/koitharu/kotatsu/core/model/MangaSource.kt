@@ -75,9 +75,7 @@ fun MangaSource(name: String?): MangaSource {
 	if (name.startsWith(NovelMangaSource.PREFIX)) {
 		return NovelAddonManager.getSourceByName(name) ?: MissingMangaSource(name)
 	}
-	ActiveParsers.sources.forEach {
-		if (it.name == name) return it
-	}
+	ActiveParsers.findSource(name)?.let { return it }
 	return MissingMangaSource(name)
 }
 
@@ -92,24 +90,28 @@ fun MangaSource(name: String?, sourceTitle: String?): MangaSource {
 
 fun Collection<String>.toMangaSources() = map(::MangaSource)
 
-fun MangaSource.isNsfw(): Boolean = when (this) {
-	is MangaSourceInfo -> mangaSource.isNsfw()
-	is ParserMangaSource -> contentType == ContentType.HENTAI
-	is MihonMangaSource -> contentWarning == ContentWarning.NSFW
-	else -> false
+fun MangaSource.contentWarning(): ContentWarning = when (val source = unwrap()) {
+	is ParserMangaSource -> when {
+		source.contentType == ContentType.HENTAI || source.contentRating.equals("nsfw", ignoreCase = true) -> ContentWarning.NSFW
+		source.contentRating.equals("mixed", ignoreCase = true) -> ContentWarning.MIXED
+		else -> ContentWarning.SAFE
+	}
+	is MihonMangaSource -> source.contentWarning
+	else -> ContentWarning.SAFE
 }
 
-fun MangaSource.isSafe(): Boolean = when (val source = unwrap()) {
-	is ParserMangaSource -> source.contentType != ContentType.HENTAI
-	is MihonMangaSource -> source.contentWarning == ContentWarning.SAFE
-	else -> true
-}
+fun MangaSource.isAllowedBy(filter: ContentWarning): Boolean = contentWarning() <= filter
+
+fun MangaSource.isNsfw(): Boolean = contentWarning() == ContentWarning.NSFW
+
+fun MangaSource.isSafe(): Boolean = contentWarning() == ContentWarning.SAFE
 
 fun List<MangaSource>.forSuggestions(excludeNsfw: Boolean): List<MangaSource> =
 	if (excludeNsfw) filter { it.isSafe() }.ifEmpty { this } else this
 
 val MangaSource.homeUrl: String?
 	get() = when (val source = unwrap()) {
+		is ParserMangaSource -> source.baseUrl
 		is MihonMangaSource -> (source.catalogueSource as? HttpSource)?.baseUrl
 		is NovelMangaSource -> source.siteUrl
 		else -> null
@@ -217,9 +219,11 @@ fun MangaSource.getStoredTitleOrNull(): String? = when (val source = unwrap()) {
 }
 
 private fun MissingMangaSource.liveDisplayNameOrNull(): String? {
-	if (!name.startsWith("MIHON_")) return null
-	val id = name.removePrefix("MIHON_").substringBefore(':').toLongOrNull() ?: return null
-	return MihonExtensionManager.getById(id)?.displayName
+	if (name.startsWith("MIHON_")) {
+		val id = name.removePrefix("MIHON_").substringBefore(':').toLongOrNull() ?: return null
+		return MihonExtensionManager.getById(id)?.displayName
+	}
+	return ActiveParsers.findSource(name)?.title
 }
 
 private fun MissingMangaSource.resolveDisplayName(context: Context): String {
@@ -231,6 +235,8 @@ private fun MissingMangaSource.resolveDisplayName(context: Context): String {
 			context.getString(R.string.missing_extension_source_pattern, context.getString(R.string.unknown))
 		}
 	}
+	ActiveParsers.findSource(name)?.title?.let { return it }
+	cachedTitle?.ifBlank { null }?.let { return it }
 	return name
 }
 

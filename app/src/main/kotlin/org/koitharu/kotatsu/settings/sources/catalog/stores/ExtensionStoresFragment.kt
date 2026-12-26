@@ -52,6 +52,7 @@ import org.koitharu.kotatsu.core.util.ext.roundTopCorners
 import org.koitharu.kotatsu.databinding.FragmentExtensionStoresBinding
 import org.koitharu.kotatsu.settings.SettingsActivity
 import org.koitharu.kotatsu.settings.sources.catalog.ExtensionStoreState
+import org.koitharu.kotatsu.settings.sources.catalog.isNovelStore
 
 @AndroidEntryPoint
 class ExtensionStoresFragment : Fragment(), ExtensionStoresAdapter.Listener {
@@ -113,16 +114,20 @@ class ExtensionStoresFragment : Fragment(), ExtensionStoresAdapter.Listener {
 			Lifecycle.State.RESUMED,
 		)
 
+		val onlyNovels = arguments?.getBoolean(ARG_ONLY_NOVELS, false) == true
 		viewLifecycleOwner.lifecycleScope.launch {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-				viewModel.stores.collect(adapter::submitList)
+				viewModel.stores.collect { list ->
+					adapter.submitList(list.filter { it.isNovelStore() == onlyNovels })
+				}
 			}
 		}
 	}
 
 	override fun onResume() {
 		super.onResume()
-		val title = getString(R.string.extension_stores)
+		val onlyNovels = arguments?.getBoolean(ARG_ONLY_NOVELS, false) == true
+		val title = if (onlyNovels) "Novel repositories" else getString(R.string.extension_stores)
 		(activity as? SettingsActivity)?.setSectionTitle(title) ?: activity?.setTitle(title)
 	}
 
@@ -259,5 +264,9 @@ class ExtensionStoresFragment : Fragment(), ExtensionStoresAdapter.Listener {
 			val original = viewModel.stores.value.indexOfFirst { it.store.id == item.store.id }
 			if (original >= 0 && original != target) viewModel.moveStore(original, target)
 		}
+	}
+
+	companion object {
+		const val ARG_ONLY_NOVELS = "only_novels"
 	}
 }

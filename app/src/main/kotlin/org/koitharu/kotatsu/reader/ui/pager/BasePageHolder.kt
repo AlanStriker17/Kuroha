@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.view.View
+import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -14,10 +15,17 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import com.davemorrissey.labs.subscaleview.DefaultOnImageEventListener
+import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
+import androidx.core.net.toUri
+import org.koitharu.kotatsu.reader.upscale.UpscaleAddonManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import org.koitharu.kotatsu.core.model.getLocale
+import org.koitharu.kotatsu.reader.translate.MangaTranslationOverlayView
+import org.koitharu.kotatsu.reader.translate.PageTranslationManager
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
@@ -75,6 +83,67 @@ abstract class BasePageHolder<B : ViewBinding>(
 		}
 	}
 
+	private var translationOverlay: MangaTranslationOverlayView? = null
+	private var translationJob: Job? = null
+	private var activeTranslationKey: String? = null
+	private var neuralUpscaleJob: Job? = null
+	private var upscaledPageId: Long? = null
+	private var upscalePreviewOverlay: android.widget.ImageView? = null
+	private var upscalePreviewBitmap: android.graphics.Bitmap? = null
+
+	private fun clearUpscalePreviewOverlay() {
+		upscalePreviewOverlay?.let { iv ->
+			(iv.parent as? ViewGroup)?.removeView(iv)
+		}
+		upscalePreviewOverlay = null
+		upscalePreviewBitmap?.recycle()
+		upscalePreviewBitmap = null
+	}
+
+	private fun showUpscaleFreezeFrame() {
+		clearUpscalePreviewOverlay()
+		val w = ssiv.width
+		val h = ssiv.height
+		if (w <= 0 || h <= 0 || !ssiv.isReady) return
+		val parent = ssiv.parent as? ViewGroup ?: return
+		val bmp = runCatching {
+			android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.RGB_565).also { b ->
+				val c = android.graphics.Canvas(b)
+				ssiv.draw(c)
+			}
+		}.getOrNull() ?: return
+		val iv = android.widget.ImageView(context).apply {
+			scaleType = android.widget.ImageView.ScaleType.FIT_XY
+			setImageBitmap(bmp)
+			isClickable = false
+			isFocusable = false
+		}
+		val ssivIndex = parent.indexOfChild(ssiv)
+		val lp = ViewGroup.LayoutParams(w, h)
+		parent.addView(iv, (ssivIndex + 1).coerceAtMost(parent.childCount), lp)
+		upscalePreviewBitmap = bmp
+		upscalePreviewOverlay = iv
+	}
+
+	private fun ensureTranslationOverlay(): MangaTranslationOverlayView {
+		translationOverlay?.let { return it }
+		val overlay = MangaTranslationOverlayView(context).apply {
+			visibility = View.INVISIBLE
+		}
+		val parent = ssiv.parent as? ViewGroup
+		if (parent != null) {
+			val ssivIndex = parent.indexOfChild(ssiv)
+			val lp = ViewGroup.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT,
+				ViewGroup.LayoutParams.MATCH_PARENT,
+			)
+			parent.addView(overlay, (ssivIndex + 1).coerceAtMost(parent.childCount), lp)
+		}
+		overlay.attachTo(ssiv)
+		translationOverlay = overlay
+		return overlay
+	}
+
 	protected val settings: ReaderSettings
 		get() = viewModel.settingsProducer.value
 
@@ -114,12 +183,24 @@ abstract class BasePageHolder<B : ViewBinding>(
 			onReady()
 		}
 		ssiv.applyDownSampling(isResumed())
+		updateTranslation()
+		updateNeuralUpscale()
 	}
 
 	fun reloadImage() {
-		val state = viewModel.state.value as? PageState.Shown ?: return
-		applyMask(state.mask)
-		ssiv.setImage(state.source)
+		when (val state = viewModel.state.value) {
+			is PageState.Shown -> {
+				applyMask(state.mask)
+				ssiv.setImage(state.source)
+			}
+
+			is PageState.Loaded -> {
+				applyMask(state.mask)
+				ssiv.setImage(state.source)
+			}
+
+			else -> Unit
+		}
 	}
 
 	fun bind(data: ReaderPage) {
@@ -127,6 +208,14 @@ abstract class BasePageHolder<B : ViewBinding>(
 		pageLoader.onPageBound(data.id)
 		boundData = data
 		animationPlayer?.reset()
+		translationJob?.cancel()
+		translationJob = null
+		activeTranslationKey = null
+		neuralUpscaleJob?.cancel()
+		neuralUpscaleJob = null
+		upscaledPageId = null
+		clearUpscalePreviewOverlay()
+		translationOverlay?.clear()
 		viewModel.onBind(data.toMangaPage())
 		onBind(data)
 	}
@@ -137,8 +226,9 @@ abstract class BasePageHolder<B : ViewBinding>(
 	override fun onCreate() {
 		super.onCreate()
 		context.registerComponentCallbacks(this)
-		viewModel.state.observe(this, ::onStateChanged)
+		// Observe settings first so SSIV gets ARGB_8888 / Rust decoders before the initial PageState.Loaded decode
 		viewModel.settingsProducer.observe(this, ::onConfigChanged)
+		viewModel.state.observe(this, ::onStateChanged)
 		// The first emission is the rules this page was already checked against
 		hiddenImageChanges.drop(1).observe(this) { viewModel.recheck() }
 	}
@@ -158,6 +248,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 		setPageOnScreen(boundData?.id)
 		ssiv.applyDownSampling(isForeground = true)
 		updateAnimation()
+		updateTranslation()
 		if (viewModel.state.value is PageState.Error && !viewModel.isLoading()) {
 			boundData?.let { viewModel.retry(it.toMangaPage(), isFromUser = false) }
 		}
@@ -171,6 +262,11 @@ abstract class BasePageHolder<B : ViewBinding>(
 	}
 
 	override fun onDestroy() {
+		translationJob?.cancel()
+		translationJob = null
+		clearUpscalePreviewOverlay()
+		translationOverlay?.detach()
+		translationOverlay = null
 		context.unregisterComponentCallbacks(this)
 		super.onDestroy()
 	}
@@ -186,6 +282,15 @@ abstract class BasePageHolder<B : ViewBinding>(
 		boundData?.let { pageLoader.onPageUnbound(it.id) }
 		boundData = null
 		animationPlayer?.reset()
+		translationJob?.cancel()
+		translationJob = null
+		activeTranslationKey = null
+		neuralUpscaleJob?.cancel()
+		neuralUpscaleJob = null
+		upscaledPageId = null
+		clearUpscalePreviewOverlay()
+		translationOverlay?.clear()
+		org.koitharu.kotatsu.reader.ui.config.ReaderUpscaleEffect.clear(ssiv)
 		ssiv.recycle()
 	}
 
@@ -233,6 +338,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 
 			is PageState.Loaded -> {
 				bindingInfo.textViewStatus.setText(R.string.preparing_)
+				settings.applyBitmapConfig(ssiv)
 				applyMask(state.mask)
 				ssiv.setImage(state.source)
 			}
@@ -248,6 +354,137 @@ abstract class BasePageHolder<B : ViewBinding>(
 			is PageState.Hidden -> ssiv.recycle()
 		}
 		updateAnimation()
+		updateTranslation()
+	}
+
+	override fun onReady() {
+		super.onReady()
+		updateTranslation()
+	}
+
+	override fun onImageLoaded() {
+		super.onImageLoaded()
+		if (upscaledPageId == boundData?.id) {
+			clearUpscalePreviewOverlay()
+		}
+		updateTranslation()
+		updateNeuralUpscale()
+	}
+
+	private fun updateNeuralUpscale() {
+		val currentSettings = settings
+		val addonManager = runCatching { UpscaleAddonManager.from(context) }.getOrNull()
+		if (!currentSettings.isReaderUpscaleEnabled || addonManager == null || !addonManager.isEnabled) {
+			neuralUpscaleJob?.cancel()
+			neuralUpscaleJob = null
+			clearUpscalePreviewOverlay()
+			if (upscaledPageId != null) {
+				upscaledPageId = null
+				reloadImage()
+			}
+			return
+		}
+		val page = boundData ?: return
+		if (upscaledPageId == page.id) return
+		val uri = viewModel.shownImage ?: return
+		// Skip neural bitmap replacement if page has a custom mask, sub-region, or animation
+		if (viewModel.shownMask != null || viewModel.shownRegion != null || viewModel.shownAnimation != null) {
+			return
+		}
+		if (neuralUpscaleJob?.isActive == true) return
+
+		neuralUpscaleJob = lifecycleScope.launch(Dispatchers.Main) {
+			val upscaledFile = addonManager.upscalePageFile(page.id, uri) ?: return@launch
+			if (boundData?.id == page.id && settings.isReaderUpscaleEnabled && addonManager.isEnabled) {
+				upscaledPageId = page.id
+				// Freeze current SSIV frame on top so swapping in the 2x WebP produces zero gray flash
+				showUpscaleFreezeFrame()
+				val mainSource = ImageSource.uri(upscaledFile.toUri())
+				val prevState = if (this@BasePageHolder is WebtoonHolder) null else ssiv.getState()
+				if (prevState != null) {
+					val adjustedState = com.davemorrissey.labs.subscaleview.ImageViewState(
+						prevState.scale * 0.5f,
+						prevState.center.x * 2f,
+						prevState.center.y * 2f,
+						prevState.orientation,
+					)
+					ssiv.setImage(mainSource, null, adjustedState)
+				} else {
+					ssiv.setImage(mainSource)
+				}
+			}
+		}
+	}
+
+	private fun updateTranslation() {
+		val currentSettings = settings
+		if (!currentSettings.isTranslateEnabled) {
+			translationJob?.cancel()
+			translationJob = null
+			activeTranslationKey = null
+			translationOverlay?.clear()
+			return
+		}
+		val page = boundData ?: return
+		val uri = viewModel.shownImage
+			?: ((viewModel.state.value as? PageState.Loaded)?.source as? ImageSource.Uri)?.uri
+			?: return
+
+		val overlay = ensureTranslationOverlay()
+		overlay.setAllCaps(currentSettings.isTranslateAllCaps)
+		overlay.setFontScale(currentSettings.translateFontScale)
+		overlay.setCleaningMode(currentSettings.translateCleaningMode)
+		overlay.alpha = currentSettings.translateOverlayOpacity / 100f
+
+		val requestKey = "${page.id}_${currentSettings.translateSourceLang.name}_${currentSettings.translateTargetLang.name}_${currentSettings.translateEngine.name}"
+		val manager = PageTranslationManager.from(context)
+		val cached = manager.getCached(
+			pageId = page.id,
+			sourceLang = currentSettings.translateSourceLang,
+			targetLang = currentSettings.translateTargetLang,
+			engine = currentSettings.translateEngine,
+		)
+		if (cached != null) {
+			translationJob?.cancel()
+			translationJob = null
+			activeTranslationKey = null
+			if (overlay.currentResult !== cached) {
+				overlay.setTranslationResult(cached)
+			}
+			return
+		}
+
+		// Do not cancel & restart an identical translation already in progress (e.g. onReady + onImageLoaded)
+		if (translationJob?.isActive == true && activeTranslationKey == requestKey) {
+			return
+		}
+
+		translationJob?.cancel()
+		activeTranslationKey = requestKey
+		overlay.setTranslating(true)
+		val region = viewModel.shownRegion
+		val sourceLocaleHint = page.source.getLocale()?.language
+		translationJob = lifecycleScope.launch(Dispatchers.Main) {
+			try {
+				val result = manager.translatePage(
+					pageId = page.id,
+					imageUri = uri,
+					region = region,
+					sourceLocaleHint = sourceLocaleHint,
+					mangaId = currentSettings.mangaId,
+					sourceLang = currentSettings.translateSourceLang,
+					targetLang = currentSettings.translateTargetLang,
+					engine = currentSettings.translateEngine,
+				)
+				if (boundData?.id == page.id && settings.isTranslateEnabled) {
+					overlay.setTranslationResult(result)
+				}
+			} finally {
+				if (activeTranslationKey == requestKey) {
+					activeTranslationKey = null
+				}
+			}
+		}
 	}
 
 	/**

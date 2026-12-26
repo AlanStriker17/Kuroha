@@ -81,6 +81,7 @@ class ExploreFragment :
 			adapter = exploreAdapter
 			setHasFixedSize(true)
 			setItemViewCacheSize(20)
+			(itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
 			SpanSizeResolver(this, resources.getDimensionPixelSize(R.dimen.explore_grid_width)).attach()
 			addItemDecoration(TypedListSpacingDecoration(context, false))
 			checkNotNull(sourceSelectionController).attachToRecyclerView(this)
@@ -128,6 +129,22 @@ class ExploreFragment :
 
 	override fun onListHeaderSecondaryClick(item: ListHeader, view: View) {
 		router.openSourcesCatalog()
+	}
+
+	override fun onSourceTabSelected(isNovel: Boolean) {
+		viewModel.selectSourceTab(isNovel)
+	}
+
+	override fun onManageSourcesClick() {
+		router.openManageSources()
+	}
+
+	override fun onExtensionsClick(isNovel: Boolean) {
+		if (isNovel) {
+			router.openNovelExtensionsCatalog()
+		} else {
+			router.openSourcesCatalog()
+		}
 	}
 
 	override fun onClick(v: View) {
@@ -183,7 +200,13 @@ class ExploreFragment :
 
 	override fun onRetryClick(error: Throwable) = Unit
 
-	override fun onEmptyActionClick() = router.openManageSources()
+	override fun onEmptyActionClick() {
+		if (viewModel.isNovelTab.value) {
+			router.openNovelExtensionsCatalog()
+		} else {
+			router.openManageSources()
+		}
+	}
 
 	override fun onEmptySecondaryActionClick() = router.openSourcesCatalog()
 

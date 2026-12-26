@@ -542,6 +542,8 @@
     <string name="state_abandoned">Dropped</string>
     <string name="enhanced_colors_summary">Reduces banding, but may impact performance</string>
     <string name="enhanced_colors">32-bit color mode</string>
+    <string name="wide_color_gamut">Wide color gamut</string>
+    <string name="wide_color_gamut_summary">Use color-managed Display P3 output in reader (may look less saturated than Vivid mode for sRGB pages)</string>
     <string name="suggest_new_sources">Suggest new sources after app update</string>
     <string name="suggest_new_sources_summary">Prompt to enable newly added sources after updating the application</string>
     <string name="list_options">List options</string>
@@ -1463,6 +1465,11 @@ Optional — skip it and you appear as anon.</string>
 	<string name="sync_hide_email">Hide email</string>
 	<string name="sync_show_email">Show email</string>
 	<string name="sync_freq_off">Off</string>
+	<string name="sync_freq_manual">Manual</string>
+	<string name="sync_freq_on_change">On change</string>
+	<string name="sync_freq_5m">Every 5 minutes</string>
+	<string name="sync_freq_15m">Every 15 minutes</string>
+	<string name="sync_freq_60m">Hourly</string>
 	<string name="sync_freq_6h">Every 6 hours</string>
 	<string name="sync_freq_12h">Every 12 hours</string>
 	<string name="sync_freq_daily">Daily</string>
@@ -2144,4 +2151,15 @@ Optional — skip it and you appear as anon.</string>
 	<string name="novel_typography">Typography</string>
 	<string name="novel_theme">Reading theme</string>
 	<string name="novel_addon_required_hint">Enable the Novel Reader add-on in Settings → Add-ons first</string>
+	<string name="hide_decimal_chapters">Hide decimal chapters</string>
+	<string name="hide_decimal_chapters_summary">Hide fractional chapters (e.g. 19.1, 19.2) by default across manga and novels; can be overridden per title</string>
+	<string name="explore_tab_manga">Manga</string>
+	<string name="explore_tab_novels">Novels</string>
+	<string name="novel_extensions">Novel extensions</string>
+	<string name="no_novel_sources">No novel sources</string>
+	<string name="no_novel_sources_text">Install novel extensions to browse and read light novels</string>
+	<string name="translate_and_upscale">Translate &amp; Upscale</string>
+	<string name="translate_summary_ocr">OCR add-on</string>
+	<string name="translate_summary_engines">Translation APIs</string>
+	<string name="translate_summary_upscale">Anime4K &amp; resampling</string>
 </resources>

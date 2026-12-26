@@ -54,9 +54,18 @@ class SyncSettings @Inject constructor(@ApplicationContext context: Context) {
 			?: UUID.randomUUID().toString().replace("-", "").also { deviceIdFile.writeText(it) }
 	}
 
-	/** Background sync interval in minutes; 0 turns background sync off. Defaults to every 6 hours. */
+	/**
+	 * Sync cadence in minutes:
+	 * 0 = Manual, 1 = On change only, 5 = Every 5 min (default), 15 = Every 15 min, 60 = Hourly.
+	 * Legacy values (> 60) are normalized to 60.
+	 */
 	var intervalMinutes: Int
-		get() = prefs.getString(KEY_INTERVAL, "360")?.toIntOrNull() ?: 360
+		get() = when (val raw = prefs.getString(KEY_INTERVAL, "5")?.toIntOrNull() ?: 5) {
+			0, 1, 5, 15, 60 -> raw
+			in 2..4 -> 5
+			in 6..14 -> 15
+			else -> 60
+		}
 		set(value) = prefs.edit { putString(KEY_INTERVAL, value.toString()) }
 
 	var isWifiOnly: Boolean
@@ -72,6 +81,11 @@ class SyncSettings @Inject constructor(@ApplicationContext context: Context) {
 	var syncedExtensionsJson: String?
 		get() = prefs.getString(KEY_SYNCED_EXTENSIONS, null)
 		set(value) = prefs.edit { putString(KEY_SYNCED_EXTENSIONS, value) }
+
+	/** Serialized JSON list of installed novel plugins observed on synced remote replicas (IDs/metadata only). */
+	var syncedNovelPluginsJson: String?
+		get() = prefs.getString(KEY_SYNCED_NOVEL_PLUGINS, null)
+		set(value) = prefs.edit { putString(KEY_SYNCED_NOVEL_PLUGINS, value) }
 
 	var enabledContent: Set<String>
 		get() = prefs.getStringSet(KEY_CONTENT, null) ?: SyncContent.DEFAULT
@@ -135,6 +149,7 @@ class SyncSettings @Inject constructor(@ApplicationContext context: Context) {
 		remove(KEY_HOUSEKEEPING)
 		remove(KEY_REPLICA_SINCE) // the next sync joins that cloud again
 		remove(KEY_SYNCED_EXTENSIONS)
+		remove(KEY_SYNCED_NOVEL_PLUGINS)
 	}
 
 	var syncYomiServerUrl: String
@@ -179,6 +194,7 @@ class SyncSettings @Inject constructor(@ApplicationContext context: Context) {
 		private const val KEY_WIFI_ONLY = "wifi_only"
 		private const val KEY_DEVICE_LOCAL_LAYOUT = "device_local_layout"
 		private const val KEY_SYNCED_EXTENSIONS = "synced_extensions"
+		private const val KEY_SYNCED_NOVEL_PLUGINS = "synced_novel_plugins"
 		private const val KEY_CONTENT = "content"
 		private const val KEY_LAST_SYNC = "last_sync"
 		private const val KEY_LAST_ERROR = "last_error"

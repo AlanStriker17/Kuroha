@@ -36,3 +36,5 @@
 *.keystore
 *.b64
 keystore.properties
+/rust/target
+/app/src/main/jniLibs/**/libkuroha_sources_jni.so

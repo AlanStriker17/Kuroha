@@ -3,7 +3,10 @@ package org.koitharu.kotatsu.novel
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,18 +34,24 @@ import androidx.core.content.IntentCompat
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.parcelable.ParcelableManga
 import org.koitharu.kotatsu.core.model.unwrap
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.ReaderIntent
 import org.koitharu.kotatsu.core.parser.MangaRepository
+import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.ui.BaseActivityEntryPoint
+import org.koitharu.kotatsu.core.ui.util.SystemUiController
 import org.koitharu.kotatsu.history.data.HistoryRepository
 import org.koitharu.kotatsu.novel.addon.NovelAddonEngine
 import org.koitharu.kotatsu.novel.addon.NovelAddonManager
@@ -86,6 +95,25 @@ class NovelReaderActivity : ComponentActivity() {
 	private var loadJob: Job? = null
 	private var saveJob: Job? = null
 	private var pendingFontCallback: ((String?) -> Unit)? = null
+	private val volumeKeyEvents = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+	@Volatile
+	private var volumeKeyNavEnabled: Boolean = false
+
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (volumeKeyNavEnabled && event.action == KeyEvent.ACTION_DOWN) {
+			when (event.keyCode) {
+				KeyEvent.KEYCODE_VOLUME_UP -> {
+					volumeKeyEvents.tryEmit(-1)
+					return true
+				}
+				KeyEvent.KEYCODE_VOLUME_DOWN -> {
+					volumeKeyEvents.tryEmit(1)
+					return true
+				}
+			}
+		}
+		return super.dispatchKeyEvent(event)
+	}
 
 	private val fontPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
 		val callback = pendingFontCallback
@@ -124,8 +152,22 @@ class NovelReaderActivity : ComponentActivity() {
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
+		val appSettings = EntryPointAccessors.fromApplication(
+			applicationContext,
+			BaseActivityEntryPoint::class.java,
+		).settings
+		setTheme(appSettings.colorScheme.styleResId)
+		if (appSettings.isAmoledTheme) {
+			setTheme(R.style.ThemeOverlay_Kotatsu_Amoled)
+		}
 		super.onCreate(savedInstanceState)
 		enableEdgeToEdge()
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+			window.attributes = window.attributes.apply {
+				layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+			}
+		}
+		SystemUiController(window).setSystemUiVisible(false)
 
 		setContent {
 			KurohaTheme {
@@ -134,9 +176,18 @@ class NovelReaderActivity : ComponentActivity() {
 				val engine = addonManager.getEngineOrNull()
 
 				if (engine != null) {
-					engine.NovelReaderScreen(
+					KurohaNovelReaderScreen(
+						addonDataDir = File(filesDir, "novel_addon_data"),
 						state = uiState,
 						callbacks = callbacks,
+						volumeKeyEvents = volumeKeyEvents,
+						onVolumeKeyNavChanged = { volumeKeyNavEnabled = it },
+						onFetchChapterHtml = { idx -> fetchChapterHtml(idx) },
+						onActiveChapterChanged = { idx, title ->
+							readerState.update { cur ->
+								if (cur.chapterIndex == idx) cur else cur.copy(chapterIndex = idx, chapterTitle = title)
+							}
+						},
 					)
 				} else {
 					AddonRequiredScreen(
@@ -304,6 +355,26 @@ class NovelReaderActivity : ComponentActivity() {
 		}
 	}
 
+	private suspend fun fetchChapterHtml(index: Int): Result<String> = runCatching {
+		val engine = addonManager.getEngineOrNull()
+			?: throw IllegalStateException("Novel add-on not available")
+		val chapter = readerState.value.chapters.getOrNull(index)
+			?: throw IndexOutOfBoundsException("Chapter $index out of bounds")
+		withContext(Dispatchers.IO) {
+			val epub = currentEpubFile
+			val manga = currentManga
+			when {
+				epub != null -> engine.readEpubChapterHtml(epub, chapter.path)
+				manga != null -> {
+					val source = manga.source.unwrap() as? NovelMangaSource
+						?: throw IllegalStateException("Not a novel source")
+					NovelMangaRepository.getOrFetchChapterHtml(engine, source.pluginId, chapter.path)
+				}
+				else -> throw IllegalStateException("No active book")
+			}
+		}
+	}
+
 	private fun loadChapter(index: Int, initialOffset: Int) {
 		val engine = addonManager.getEngineOrNull() ?: return
 		val chapters = readerState.value.chapters
@@ -330,7 +401,7 @@ class NovelReaderActivity : ComponentActivity() {
 						manga != null -> {
 							val source = manga.source.unwrap() as? NovelMangaSource
 								?: throw IllegalStateException("Not a novel source")
-							engine.getChapterHtml(source.pluginId, chapter.path)
+							NovelMangaRepository.getOrFetchChapterHtml(engine, source.pluginId, chapter.path)
 						}
 						else -> throw IllegalStateException("No active book")
 					}
@@ -343,6 +414,20 @@ class NovelReaderActivity : ComponentActivity() {
 					)
 				}
 				persistProgressImmediate(index, initialOffset, 0f)
+				// Prefetch the next 2 chapters in the background so turning pages feels instant.
+				if (currentEpubFile == null) {
+					val source = currentManga?.source?.unwrap() as? NovelMangaSource
+					if (source != null) {
+						lifecycleScope.launch(Dispatchers.IO) {
+							for (nextIndex in (index + 1)..(index + 2)) {
+								val nextChapter = chapters.getOrNull(nextIndex) ?: break
+								runCatching {
+									NovelMangaRepository.prefetchChapterHtml(engine, source.pluginId, nextChapter.path)
+								}
+							}
+						}
+					}
+				}
 			}.onFailure { err ->
 				readerState.update {
 					it.copy(

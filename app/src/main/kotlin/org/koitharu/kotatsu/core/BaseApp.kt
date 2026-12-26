@@ -25,7 +25,7 @@ import org.koitharu.kotatsu.sourcescore.domain.DismissalConsent
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.os.AppValidator
 import org.koitharu.kotatsu.core.os.RomCompat
-import org.koitharu.kotatsu.core.parser.bundle.ParsersUpdater
+import org.koitharu.kotatsu.core.parser.rust.KurohaSourcesManager
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.CrashReportActivity
 import org.koitharu.kotatsu.core.util.ext.applyNightMode
@@ -67,13 +67,16 @@ open class BaseApp : Application(), Configuration.Provider {
 	lateinit var workScheduleManager: WorkScheduleManager
 
 	@Inject
-	lateinit var parsersUpdater: ParsersUpdater
+	lateinit var kurohaSourcesManager: KurohaSourcesManager
 
 	@Inject
 	lateinit var appLogger: org.koitharu.kotatsu.core.logs.AppLogger
 
 	@Inject
 	lateinit var localMangaIndexProvider: Provider<LocalMangaIndex>
+
+	@Inject
+	lateinit var extensionStoreManagerProvider: Provider<org.koitharu.kotatsu.settings.sources.catalog.ExtensionStoreManager>
 
 	@Inject
 	@LocalStorageChanges
@@ -90,12 +93,8 @@ open class BaseApp : Application(), Configuration.Provider {
 		if (ACRA.isACRASenderServiceProcess()) {
 			return
 		}
-		// Before anything gets to ask which sources there are: the answer is in the parsers kept from the last run
-		processLifecycleScope.launch(Dispatchers.Default) {
-			parsersUpdater.start(this@BaseApp)
-			workScheduleManager.init()
-			dismissalConsent.start()
-		}
+		// Re-verify and activate any cached Ed25519-signed external source repository
+		kurohaSourcesManager.start()
 		appLogger.setEnabled(settings.isVerboseLoggingEnabled)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 			processLifecycleScope.launch(Dispatchers.Default) { applyNightMode(settings.theme) }
@@ -114,6 +113,12 @@ open class BaseApp : Application(), Configuration.Provider {
 		processLifecycleScope.launch(Dispatchers.Default) {
 			setupDatabaseObservers()
 			localStorageChanges.collect(localMangaIndexProvider.get())
+		}
+		workScheduleManager.init()
+		dismissalConsent.start()
+		processLifecycleScope.launch(Dispatchers.IO) {
+			kotlinx.coroutines.delay(3_000L)
+			runCatching { extensionStoreManagerProvider.get().initialize() }
 		}
 		androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
 			object : androidx.lifecycle.DefaultLifecycleObserver {

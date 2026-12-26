@@ -23,10 +23,14 @@ import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.CloudFlareException
 import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
+import org.koitharu.kotatsu.core.exceptions.UnsupportedSourceException
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.model.distinctById
+import org.koitharu.kotatsu.core.model.homeUrl
+import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
+import org.koitharu.kotatsu.core.parser.ParserMangaRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.prefs.SourceSettings
@@ -64,7 +68,7 @@ open class RemoteListViewModel @Inject constructor(
 	settings: AppSettings,
 	protected val mangaListMapper: MangaListMapper,
 	private val exploreRepository: ExploreRepository,
-	sourcesRepository: MangaSourcesRepository,
+	private val sourcesRepository: MangaSourcesRepository,
 	mangaDataRepository: MangaDataRepository,
 	@ApplicationContext private val appContext: Context,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>
@@ -107,7 +111,7 @@ open class RemoteListViewModel @Inject constructor(
 				list.isNullOrEmpty() && error != null -> add(
 					error.toErrorState(
 						canRetry = true,
-						secondaryAction = if (error.getCauseUrl().isNullOrEmpty()) 0 else R.string.open_in_browser,
+						secondaryAction = if (error.getCauseUrl().isNullOrEmpty() && getBrowserUrl().isNullOrEmpty()) 0 else R.string.open_in_browser,
 					),
 				)
 
@@ -145,6 +149,17 @@ open class RemoteListViewModel @Inject constructor(
             // Just notify one. Will show reason in future
             onSourceBroken.call(Unit)
         }
+	}
+
+	fun getBrowserUrl(): String? {
+		val repo = repository
+		if (repo is ParserMangaRepository) {
+			val d = repo.domain.trim()
+			if (d.isNotEmpty()) {
+				return if (d.startsWith("http://") || d.startsWith("https://")) d else "https://$d"
+			}
+		}
+		return source.homeUrl
 	}
 
 	override fun onRefresh() {
@@ -211,6 +226,9 @@ open class RemoteListViewModel @Inject constructor(
 		append: Boolean,
 		mayStartVerification: Boolean,
 	): List<Manga> {
+		if (!source.isLocal && !sourcesRepository.isSourceEnabled(source)) {
+			throw UnsupportedSourceException("This source is disabled", null)
+		}
 		val offset = if (append) mangaList.value.sizeOrZero() else 0
 		return try {
 			repository.getList(offset = offset, order = filterState.sortOrder, filter = filterState.listFilter)

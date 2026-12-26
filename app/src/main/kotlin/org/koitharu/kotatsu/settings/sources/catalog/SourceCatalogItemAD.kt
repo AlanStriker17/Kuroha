@@ -39,6 +39,7 @@ fun sourceCatalogItemSourceAD(
 	},
 ) {
 
+	binding.imageViewIcon.allowHardware = false
 	binding.imageViewAdd.setOnClickListener { v ->
 		listener.onItemLongClick(item, v)
 	}
@@ -72,6 +73,7 @@ fun sourceCatalogItemExtensionAD(
 	},
 ) {
 
+	binding.imageViewIcon.allowHardware = false
 	binding.imageViewAdd.setOnClickListener {
 		listener.onExtensionActionClick(item)
 	}
@@ -138,13 +140,16 @@ fun sourceCatalogItemExtensionAD(
 		binding.textViewDescription.text = item.contentWarning.appendTag(context, item.subtitle)
 		binding.textViewDescription.drawableStart = null
 		val sourceIconName = item.sourceIconName
-		val iconUrl = item.iconUrl
-		if (isInstalled) {
+		val iconUrl = item.iconUrl?.takeIf { it.isNotBlank() }
+		val isNovelPlugin = item.sourceName?.startsWith(org.koitharu.kotatsu.novel.NovelMangaSource.PREFIX) == true
+		if (isInstalled && !isNovelPlugin) {
 			binding.imageViewIcon.setImageAsync(extensionPackageFaviconUri(item.packageName).toString())
 		} else if (iconUrl != null) {
 			binding.imageViewIcon.setImageAsync(iconUrl)
 		} else if (sourceIconName != null) {
 			binding.imageViewIcon.setImageAsync(MangaSource(sourceIconName))
+		} else if (isNovelPlugin && item.sourceName != null) {
+			binding.imageViewIcon.setImageAsync(MangaSource(item.sourceName))
 		} else {
 			binding.imageViewIcon.disposeImage()
 			binding.imageViewIcon.setImageDrawable(

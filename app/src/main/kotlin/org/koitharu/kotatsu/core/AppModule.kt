@@ -15,6 +15,7 @@ import coil3.disk.directory
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
@@ -38,6 +39,8 @@ import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler
 import org.koitharu.kotatsu.core.image.AvifImageDecoder
 import org.koitharu.kotatsu.core.image.CbzFetcher
 import org.koitharu.kotatsu.core.image.MihonImageFetcher
+import org.koitharu.kotatsu.core.image.RustImageFetcher
+import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.core.image.JxlImageDecoder
 import org.koitharu.kotatsu.core.image.MangaSourceHeaderInterceptor
@@ -115,6 +118,7 @@ interface AppModule {
 			networkStateProvider: Provider<NetworkState>,
 			captchaHandler: CaptchaHandler,
 			mihonExtensionManagerProvider: Provider<MihonExtensionManager>,
+			mangaRepositoryFactoryProvider: Provider<MangaRepository.Factory>,
 		): ImageLoader {
 			val diskCacheFactory = {
 				val rootDir = context.externalCacheDir ?: context.cacheDir
@@ -128,8 +132,12 @@ interface AppModule {
 				okHttpClientProvider.get().newBuilder().cache(null).build()
 			}
 			return ImageLoader.Builder(context)
-				.fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(8))
-				.decoderCoroutineContext(Dispatchers.IO.limitedParallelism(3))
+				.fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(12))
+				.decoderCoroutineContext(
+					Dispatchers.IO.limitedParallelism(
+						Runtime.getRuntime().availableProcessors().coerceIn(4, 6),
+					),
+				)
 				.diskCache(diskCacheFactory)
 				.allowRgb565(context.isLowRamDevice())
 				.eventListener(captchaHandler)
@@ -139,6 +147,13 @@ interface AppModule {
 					add(
 						MihonImageFetcher.Factory(
 							extensionManager = mihonExtensionManagerProvider,
+						),
+					)
+					// Must precede OkHttpNetworkFetcherFactory so Rust-source covers/posters are
+					// fetched through kuroha-sources fetch_image (BoringSSL TLS + referer + headers).
+					add(
+						RustImageFetcher.Factory(
+							repositoryFactory = mangaRepositoryFactoryProvider,
 						),
 					)
 					add(

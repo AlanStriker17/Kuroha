@@ -27,6 +27,7 @@ import kotlinx.serialization.json.Json
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.backups.data.model.MangaBackup
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.novel.NovelSyncStorage
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.sync.data.GoogleDriveApi
 import org.koitharu.kotatsu.sync.data.GoogleDriveAuth
@@ -36,6 +37,7 @@ import org.koitharu.kotatsu.sync.data.db.SyncTriggers
 import org.koitharu.kotatsu.sync.data.model.LegacySnapshot
 import org.koitharu.kotatsu.sync.data.model.RHiddenImage
 import org.koitharu.kotatsu.sync.data.model.RInstalledExtension
+import org.koitharu.kotatsu.sync.data.model.RInstalledNovelPlugin
 import org.koitharu.kotatsu.sync.data.model.RPref
 import org.koitharu.kotatsu.sync.data.model.RSourcePreset
 import org.koitharu.kotatsu.sync.data.model.RTombstone
@@ -136,8 +138,10 @@ class GoogleDriveSyncRepository @Inject constructor(
 	/**
 	 * @param force wait for a running sync and then sync again (user-initiated); otherwise a sync
 	 * that is already running makes this a no-op.
+	 * @param forceFullMerge when true (manual "Sync now"), re-download and re-merge all remote
+	 * replicas regardless of cached MD5s and re-upload the local replica.
 	 */
-	suspend fun sync(force: Boolean = false): SyncResult {
+	suspend fun sync(force: Boolean = false, forceFullMerge: Boolean = false): SyncResult {
 		if (!syncSettings.isSignedIn) return SyncResult.SignInRequired
 		if (force) syncMutex.lock() else if (!syncMutex.tryLock()) return SyncResult.Success
 		isSyncing.value = true
@@ -145,7 +149,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 			if (!syncSettings.isSignedIn) return SyncResult.SignInRequired
 			coroutineScope {
 				activeSyncJob = coroutineContext[Job]
-				auth.withToken { token -> performSync(token) }
+				auth.withToken { token -> performSync(token, forceFullMerge) }
 			}
 			syncSettings.lastSyncTimestamp = System.currentTimeMillis()
 			syncSettings.lastSyncError = null
@@ -173,7 +177,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 		}
 	}
 
-	private suspend fun performSync(token: String) {
+	private suspend fun performSync(token: String, forceFullMerge: Boolean) {
 		val contentKeys = syncSettings.enabledContent
 		val content = SyncContent.fromKeys(contentKeys)
 		val syncDao = database.getSyncDao()
@@ -194,7 +198,11 @@ class GoogleDriveSyncRepository @Inject constructor(
 		// Our own last upload too: it's what a wiped or corrupted database is restored from.
 		val others = files.filter { (it.name.startsWith(REPLICA_PREFIX) && it.name != ownName) || it.name == LEGACY_NAME } +
 			listOfNotNull(own)
-		val changed = others.filter { it.md5 == null || merged[it.id] != it.md5 }
+		val changed = if (forceFullMerge) {
+			others
+		} else {
+			others.filter { it.md5 == null || merged[it.id] != it.md5 }
+		}
 
 		// Download failures throw: a transient error must never look like "nothing remote".
 		val downloadLimiter = Semaphore(MAX_CONCURRENT_TRANSFERS)
@@ -212,8 +220,8 @@ class GoogleDriveSyncRepository @Inject constructor(
 
 		var categoryUids = builder.categoryUids()
 		var prefs = if (SyncContent.SETTINGS in content) syncPrefs.detect(categoryUids) else emptyList()
-		var fingerprint = syncDao.fingerprint()
-		if (remotes.isEmpty() && own != null && fingerprint == syncSettings.lastBuildFingerprint) {
+		var fingerprint = "${syncDao.fingerprint()}|novel=${NovelSyncStorage.fingerprint(context)}"
+		if (!forceFullMerge && remotes.isEmpty() && own != null && fingerprint == syncSettings.lastBuildFingerprint) {
 			Log.i(TAG, "nothing changed")
 			housekeeping(token, files)
 			return
@@ -227,9 +235,10 @@ class GoogleDriveSyncRepository @Inject constructor(
 				if (file.name == ownName) missingFrom(local.replica, replica) else replica
 			}
 			val changes = merge(local.replica, sources, content, isJoining)
-			// Persist installed extension manifest from remote replicas (IDs/repo URLs only; zero binaries).
+			// Persist installed extension & novel plugin manifests from remote replicas (IDs/metadata only; zero binaries).
 			if (SyncContent.SETTINGS in content) {
 				cacheRemoteExtensions(sources)
+				cacheRemoteNovelPlugins(sources)
 			}
 			complete = if (changes.isEmpty) {
 				true
@@ -257,7 +266,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 			if (!changes.isEmpty) {
 				categoryUids = builder.categoryUids()
 				prefs = if (SyncContent.SETTINGS in content) syncPrefs.detect(categoryUids) else emptyList()
-				fingerprint = syncDao.fingerprint()
+				fingerprint = "${syncDao.fingerprint()}|novel=${NovelSyncStorage.fingerprint(context)}"
 				local = builder.build(syncSettings.deviceId, content, categoryUids, prefs)
 			}
 		}
@@ -287,7 +296,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 		val payload = json.encodeToString(Replica.serializer(), local.replica).encodeToByteArray()
 		val hash = sha1(payload)
 		var ownId = own?.id
-		if (own == null || hash != syncSettings.lastUploadHash) {
+		if (own == null || forceFullMerge || hash != syncSettings.lastUploadHash) {
 			val body = GoogleDriveApi.body(gzip(payload))
 			val uploaded = if (own == null) {
 				api.create(token, ownName, body)
@@ -356,6 +365,43 @@ class GoogleDriveSyncRepository @Inject constructor(
 		} else {
 			null
 		}
+		val mergedNovelBookmarks = if (SyncContent.BOOKMARKS in content) {
+			val localById = local.novelBookmarks.associateBy { it.id }
+			remotes.flatMap { it.novelBookmarks }
+				.groupBy { it.id }
+				.mapNotNull { (id, list) ->
+					val best = list.maxByOrNull { it.createdAt } ?: return@mapNotNull null
+					val existing = localById[id]
+					if (existing == null || best.createdAt > existing.createdAt) best else null
+				}
+		} else {
+			emptyList()
+		}
+		val mergedNovelHighlights = if (SyncContent.BOOKMARKS in content) {
+			val localById = local.novelHighlights.associateBy { it.id }
+			remotes.flatMap { it.novelHighlights }
+				.groupBy { it.id }
+				.mapNotNull { (id, list) ->
+					val best = list.maxByOrNull { it.createdAt } ?: return@mapNotNull null
+					val existing = localById[id]
+					if (existing == null || best.createdAt > existing.createdAt) best else null
+				}
+		} else {
+			emptyList()
+		}
+		val mergedNovelReaderPrefs = if (SyncContent.SETTINGS in content) {
+			val bestRemote = remotes.mapNotNull { it.novelReaderPrefs }.maxByOrNull { it.updatedAt }
+			val localPrefs = local.novelReaderPrefs
+			when {
+				bestRemote == null -> null
+				localPrefs == null -> bestRemote
+				bestRemote.updatedAt > localPrefs.updatedAt -> bestRemote
+				isJoining && localPrefs.updatedAt == 0L -> bestRemote
+				else -> null
+			}
+		} else {
+			null
+		}
 		return SyncChanges(
 			categories = section(SyncContent.FAVOURITES, SyncTriggers.CATEGORIES) { it.categories },
 			favourites = section(SyncContent.FAVOURITES, SyncTriggers.FAVOURITES) { it.favourites },
@@ -370,6 +416,9 @@ class GoogleDriveSyncRepository @Inject constructor(
 			sourcePresets = mergedPresets,
 			hiddenImages = mergedHiddenImages,
 			sandboxedExtensions = mergedSandboxed,
+			novelBookmarks = mergedNovelBookmarks,
+			novelHighlights = mergedNovelHighlights,
+			novelReaderPrefs = mergedNovelReaderPrefs,
 		)
 	}
 
@@ -409,6 +458,10 @@ class GoogleDriveSyncRepository @Inject constructor(
 			prefs = own.prefs.missing(PREFS),
 			sources = own.sources.missing(SyncTriggers.SOURCES),
 			tombstones = own.tombstones.filterNot { "${it.table}/${it.key}" in known },
+			novelBookmarks = own.novelBookmarks,
+			novelHighlights = own.novelHighlights,
+			novelReaderPrefs = own.novelReaderPrefs,
+			installedNovelPlugins = own.installedNovelPlugins,
 		)
 	}
 
@@ -543,6 +596,37 @@ class GoogleDriveSyncRepository @Inject constructor(
 				syncSettings.syncedExtensionsJson = json.encodeToString(
 					ListSerializer(RInstalledExtension.serializer()),
 					merged.values.sortedBy { it.name.ifBlank { it.pkgName } },
+				)
+			}
+		}
+	}
+
+	/** Returns the cached list of installed novel plugins observed on synced remote devices. */
+	fun getSyncedNovelPlugins(): List<RInstalledNovelPlugin> {
+		val raw = syncSettings.syncedNovelPluginsJson ?: return emptyList()
+		return runCatching {
+			json.decodeFromString(ListSerializer(RInstalledNovelPlugin.serializer()), raw)
+		}.getOrDefault(emptyList())
+	}
+
+	private fun cacheRemoteNovelPlugins(remotes: List<Replica>) {
+		val merged = LinkedHashMap<String, RInstalledNovelPlugin>()
+		for (existing in getSyncedNovelPlugins()) {
+			merged[existing.id] = existing
+		}
+		for (replica in remotes) {
+			for (plugin in replica.installedNovelPlugins) {
+				val prev = merged[plugin.id]
+				if (prev == null || (prev.scriptUrl.isBlank() && plugin.scriptUrl.isNotBlank())) {
+					merged[plugin.id] = plugin
+				}
+			}
+		}
+		if (merged.isNotEmpty()) {
+			runCatching {
+				syncSettings.syncedNovelPluginsJson = json.encodeToString(
+					ListSerializer(RInstalledNovelPlugin.serializer()),
+					merged.values.sortedBy { it.name.ifBlank { it.id } },
 				)
 			}
 		}

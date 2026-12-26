@@ -48,11 +48,14 @@
 -keep class org.brotli.dec.** { *; }
 -keep class com.squareup.zstd.** { *; }
 -keep class kotlinx.serialization.** { *; }
+-keep class org.koitharu.kotatsu.core.parser.rust.** { *; }
 -keep class nl.adaptivity.xmlutil.** { *; }
 -keep class org.jsoup.** { *; }
 -keep class app.cash.quickjs.** { *; }
 -keep class me.zhanghai.android.quickjs.** { *; }
 -keep class org.koitharu.kotatsu.novel.addon.** { *; }
+-keep class org.koitharu.kotatsu.core.parser.rust.RustSourcesBridge { *; }
 -keep class androidx.preference.** { *; }
 -keep class kotlin.** { public protected *; }
 -keep class kotlinx.coroutines.** { public protected *; }
+-keepclassmembers class com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView { android.graphics.Paint bitmapPaint; }

@@ -27,6 +27,7 @@ import org.koitharu.kotatsu.core.os.AppIcon
 import org.koitharu.kotatsu.core.prefs.AppProtectionTimeout
 import org.koitharu.kotatsu.core.util.ext.connectivityManager
 import org.koitharu.kotatsu.core.util.ext.getEnumValue
+import org.koitharu.kotatsu.core.util.ext.isLowRamDevice
 import org.koitharu.kotatsu.core.util.ext.observeChanges
 import org.koitharu.kotatsu.core.util.ext.putAll
 import org.koitharu.kotatsu.core.util.ext.putEnumValue
@@ -61,6 +62,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
 	private val json = Json { ignoreUnknownKeys = true }
 	private val connectivityManager = context.connectivityManager
+	private val default32BitColors = !context.isLowRamDevice()
 	private val mangaListBadgesDefault = ArraySet(context.resources.getStringArray(R.array.values_list_badges))
 
 	var listMode: ListMode
@@ -462,6 +464,30 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_GRID_VIEW_CHAPTERS, false)
 		set(value) = prefs.edit { putBoolean(KEY_GRID_VIEW_CHAPTERS, value) }
 
+	var isHideDecimalChaptersDefault: Boolean
+		get() = prefs.getBoolean(KEY_HIDE_DECIMAL_CHAPTERS, false)
+		set(value) = prefs.edit { putBoolean(KEY_HIDE_DECIMAL_CHAPTERS, value) }
+
+	val hideDecimalChaptersOverridesVersion: Int
+		get() = prefs.getInt(KEY_HIDE_DECIMAL_CHAPTERS_OVERRIDES_VERSION, 0)
+
+	fun isHideDecimalChaptersForManga(mangaId: Long): Boolean {
+		val key = KEY_HIDE_DECIMAL_CHAPTERS_PER_MANGA_PREFIX + mangaId
+		return if (prefs.contains(key)) {
+			prefs.getBoolean(key, isHideDecimalChaptersDefault)
+		} else {
+			isHideDecimalChaptersDefault
+		}
+	}
+
+	fun setHideDecimalChaptersForManga(mangaId: Long, hide: Boolean) {
+		val nextVersion = prefs.getInt(KEY_HIDE_DECIMAL_CHAPTERS_OVERRIDES_VERSION, 0) + 1
+		prefs.edit {
+			putBoolean(KEY_HIDE_DECIMAL_CHAPTERS_PER_MANGA_PREFIX + mangaId, hide)
+			putInt(KEY_HIDE_DECIMAL_CHAPTERS_OVERRIDES_VERSION, nextVersion)
+		}
+	}
+
 	val zoomMode: ZoomMode
 		get() = prefs.getEnumValue(KEY_ZOOM_MODE, ZoomMode.FIT_CENTER)
 
@@ -801,7 +827,225 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		}
 
 	val is32BitColorsEnabled: Boolean
-		get() = prefs.getBoolean(KEY_32BIT_COLOR, false)
+		get() = prefs.getBoolean(KEY_32BIT_COLOR, default32BitColors)
+
+	val isWideColorGamutEnabled: Boolean
+		get() = prefs.getBoolean(KEY_WIDE_COLOR_GAMUT, false)
+
+	var isReaderUpscaleEnabled: Boolean
+		get() = prefs.getBoolean(KEY_READER_UPSCALE, false)
+		set(value) = prefs.edit { putBoolean(KEY_READER_UPSCALE, value) }
+
+	var readerUpsamplingMode: org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode
+		get() {
+			val raw = prefs.getString(KEY_READER_UPSAMPLING, null)
+			return org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode.entries.find { it.name == raw }
+				?: org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode.BILINEAR
+		}
+		set(value) = prefs.edit { putString(KEY_READER_UPSAMPLING, value.name) }
+
+	var readerDownsamplingKernel: org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel
+		get() {
+			val raw = prefs.getString(KEY_READER_DOWNSAMPLING, null)
+			return org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.entries.find { it.name == raw }
+				?: org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.DEFAULT
+		}
+		set(value) = prefs.edit { putString(KEY_READER_DOWNSAMPLING, value.name) }
+
+	var isReaderLinearLightDownsampling: Boolean
+		get() = prefs.getBoolean(KEY_READER_LINEAR_LIGHT, false)
+		set(value) = prefs.edit { putBoolean(KEY_READER_LINEAR_LIGHT, value) }
+
+	var isReaderStretchSmallImages: Boolean
+		get() = prefs.getBoolean(KEY_READER_STRETCH_SMALL, false)
+		set(value) = prefs.edit { putBoolean(KEY_READER_STRETCH_SMALL, value) }
+
+	private fun bumpMangaSamplingOverrideRev() {
+		prefs.edit { putLong(KEY_READER_SAMPLING_OVERRIDE_REV, System.nanoTime()) }
+	}
+
+	fun getReaderUpsamplingModeOverride(mangaId: Long): org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode? {
+		if (mangaId == 0L) return null
+		val raw = prefs.getString("${KEY_READER_UPSAMPLING}_m_$mangaId", null) ?: return null
+		return org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode.entries.find { it.name == raw }
+	}
+
+	fun setReaderUpsamplingModeOverride(mangaId: Long, value: org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode?) {
+		if (mangaId == 0L) {
+			if (value != null) readerUpsamplingMode = value
+			return
+		}
+		prefs.edit {
+			if (value == null) remove("${KEY_READER_UPSAMPLING}_m_$mangaId")
+			else putString("${KEY_READER_UPSAMPLING}_m_$mangaId", value.name)
+		}
+		bumpMangaSamplingOverrideRev()
+	}
+
+	fun resolveReaderUpsamplingMode(mangaId: Long): org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode =
+		getReaderUpsamplingModeOverride(mangaId) ?: readerUpsamplingMode
+
+	fun getReaderDownsamplingKernelOverride(mangaId: Long): org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel? {
+		if (mangaId == 0L) return null
+		val raw = prefs.getString("${KEY_READER_DOWNSAMPLING}_m_$mangaId", null) ?: return null
+		return org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.entries.find { it.name == raw }
+	}
+
+	fun setReaderDownsamplingKernelOverride(mangaId: Long, value: org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel?) {
+		if (mangaId == 0L) {
+			if (value != null) readerDownsamplingKernel = value
+			return
+		}
+		prefs.edit {
+			if (value == null) remove("${KEY_READER_DOWNSAMPLING}_m_$mangaId")
+			else putString("${KEY_READER_DOWNSAMPLING}_m_$mangaId", value.name)
+		}
+		bumpMangaSamplingOverrideRev()
+	}
+
+	fun resolveReaderDownsamplingKernel(mangaId: Long): org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel =
+		getReaderDownsamplingKernelOverride(mangaId) ?: readerDownsamplingKernel
+
+	fun getReaderLinearLightOverride(mangaId: Long): Boolean? {
+		if (mangaId == 0L) return null
+		val key = "${KEY_READER_LINEAR_LIGHT}_m_$mangaId"
+		return if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+	}
+
+	fun setReaderLinearLightOverride(mangaId: Long, value: Boolean?) {
+		if (mangaId == 0L) {
+			if (value != null) isReaderLinearLightDownsampling = value
+			return
+		}
+		prefs.edit {
+			if (value == null) remove("${KEY_READER_LINEAR_LIGHT}_m_$mangaId")
+			else putBoolean("${KEY_READER_LINEAR_LIGHT}_m_$mangaId", value)
+		}
+		bumpMangaSamplingOverrideRev()
+	}
+
+	fun resolveReaderLinearLightDownsampling(mangaId: Long): Boolean =
+		getReaderLinearLightOverride(mangaId) ?: isReaderLinearLightDownsampling
+
+	fun getReaderStretchSmallOverride(mangaId: Long): Boolean? {
+		if (mangaId == 0L) return null
+		val key = "${KEY_READER_STRETCH_SMALL}_m_$mangaId"
+		return if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+	}
+
+	fun setReaderStretchSmallOverride(mangaId: Long, value: Boolean?) {
+		if (mangaId == 0L) {
+			if (value != null) isReaderStretchSmallImages = value
+			return
+		}
+		prefs.edit {
+			if (value == null) remove("${KEY_READER_STRETCH_SMALL}_m_$mangaId")
+			else putBoolean("${KEY_READER_STRETCH_SMALL}_m_$mangaId", value)
+		}
+		bumpMangaSamplingOverrideRev()
+	}
+
+	fun resolveReaderStretchSmallImages(mangaId: Long): Boolean =
+		getReaderStretchSmallOverride(mangaId) ?: isReaderStretchSmallImages
+
+	fun hasMangaSamplingOverride(mangaId: Long): Boolean {
+		if (mangaId == 0L) return false
+		return prefs.contains("${KEY_READER_UPSAMPLING}_m_$mangaId") ||
+			prefs.contains("${KEY_READER_DOWNSAMPLING}_m_$mangaId") ||
+			prefs.contains("${KEY_READER_LINEAR_LIGHT}_m_$mangaId") ||
+			prefs.contains("${KEY_READER_STRETCH_SMALL}_m_$mangaId")
+	}
+
+	fun clearMangaSamplingOverrides(mangaId: Long) {
+		if (mangaId == 0L) return
+		prefs.edit {
+			remove("${KEY_READER_UPSAMPLING}_m_$mangaId")
+			remove("${KEY_READER_DOWNSAMPLING}_m_$mangaId")
+			remove("${KEY_READER_LINEAR_LIGHT}_m_$mangaId")
+			remove("${KEY_READER_STRETCH_SMALL}_m_$mangaId")
+		}
+		bumpMangaSamplingOverrideRev()
+	}
+
+	var isReaderTranslateEnabled: Boolean
+		get() = prefs.getBoolean(KEY_READER_TRANSLATE, false)
+		set(value) = prefs.edit { putBoolean(KEY_READER_TRANSLATE, value) }
+
+	var readerTranslateSourceLang: org.koitharu.kotatsu.reader.translate.TranslationSourceLang
+		get() {
+			val raw = prefs.getString(KEY_READER_TRANSLATE_SRC, null)
+			return org.koitharu.kotatsu.reader.translate.TranslationSourceLang.entries.find { it.name == raw }
+				?: org.koitharu.kotatsu.reader.translate.TranslationSourceLang.AUTO
+		}
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_SRC, value.name) }
+
+	var readerTranslateTargetLang: org.koitharu.kotatsu.reader.translate.TranslationTargetLang
+		get() {
+			val raw = prefs.getString(KEY_READER_TRANSLATE_DST, null)
+			return org.koitharu.kotatsu.reader.translate.TranslationTargetLang.entries.find { it.name == raw }
+				?: org.koitharu.kotatsu.reader.translate.TranslationTargetLang.ENGLISH
+		}
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_DST, value.name) }
+
+	var readerTranslateEngine: org.koitharu.kotatsu.reader.translate.TranslationEngine
+		get() {
+			val raw = prefs.getString(KEY_READER_TRANSLATE_ENGINE, null)
+			return org.koitharu.kotatsu.reader.translate.TranslationEngine.entries.find { it.name == raw }
+				?: org.koitharu.kotatsu.reader.translate.TranslationEngine.GOOGLE_FREE
+		}
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_ENGINE, value.name) }
+
+	var readerTranslateApiKey: String
+		get() = prefs.getString(KEY_READER_TRANSLATE_API_KEY, "").orEmpty()
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_API_KEY, value.trim()) }
+
+	var readerTranslateCloudApiKey: String
+		get() = prefs.getString(KEY_READER_TRANSLATE_CLOUD_API_KEY, "").orEmpty()
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_CLOUD_API_KEY, value.trim()) }
+
+	var readerTranslateGeminiModel: String
+		get() = prefs.getString(KEY_READER_TRANSLATE_GEMINI_MODEL, "gemini-2.5-flash").orEmpty()
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_GEMINI_MODEL, value.trim()) }
+
+	var readerTranslateCustomEndpoint: String
+		get() = prefs.getString(KEY_READER_TRANSLATE_ENDPOINT, "").orEmpty()
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_ENDPOINT, value.trim()) }
+
+	var readerTranslateCustomModel: String
+		get() = prefs.getString(KEY_READER_TRANSLATE_MODEL, "").orEmpty()
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_MODEL, value.trim()) }
+
+	var isReaderTranslateAllCaps: Boolean
+		get() = prefs.getBoolean(KEY_READER_TRANSLATE_ALL_CAPS, true)
+		set(value) = prefs.edit { putBoolean(KEY_READER_TRANSLATE_ALL_CAPS, value) }
+
+	var readerTranslateFontScale: Float
+		get() = prefs.getFloat(KEY_READER_TRANSLATE_FONT_SCALE, 1.0f).coerceIn(0.75f, 1.35f)
+		set(value) = prefs.edit { putFloat(KEY_READER_TRANSLATE_FONT_SCALE, value.coerceIn(0.75f, 1.35f)) }
+
+	var readerTranslateCleaningMode: org.koitharu.kotatsu.reader.translate.BubbleCleaningMode
+		get() {
+			val raw = prefs.getString(KEY_READER_TRANSLATE_CLEANING_MODE, null)
+			return org.koitharu.kotatsu.reader.translate.BubbleCleaningMode.entries.find { it.name == raw }
+				?: org.koitharu.kotatsu.reader.translate.BubbleCleaningMode.AUTO
+		}
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_CLEANING_MODE, value.name) }
+
+	var readerTranslateStyle: String
+		get() = prefs.getString(KEY_READER_TRANSLATE_STYLE, "NATURAL").orEmpty().ifBlank { "NATURAL" }
+		set(value) = prefs.edit { putString(KEY_READER_TRANSLATE_STYLE, value) }
+
+	var readerTranslateOverlayOpacity: Int
+		get() = prefs.getInt(KEY_READER_TRANSLATE_OVERLAY_OPACITY, 100).coerceIn(70, 100)
+		set(value) = prefs.edit { putInt(KEY_READER_TRANSLATE_OVERLAY_OPACITY, value.coerceIn(70, 100)) }
+
+	var isReaderTranslatePretranslateNext: Boolean
+		get() = prefs.getBoolean(KEY_READER_TRANSLATE_PRETRANSLATE, true)
+		set(value) = prefs.edit { putBoolean(KEY_READER_TRANSLATE_PRETRANSLATE, value) }
+
+	var readerUpscaleStrength: String
+		get() = prefs.getString(KEY_READER_UPSCALE_STRENGTH, "BALANCED").orEmpty().ifBlank { "BALANCED" }
+		set(value) = prefs.edit { putString(KEY_READER_UPSCALE_STRENGTH, value) }
 
 	val isDiscordRpcEnabled: Boolean
 		get() = prefs.getBoolean(KEY_DISCORD_RPC, false)
@@ -1212,6 +1456,27 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_ADBLOCK = "adblock"
 		const val KEY_READER_DOUBLE_TAP_FILL = "reader_double_tap_fill"
 		const val KEY_READER_UPSCALE = "reader_upscale"
+		const val KEY_READER_UPSAMPLING = "reader_upsampling"
+		const val KEY_READER_DOWNSAMPLING = "reader_downsampling"
+		const val KEY_READER_LINEAR_LIGHT = "reader_linear_light"
+		const val KEY_READER_STRETCH_SMALL = "reader_stretch_small"
+		const val KEY_READER_SAMPLING_OVERRIDE_REV = "reader_sampling_override_rev"
+		const val KEY_READER_TRANSLATE = "reader_translate"
+		const val KEY_READER_TRANSLATE_SRC = "reader_translate_src"
+		const val KEY_READER_TRANSLATE_DST = "reader_translate_dst"
+		const val KEY_READER_TRANSLATE_ENGINE = "reader_translate_engine"
+		const val KEY_READER_TRANSLATE_API_KEY = "reader_translate_api_key"
+		const val KEY_READER_TRANSLATE_CLOUD_API_KEY = "reader_translate_cloud_api_key"
+		const val KEY_READER_TRANSLATE_GEMINI_MODEL = "reader_translate_gemini_model"
+		const val KEY_READER_TRANSLATE_ENDPOINT = "reader_translate_endpoint"
+		const val KEY_READER_TRANSLATE_MODEL = "reader_translate_model"
+		const val KEY_READER_TRANSLATE_ALL_CAPS = "reader_translate_all_caps"
+		const val KEY_READER_TRANSLATE_FONT_SCALE = "reader_translate_font_scale"
+		const val KEY_READER_TRANSLATE_CLEANING_MODE = "reader_translate_cleaning_mode"
+		const val KEY_READER_TRANSLATE_STYLE = "reader_translate_style"
+		const val KEY_READER_TRANSLATE_OVERLAY_OPACITY = "reader_translate_overlay_opacity"
+		const val KEY_READER_TRANSLATE_PRETRANSLATE = "reader_translate_pretranslate"
+		const val KEY_READER_UPSCALE_STRENGTH = "reader_upscale_strength"
 		const val KEY_READER_ROTATE_WIDE = "reader_rotate_wide"
 		const val KEY_READER_ROTATE_WIDE_INVERT = "reader_rotate_wide_invert"
 		const val KEY_READER_WIDE_SPLIT = "reader_wide_split"
@@ -1290,6 +1555,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_PROGRESS_INDICATORS = "progress_indicators"
 		const val KEY_REVERSE_CHAPTERS = "reverse_chapters"
 		const val KEY_GRID_VIEW_CHAPTERS = "grid_view_chapters"
+		const val KEY_HIDE_DECIMAL_CHAPTERS = "hide_decimal_chapters"
+		const val KEY_HIDE_DECIMAL_CHAPTERS_OVERRIDES_VERSION = "hide_decimal_chapters_overrides_ver"
+		private const val KEY_HIDE_DECIMAL_CHAPTERS_PER_MANGA_PREFIX = "hide_decimal_chapters_manga_"
 		const val KEY_INCOGNITO_NSFW = "incognito_nsfw"
 		const val KEY_PAGES_NUMBERS = "pages_numbers"
 		const val KEY_SCREENSHOTS_POLICY = "screenshots_policy"
@@ -1390,6 +1658,7 @@ const val KEY_FONT_PATH = "font_path"
 		const val KEY_TITLE_TAP_TO_READ = "title_tap_to_read"
 		const val KEY_FEED_COUNTER_DOT = "feed_counter_dot"
 		const val KEY_32BIT_COLOR = "enhanced_colors"
+		const val KEY_WIDE_COLOR_GAMUT = "wide_color_gamut"
 		const val KEY_SOURCES_ORDER = "sources_sort_order"
 		const val KEY_SOURCES_CATALOG = "sources_catalog"
 		const val KEY_CF_BRIGHTNESS = "cf_brightness"

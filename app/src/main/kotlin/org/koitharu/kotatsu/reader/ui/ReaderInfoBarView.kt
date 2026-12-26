@@ -19,6 +19,7 @@ import android.view.View
 import android.view.WindowInsets
 import androidx.annotation.AttrRes
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.content.withStyledAttributes
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withScale
@@ -65,6 +66,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 	private val batteryIcon = ContextCompat.getDrawable(context, R.drawable.ic_battery_outline)
 	private val batteryChargingIcon = ContextCompat.getDrawable(context, R.drawable.ic_battery_charging)
 	private val batteryIcons = listOfNotNull(batteryIcon, batteryChargingIcon)
+
 	private val currentBatteryIcon: Drawable?
 		get() = if (isBatteryCharging) batteryChargingIcon ?: batteryIcon else batteryIcon
 
@@ -74,6 +76,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 	private var timeText = timeFormat.format(LocalTime.now())
 	private var batteryText = ""
 	private var isBatteryCharging = false
+	private var etaText: String = ""
 	private var text: String = ""
 	private var prevTextHeight: Int = 0
 
@@ -100,13 +103,15 @@ class ReaderInfoBarView @JvmOverloads constructor(
 			paint.strokeWidth = getDimension(R.styleable.ReaderInfoBarView_android_strokeWidth, 2f)
 			paint.textSize = getDimension(R.styleable.ReaderInfoBarView_android_textSize, 16f)
 		}
+		runCatching {
+			ResourcesCompat.getFont(context, R.font.google_sans_medium)
+		}.getOrNull()?.let { paint.typeface = it }
 		val insetStart = getSystemUiDimensionOffset("status_bar_padding_start").coerceAtLeast(0)
 		val insetEnd = getSystemUiDimensionOffset("status_bar_padding_end").coerceAtLeast(0)
 		val isRtl = layoutDirection == LAYOUT_DIRECTION_RTL
 		insetLeftFallback = if (isRtl) insetEnd else insetStart
 		insetRightFallback = if (isRtl) insetStart else insetEnd
 		insetTopFallback = minOf(insetLeftFallback, insetRightFallback)
-		batteryIcons.forEach { it.setTintList(colorText) }
 	}
 
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -145,31 +150,48 @@ class ReaderInfoBarView @JvmOverloads constructor(
 			} else {
 				canvas.drawTextOutline(timeText, endX, paddingTop + insetTop + ty)
 			}
+			paint.getTextBounds(timeText, 0, timeText.length, textBounds)
+			endX -= textBounds.width()
+			endX -= h * 0.6f
 			if (batteryText.isNotEmpty()) {
-				paint.getTextBounds(timeText, 0, timeText.length, textBounds)
-				endX -= textBounds.width()
-				endX -= h * 0.6f
 				if (drawBackground) {
 					canvas.drawText(batteryText, endX, paddingTop + insetTop + ty, paint)
 				} else {
 					canvas.drawTextOutline(batteryText, endX, paddingTop + insetTop + ty)
 				}
+				paint.getTextBounds(batteryText, 0, batteryText.length, textBounds)
+				endX -= textBounds.width()
 				currentBatteryIcon?.let {
-					paint.getTextBounds(batteryText, 0, batteryText.length, textBounds)
-					endX -= textBounds.width()
-					val iconCenter = paddingTop + insetTop + textBounds.height() / 2
+					val iconCenter = paddingTop + insetTop + ty - textBounds.height() / 2f
 					it.setBounds(
 						(endX - h).toInt(),
-						(iconCenter - h / 2).toInt(),
+						(iconCenter - h / 2f).toInt(),
 						endX.toInt(),
-						(iconCenter + h / 2).toInt(),
+						(iconCenter + h / 2f).toInt(),
 					)
 					if (drawBackground) {
 						it.draw(canvas)
 					} else {
 						it.drawWithOutline(canvas)
 					}
+					endX -= h
 				}
+				endX -= h * 0.6f
+			}
+			if (etaText.isNotEmpty()) {
+				if (drawBackground) {
+					canvas.drawText(etaText, endX, paddingTop + insetTop + ty, paint)
+				} else {
+					canvas.drawTextOutline(etaText, endX, paddingTop + insetTop + ty)
+				}
+			}
+		} else if (etaText.isNotEmpty()) {
+			paint.textAlign = Paint.Align.RIGHT
+			val endX = (width - paddingRight - insetRight).toFloat()
+			if (drawBackground) {
+				canvas.drawText(etaText, endX, paddingTop + insetTop + ty, paint)
+			} else {
+				canvas.drawTextOutline(etaText, endX, paddingTop + insetTop + ty)
 			}
 		}
 	}
@@ -203,20 +225,6 @@ class ReaderInfoBarView @JvmOverloads constructor(
 		context.unregisterReceiver(systemStateReceiver)
 	}
 
-	override fun verifyDrawable(who: Drawable): Boolean {
-		return batteryIcons.any { it === who } || super.verifyDrawable(who)
-	}
-
-	override fun jumpDrawablesToCurrentState() {
-		super.jumpDrawablesToCurrentState()
-		batteryIcons.forEach { it.jumpToCurrentState() }
-	}
-
-	override fun onCreateDrawableState(extraSpace: Int): IntArray? {
-		val iconState = currentBatteryIcon?.state ?: return super.onCreateDrawableState(extraSpace)
-		return mergeDrawableStates(super.onCreateDrawableState(extraSpace + iconState.size), iconState)
-	}
-
 	override fun drawableStateChanged() {
 		currentTextColor = colorText.getColorForState(drawableState, colorText.defaultColor)
 		currentBackgroundColor = colorBackground.getColorForState(drawableState, colorBackground.defaultColor)
@@ -243,8 +251,11 @@ class ReaderInfoBarView @JvmOverloads constructor(
 
 	@SuppressLint("StringFormatMatches")
 	fun update(state: ReaderUiState?) {
-		text = if (state != null) {
-			context.getString(
+		if (state != null) {
+			val remainingPages = (state.totalPages - state.currentPage).coerceAtLeast(1)
+			val estMinutes = kotlin.math.ceil(remainingPages / 4.0).toInt().coerceAtLeast(1)
+			etaText = "Est. ${estMinutes}m"
+			text = context.getString(
 				R.string.reader_info_pattern,
 				state.chapterNumber,
 				state.chaptersTotal,
@@ -256,7 +267,8 @@ class ReaderInfoBarView @JvmOverloads constructor(
 				""
 			}
 		} else {
-			""
+			text = ""
+			etaText = ""
 		}
 		val newHeight = computeTextHeight()
 		if (newHeight != prevTextHeight) {
@@ -267,7 +279,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 	}
 
 	private fun computeTextHeight(): Int {
-		val str = text + batteryText + timeText
+		val str = (text + etaText + batteryText + timeText).ifEmpty { "0" }
 		paint.getTextBounds(str, 0, str.length, textBounds)
 		return textBounds.height()
 	}
@@ -331,8 +343,9 @@ class ReaderInfoBarView @JvmOverloads constructor(
 		override fun onReceive(context: Context, intent: Intent) {
 			val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
 			val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-			if (level != -1 && scale != -1) {
-				batteryText = context.getString(R.string.percent_string_pattern, (level * 100 / scale).toString())
+			if (level != -1 && scale > 0) {
+				val pct = (level * 100 / scale).coerceIn(0, 100)
+				batteryText = context.getString(R.string.percent_string_pattern, pct.toString())
 			}
 			val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
 			isBatteryCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL

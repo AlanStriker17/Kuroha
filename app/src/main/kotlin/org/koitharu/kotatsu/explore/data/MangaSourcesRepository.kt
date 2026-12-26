@@ -25,6 +25,8 @@ import org.koitharu.kotatsu.core.db.dao.MangaSourcesDao
 import org.koitharu.kotatsu.core.db.entity.MangaSourceEntity
 import org.koitharu.kotatsu.core.model.MangaSourceInfo
 import org.koitharu.kotatsu.core.model.getTitle
+import org.koitharu.kotatsu.core.model.ContentWarning
+import org.koitharu.kotatsu.core.model.isAllowedBy
 import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.core.parser.bundle.ActiveParsers
 import org.koitharu.kotatsu.core.parser.external.ExternalMangaSource
@@ -120,7 +122,7 @@ class MangaSourcesRepository @Inject constructor(
 	suspend fun getEnabledSources(): List<MangaSource> {
 		assimilateNewSources()
 		val order = settings.sourcesSortOrder
-		val enabledNative = dao.findAll(!settings.isAllSourcesEnabled, order).toSources(settings.isNsfwContentDisabled, order)
+		val enabledNative = dao.findAll(!settings.isAllSourcesEnabled, order).toSources(settings.contentFilter, order)
 		val external = getExternalSources()
 		val mihon = getMihonSources()
 		val novels = getNovelSources()
@@ -134,9 +136,9 @@ class MangaSourcesRepository @Inject constructor(
 
 	suspend fun getPinnedSources(): Set<MangaSource> {
 		assimilateNewSources()
-		val skipNsfw = settings.isNsfwContentDisabled
+		val contentFilter = settings.contentFilter
 		val nativePinned = dao.findAllPinned().mapNotNullToSet {
-			it.source.toMangaSourceOrNull()?.takeUnless { x -> skipNsfw && x.isNsfw() }
+			it.source.toMangaSourceOrNull()?.takeIf { x -> x.isAllowedBy(contentFilter) }
 		}
 		val pinnedKeys = getPinnedSourceKeys()
 		val mihonPinned = getMihonSources().filter { sourceKeyOf(it) in pinnedKeys }
@@ -146,11 +148,26 @@ class MangaSourcesRepository @Inject constructor(
 
 	suspend fun getTopSources(limit: Int): List<MangaSource> {
 		assimilateNewSources()
-		val nativeTop = dao.findLastUsed(limit).toSources(settings.isNsfwContentDisabled, null).map { it.mangaSource }
+		val nativeTop = dao.findLastUsed(limit).toSources(settings.contentFilter, null).map { it.mangaSource }
 		val externalTop = (getMihonSources() + getNovelSources())
 			.filter { usagePrefs.getLong(sourceKeyOf(it), 0L) > 0L }
 			.sortedByDescending { usagePrefs.getLong(sourceKeyOf(it), 0L) }
 		return (externalTop + nativeTop).take(limit)
+	}
+
+	suspend fun isSourceEnabled(source: MangaSource): Boolean {
+		val unwrapped = source.unwrap()
+		val resolved = when (unwrapped) {
+			is ParserMangaSource -> ActiveParsers.findSource(unwrapped.name) ?: unwrapped
+			is org.koitharu.kotatsu.core.model.MissingMangaSource -> ActiveParsers.findSource(unwrapped.name) ?: return true
+			else -> return true
+		}
+		if (settings.isAllSourcesEnabled) {
+			return true
+		}
+		assimilateNewSources()
+		val enabled = dao.isEnabled(resolved.name) ?: dao.isEnabled(unwrapped.name)
+		return enabled == true
 	}
 
 	suspend fun getDisabledSources(): Set<MangaSource> {
@@ -185,13 +202,15 @@ class MangaSourcesRepository @Inject constructor(
 			entities.retainAll { it.addedIn == BuildConfig.VERSION_CODE }
 		}
 		val sources = entities.toSources(
-			skipNsfwSources = settings.isNsfwContentDisabled,
+			contentFilter = settings.contentFilter,
 			sortOrder = sortOrder,
 		).run {
 			mapNotNullTo(ArrayList(size)) { it.mangaSource as? ParserMangaSource }
 		}
 		if (locale != null) {
-			sources.retainAll { it.locale == locale }
+			sources.retainAll {
+				it.locale == locale || (locale.isNotEmpty() && it.availableLanguages.any { l -> l.equals(locale, ignoreCase = true) })
+			}
 		}
 		if (excludeBroken) {
 			sources.removeAll { it.isBroken }
@@ -213,44 +232,44 @@ class MangaSourcesRepository @Inject constructor(
 
 	fun observeEnabledSourcesCount(): Flow<Int> {
 		return combine(
-			observeIsNsfwDisabled(),
+			observeContentFilter(),
 			observeAllEnabled().flatMapLatest { isAllSourcesEnabled ->
 				dao.observeAll(!isAllSourcesEnabled, SourcesSortOrder.MANUAL)
 			},
 			observeParsers(),
-		) { skipNsfw, sources, _ ->
+		) { contentFilter, sources, _ ->
 			sources.count {
-				it.source.toMangaSourceOrNull()?.let { s -> !skipNsfw || !s.isNsfw() } == true
+				it.source.toMangaSourceOrNull()?.isAllowedBy(contentFilter) == true
 			}
 		}.distinctUntilChanged().onStart { assimilateNewSources() }
 	}
 
 	fun observeAvailableSourcesCount(): Flow<Int> {
 		return combine(
-			observeIsNsfwDisabled(),
+			observeContentFilter(),
 			observeAllEnabled().flatMapLatest { isAllSourcesEnabled ->
 				dao.observeAll(!isAllSourcesEnabled, SourcesSortOrder.MANUAL)
 			},
 			observeParsers(),
-		) { skipNsfw, enabledSources, _ ->
+		) { contentFilter, enabledSources, _ ->
 			val enabled = enabledSources.mapToSet { it.source }
 			allMangaSources.count { x ->
-				x.name !in enabled && (!skipNsfw || !x.isNsfw())
+				x.name !in enabled && x.isAllowedBy(contentFilter)
 			}
 		}.distinctUntilChanged().onStart { assimilateNewSources() }
 	}
 
 	fun observeEnabledSources(): Flow<List<MangaSourceInfo>> = combine(
-		observeIsNsfwDisabled(),
+		observeContentFilter(),
 		observeAllEnabled(),
 		observeSortOrder(),
 		observeParsers(),
-	) { skipNsfw, allEnabled, order, _ ->
+	) { contentFilter, allEnabled, order, _ ->
 		// Re-emits when a score download lands, so the order and the flames update without waiting
 		// for the sources table to change. Local stats are left out on purpose: they change on every
 		// search, and the list reshuffling under the user's finger would be worse than slightly stale.
 		combine(dao.observeAll(!allEnabled, order), observeScoreUpdates()) { entities, _ -> entities }.map {
-			it.toSources(skipNsfw, order).sortedByScoreIfNeeded(order)
+			it.toSources(contentFilter, order).sortedByScoreIfNeeded(order)
 		}
 	}.flattenLatest()
 		.onStart { assimilateNewSources() }
@@ -282,7 +301,7 @@ class MangaSourcesRepository @Inject constructor(
 		}
 		for (entity in entities) {
 			val source = entity.source.toMangaSourceOrNull() ?: continue
-			if (source in allMangaSources) {
+			if (source.name == entity.source && source in allMangaSources) {
 				result.add(source to entity.isEnabled)
 			}
 		}
@@ -320,19 +339,19 @@ class MangaSourcesRepository @Inject constructor(
 		}
 	}
 
-	fun observeHasNewSources(): Flow<Boolean> = combine(observeIsNsfwDisabled(), observeParsers()) { skipNsfw, _ ->
-		val sources = dao.findAllFromVersion(BuildConfig.VERSION_CODE).toSources(skipNsfw, null)
+	fun observeHasNewSources(): Flow<Boolean> = combine(observeContentFilter(), observeParsers()) { contentFilter, _ ->
+		val sources = dao.findAllFromVersion(BuildConfig.VERSION_CODE).toSources(contentFilter, null)
 		sources.isNotEmpty() && sources.size != allMangaSources.size
 	}.onStart { assimilateNewSources() }
 
 	fun observeHasNewSourcesForBadge(): Flow<Boolean> = combine(
 		settings.observeAsFlow(AppSettings.KEY_SOURCES_VERSION) { sourcesVersion },
-		observeIsNsfwDisabled(),
+		observeContentFilter(),
 		settings.observeAsFlow(AppSettings.KEY_SOURCES_NEW_DOWNLOADED) { hasNewDownloadedSources },
 		observeParsers(),
-	) { version, skipNsfw, hasDownloaded, _ ->
+	) { version, contentFilter, hasDownloaded, _ ->
 		if (version < BuildConfig.VERSION_CODE) {
-			val sources = dao.findAllFromVersion(version).toSources(skipNsfw, null)
+			val sources = dao.findAllFromVersion(version).toSources(contentFilter, null)
 			sources.isNotEmpty()
 		} else {
 			hasDownloaded
@@ -369,7 +388,9 @@ class MangaSourcesRepository @Inject constructor(
 	}
 
 	private suspend fun insertNewSources(): Boolean {
-		val new = getNewSources()
+		val existingEntities = dao.findAll()
+		val existingNames = existingEntities.mapTo(HashSet(existingEntities.size)) { it.source }
+		val new = allMangaSources.filterTo(LinkedHashSet()) { it.name !in existingNames }
 		if (new.isEmpty()) {
 			return false
 		}
@@ -377,16 +398,28 @@ class MangaSourcesRepository @Inject constructor(
 			// Sources that came with no update of the app, after the ones of this version were looked at
 			settings.hasNewDownloadedSources = true
 		}
+		// Seamless Kotatsu -> Rust state migration: preserve enabled, pinned, sort order, and last-used timestamps
+		val legacyByRustId = HashMap<String, MangaSourceEntity>()
+		for (entity in existingEntities) {
+			val mapped = ActiveParsers.findSource(entity.source)?.name ?: continue
+			if (mapped != entity.source) {
+				val prev = legacyByRustId[mapped]
+				if (prev == null || (entity.isEnabled && !prev.isEnabled) || (entity.isPinned && !prev.isPinned)) {
+					legacyByRustId[mapped] = entity
+				}
+			}
+		}
 		var maxSortKey = dao.getMaxSortKey()
 		val isAllEnabled = settings.isAllSourcesEnabled
 		val entities = new.map { x ->
+			val migrated = legacyByRustId[x.name]
 			MangaSourceEntity(
 				source = x.name,
-				isEnabled = isAllEnabled,
-				sortKey = ++maxSortKey,
-				addedIn = BuildConfig.VERSION_CODE,
-				lastUsedAt = 0,
-				isPinned = false,
+				isEnabled = migrated?.isEnabled ?: isAllEnabled,
+				sortKey = migrated?.sortKey ?: ++maxSortKey,
+				addedIn = migrated?.addedIn ?: BuildConfig.VERSION_CODE,
+				lastUsedAt = migrated?.lastUsedAt ?: 0,
+				isPinned = migrated?.isPinned ?: false,
 				cfState = CloudFlareHelper.PROTECTION_NOT_DETECTED,
 			)
 		}
@@ -478,14 +511,17 @@ class MangaSourcesRepository @Inject constructor(
 	}
 
 	private fun List<MangaSourceEntity>.toSources(
-		skipNsfwSources: Boolean,
+		contentFilter: ContentWarning,
 		sortOrder: SourcesSortOrder?,
 	): MutableList<MangaSourceInfo> {
 		val isAllEnabled = settings.isAllSourcesEnabled
 		val result = ArrayList<MangaSourceInfo>(size)
 		for (entity in this) {
 			val source = entity.source.toMangaSourceOrNull() ?: continue
-			if (skipNsfwSources && source.isNsfw()) {
+			if (source.name != entity.source) {
+				continue
+			}
+			if (!source.isAllowedBy(contentFilter)) {
 				continue
 			}
 			if (source in allMangaSources) {
@@ -548,9 +584,10 @@ class MangaSourcesRepository @Inject constructor(
 	fun observeScoreUpdates(): Flow<Unit> =
 		sourceRanker?.observeScores()?.map { } ?: flowOf(Unit)
 
-	private fun observeIsNsfwDisabled() = settings.observeAsFlow(AppSettings.KEY_DISABLE_NSFW) {
-		isNsfwContentDisabled
-	}
+	private fun observeContentFilter() = combine(
+		settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
+		settings.observeAsFlow(AppSettings.KEY_DISABLE_NSFW) { isNsfwContentDisabled },
+	) { filter, _ -> filter }.distinctUntilChanged()
 
 	private fun observeSortOrder() = settings.observeAsFlow(AppSettings.KEY_SOURCES_ORDER) {
 		sourcesSortOrder
@@ -724,5 +761,6 @@ class MangaSourcesRepository @Inject constructor(
 		return ResolvedSource(active, active.languageDisplayName)
 	}
 
-	private fun String.toMangaSourceOrNull(): ParserMangaSource? = ActiveParsers.findSource(this)
+	private fun String.toMangaSourceOrNull(): ParserMangaSource? =
+		ActiveParsers.findSource(this)?.takeIf { it.name == this }
 }

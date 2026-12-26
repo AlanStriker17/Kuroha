@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.settings
 
 import android.content.pm.ActivityInfo
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -64,6 +65,9 @@ class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_setti
 	@Inject
 	lateinit var activityRecreationHandle: ActivityRecreationHandle
 
+	@Inject
+	lateinit var settings: AppSettings
+
 	override fun onCreateView(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
@@ -74,6 +78,7 @@ class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_setti
 			KurohaTheme {
 				ReaderScreen(
 					onTapActions = router::openReaderTapGridSettings,
+					settings = settings,
 					onOpenCategories = router::openFavoriteCategories,
 					onReaderBar = {
 						(activity as? SettingsActivity)?.openFragment(
@@ -91,6 +96,7 @@ class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_setti
 
 @Composable
 private fun ReaderScreen(
+	settings: AppSettings,
 	onTapActions: () -> Unit,
 	onReaderBar: () -> Unit,
 	onOpenCategories: () -> Unit,
@@ -136,9 +142,19 @@ private fun ReaderScreen(
 	var readerNavigationInverted by rememberBooleanPref(AppSettings.KEY_READER_NAVIGATION_INVERTED, false)
 	var readerAnimation by rememberStringPref(AppSettings.KEY_READER_ANIMATION, ReaderAnimation.DEFAULT.name)
 	var webtoonPullGesture by rememberBooleanPref(AppSettings.KEY_WEBTOON_PULL_GESTURE, false)
-	var enhancedColors by rememberBooleanPref(AppSettings.KEY_32BIT_COLOR, false)
+	var enhancedColors by rememberBooleanPref(AppSettings.KEY_32BIT_COLOR, settings.is32BitColorsEnabled)
+	var wideColorGamut by rememberBooleanPref(AppSettings.KEY_WIDE_COLOR_GAMUT, false)
 	var readerOptimize by rememberBooleanPref(AppSettings.KEY_READER_OPTIMIZE, false)
-	var readerUpscale by rememberBooleanPref(AppSettings.KEY_READER_UPSCALE, false)
+	var readerUpsampling by rememberStringPref(
+		AppSettings.KEY_READER_UPSAMPLING,
+		org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode.BILINEAR.name,
+	)
+	var readerDownsampling by rememberStringPref(
+		AppSettings.KEY_READER_DOWNSAMPLING,
+		org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.DEFAULT.name,
+	)
+	var readerLinearLight by rememberBooleanPref(AppSettings.KEY_READER_LINEAR_LIGHT, false)
+	var readerStretchSmall by rememberBooleanPref(AppSettings.KEY_READER_STRETCH_SMALL, false)
 	var readerCrop by rememberStringSetPref(AppSettings.KEY_READER_CROP, emptySet())
 	var readerRotateWide by rememberBooleanPref(AppSettings.KEY_READER_ROTATE_WIDE, true)
 	var readerRotateWideInvert by rememberBooleanPref(AppSettings.KEY_READER_ROTATE_WIDE_INVERT, false)
@@ -160,6 +176,7 @@ private fun ReaderScreen(
 	var pagesNumbers by rememberBooleanPref(AppSettings.KEY_PAGES_NUMBERS, false)
 	var titleTapToRead by rememberBooleanPref(AppSettings.KEY_TITLE_TAP_TO_READ, false)
 	var checkDuplicates by rememberBooleanPref(AppSettings.KEY_CHECK_DUPLICATES, true)
+	var hideDecimalChapters by rememberBooleanPref(AppSettings.KEY_HIDE_DECIMAL_CHAPTERS, false)
 
 	val isWebtoonMode = readerMode == ReaderMode.WEBTOON.name
 
@@ -206,6 +223,17 @@ private fun ReaderScreen(
 						checked = checkDuplicates,
 						onCheckedChange = { checkDuplicates = it },
 						icon = R.drawable.ic_duplicate,
+
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.hide_decimal_chapters),
+						subtitle = stringResource(R.string.hide_decimal_chapters_summary),
+						checked = hideDecimalChapters,
+						onCheckedChange = { hideDecimalChapters = it },
+						icon = R.drawable.ic_filter_menu,
 
 						shape = pos.shape,
 					)
@@ -441,15 +469,14 @@ private fun ReaderScreen(
 						shape = pos.shape,
 					)
 				}
-				if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 					item { pos ->
 						SwitchSettingsItem(
-							title = stringResource(R.string.reader_upscale),
-							subtitle = stringResource(R.string.reader_upscale_summary),
-							checked = readerUpscale,
-							onCheckedChange = { readerUpscale = it },
-							icon = R.drawable.ic_sparkles,
-
+							title = stringResource(R.string.wide_color_gamut),
+							subtitle = stringResource(R.string.wide_color_gamut_summary),
+							checked = wideColorGamut,
+							onCheckedChange = { wideColorGamut = it },
+							icon = R.drawable.ic_images,
 							shape = pos.shape,
 						)
 					}
@@ -486,6 +513,64 @@ private fun ReaderScreen(
 						onSplitManualChange = { readerWideSplitManual = it },
 						counterClockwise = readerRotateWideInvert,
 						onCounterClockwiseChange = { readerRotateWideInvert = it },
+						shape = pos.shape,
+					)
+				}
+			}
+		}
+		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		item {
+			SettingsGroup(title = "Scaling (Default)") {
+				item { pos ->
+					ListSettingsItem(
+						title = "Upsampling mode",
+						entries = listOf("Bilinear (Default)", "Lanczos3", "Bicubic Mitchell", "Nearest neighbour"),
+						entryValues = listOf(
+							org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode.BILINEAR.name,
+							org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode.LANCZOS3.name,
+							org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode.MITCHELL.name,
+							org.koitharu.kotatsu.reader.domain.ReaderUpsamplingMode.NEAREST.name,
+						),
+						selectedValue = readerUpsampling,
+						onValueChange = { readerUpsampling = it },
+						icon = R.drawable.ic_sparkles,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					ListSettingsItem(
+						title = "Downsampling kernel",
+						entries = listOf("Default (Android)", "Lanczos3", "Lanczos2", "Mitchell"),
+						entryValues = listOf(
+							org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.DEFAULT.name,
+							org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.LANCZOS3.name,
+							org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.LANCZOS2.name,
+							org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.MITCHELL.name,
+						),
+						selectedValue = readerDownsampling,
+						onValueChange = { readerDownsampling = it },
+						icon = R.drawable.ic_filter_funnel,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = "Linear light downsampling",
+						subtitle = "Slower but more accurate for screentones",
+						checked = readerLinearLight,
+						onCheckedChange = { readerLinearLight = it },
+						icon = R.drawable.ic_images,
+						shape = pos.shape,
+						enabled = readerDownsampling != org.koitharu.kotatsu.reader.domain.ReaderDownsamplingKernel.DEFAULT.name,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = "Stretch small images",
+						subtitle = "Upsample low-res pages to screen width",
+						checked = readerStretchSmall,
+						onCheckedChange = { readerStretchSmall = it },
+						icon = R.drawable.ic_expand,
 						shape = pos.shape,
 					)
 				}
