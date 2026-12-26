@@ -211,6 +211,7 @@ open class CoilImageView @JvmOverloads constructor(
 		)
 		scale(scaleType.toCoilScale())
 		allowRgb565(allowRgb565)
+		allowHardware(false)
 	}
 
 	/**
