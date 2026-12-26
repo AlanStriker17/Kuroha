@@ -119,6 +119,8 @@ fun mangaGridItemAD(
 
 	FontAccessor.getTypeface(context)?.let { binding.textViewTitle.typeface = it }
 	binding.imageViewCover.crossfadeDurationFactor = 0f
+	// Transitions can snapshot the list; software rendering cannot draw hardware bitmaps.
+	binding.imageViewCover.allowHardware = false
 
 	val coverContainer = binding.imageViewCover.parent as? FrameLayout
 	val pill = LayoutInflater.from(context).inflate(R.layout.item_unread_pill, coverContainer, false) as TextView

@@ -16,6 +16,9 @@ fun scrobblingInfoAD(
 		router.showScrobblingInfoSheet(bindingAdapterPosition)
 	}
 
+	// The details AutoTransition can snapshot this RecyclerView; keep covers software-backed.
+	binding.imageViewCover.allowHardware = false
+
 	bind {
 		binding.imageViewCover.setImageAsync(item.coverUrl)
 		binding.textViewTitle.setText(item.scrobbler.titleResId)

@@ -25,6 +25,9 @@ fun mangaListItemAD(
 		}
 	}
 
+	// The list can be snapshotted by a transition; keep covers software-backed.
+	binding.imageViewCover.allowHardware = false
+
 	var lastTooltipId = Long.MIN_VALUE
 	var lastItem: MangaCompactListModel? = null
 

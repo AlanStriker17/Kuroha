@@ -27,6 +27,9 @@ fun mangaListDetailedItemAD(
 		}
 	}
 
+	// The list can be snapshotted by a transition; keep covers software-backed.
+	binding.imageViewCover.allowHardware = false
+
 	var lastItem: MangaDetailedListModel? = null
 
 	bind { payloads ->

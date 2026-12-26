@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import coil3.ImageLoader
+import coil3.request.allowHardware
 import coil3.request.Disposable
 import coil3.size.Scale
 import coil3.size.Size
@@ -304,6 +305,7 @@ abstract class MangaListFragment :
 
 				else -> return
 			}
+			// The list can be snapshotted by a transition; keep prefetch covers software-backed.
 			val request = buildCoverRequest(
 				context = context,
 				coverUrl = coverUrl,
@@ -312,7 +314,9 @@ abstract class MangaListFragment :
 				scale = Scale.FILL,
 				allowRgb565 = allowRgb565,
 				applyTrim = applyTrim,
-			).build()
+			)
+				.allowHardware(false)
+				.build()
 			coverPrefetchDisposables += coil.enqueue(request)
 		}
 	}

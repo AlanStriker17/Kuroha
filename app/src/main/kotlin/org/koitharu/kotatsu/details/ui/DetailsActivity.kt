@@ -554,6 +554,8 @@ class DetailsActivity :
 	}
 
 	private fun loadCover(imageUrl: String?) {
+		// The description AutoTransition snapshots the cover; software bitmaps avoid the crash.
+		viewBinding.imageViewCover.allowHardware = false
 		viewBinding.imageViewCover.setImageAsync(imageUrl, viewModel.getMangaOrNull())
 		loadCoverBackground(imageUrl)
 	}
