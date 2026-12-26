@@ -48,7 +48,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --stacktrace -Pkotlin.incremental=false --no-build-cache
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
