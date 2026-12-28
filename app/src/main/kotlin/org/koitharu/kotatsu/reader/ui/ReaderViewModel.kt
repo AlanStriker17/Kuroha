@@ -578,7 +578,10 @@ class ReaderViewModel @Inject constructor(
     }
 
     private fun <T> List<T>.trySublist(fromIndex: Int, toIndex: Int): List<T> {
-        val fromIndexBounded = fromIndex.coerceAtMost(lastIndex)
+        if (isEmpty()) {
+            return emptyList()
+        }
+        val fromIndexBounded = fromIndex.coerceIn(0, lastIndex)
         val toIndexBounded = toIndex.coerceIn(fromIndexBounded, lastIndex)
         return if (fromIndexBounded == toIndexBounded) {
             emptyList()
