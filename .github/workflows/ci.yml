@@ -10,6 +10,7 @@ on:
       - "feat/**"
       - "fix/**"
       - "ci/**"
+      - "test/**"
   workflow_dispatch:
 
 concurrency:
