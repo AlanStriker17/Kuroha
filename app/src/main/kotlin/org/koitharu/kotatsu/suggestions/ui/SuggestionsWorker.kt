@@ -34,6 +34,7 @@ import androidx.work.await
 import androidx.work.workDataOf
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import dagger.Reusable
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -425,6 +426,7 @@ class SuggestionsWorker @AssistedInject constructor(
 					ImageRequest.Builder(applicationContext)
 						.data(manga.coverUrl)
 						.mangaSourceExtra(manga.source)
+						.allowHardware(false)
 						.build(),
 				).toBitmapOrNull(),
 			)

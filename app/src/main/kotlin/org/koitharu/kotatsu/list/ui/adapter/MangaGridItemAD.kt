@@ -26,6 +26,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.pow
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.image.HardwareBitmap
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.GridBadgeKind
 import org.koitharu.kotatsu.core.prefs.GridScrimKind
 import org.koitharu.kotatsu.core.prefs.GridStyleSpec
@@ -73,16 +75,17 @@ private fun darkenForWhiteText(color: Int): Int {
 }
 
 private fun extractGridTint(bitmap: Bitmap): Int? {
-	val scale = 64f / maxOf(bitmap.width, bitmap.height)
+	val source = HardwareBitmap.copyToSoftware(bitmap)
+	val scale = 64f / maxOf(source.width, source.height)
 	val small = if (scale < 1f) {
 		Bitmap.createScaledBitmap(
-			bitmap,
-			(bitmap.width * scale).toInt().coerceAtLeast(1),
-			(bitmap.height * scale).toInt().coerceAtLeast(1),
+			source,
+			(source.width * scale).toInt().coerceAtLeast(1),
+			(source.height * scale).toInt().coerceAtLeast(1),
 			true,
 		)
 	} else {
-		bitmap
+		source
 	}
 	return try {
 		val swatch = Palette.from(small)
@@ -91,7 +94,7 @@ private fun extractGridTint(bitmap: Bitmap): Int? {
 			.let { it.dominantSwatch ?: it.vibrantSwatch ?: it.mutedSwatch }
 		swatch?.let { darkenForWhiteText(it.rgb) }
 	} finally {
-		if (small !== bitmap) {
+		if (small !== source) {
 			small.recycle()
 		}
 	}
