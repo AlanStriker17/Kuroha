@@ -30,6 +30,7 @@ import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.tracker.domain.TrackingRepository
 import org.koitharu.kotatsu.tracker.domain.UpdatesListQuickFilter
 import org.koitharu.kotatsu.tracker.domain.model.MangaTracking
+import org.koitharu.kotatsu.tracker.work.TrackWorker
 import javax.inject.Inject
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.domain.model.LocalManga
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.SharedFlow
 class UpdatesViewModel @Inject constructor(
 	private val repository: TrackingRepository,
 	settings: AppSettings,
+	private val scheduler: TrackWorker.Scheduler,
 	private val mangaListMapper: MangaListMapper,
 	private val quickFilter: UpdatesListQuickFilter,
 	mangaDataRepository: MangaDataRepository,
@@ -83,13 +85,22 @@ class UpdatesViewModel @Inject constructor(
 		}
 	}
 
-	override fun onRefresh() = Unit
+	override fun onRefresh() {
+		scheduler.startNow()
+	}
 
 	override fun onRetry() = Unit
 
 	fun remove(ids: Set<Long>) {
 		launchJob(Dispatchers.Default) {
 			repository.clearUpdates(ids)
+		}
+	}
+
+	/** Marks a manga as read when one of its update cards is opened. */
+	fun markRead(mangaId: Long) {
+		launchJob(Dispatchers.Default) {
+			repository.markMangaRead(mangaId)
 		}
 	}
 
