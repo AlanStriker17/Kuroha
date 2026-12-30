@@ -269,8 +269,7 @@ class TrackingRepository @Inject constructor(
 		val indices = resolveLogIndices(stored, log.toUnreadChapterLog()) ?: return@withTransaction
 		val otherUnread = unread.asSequence()
 			.filter { it.id != trackLogId }
-			.map { resolveLogIndices(stored, it) ?: rawLogSize(it) }
-			.sumOf { it.size }
+			.sumOf { log -> resolveLogIndices(stored, log)?.size ?: rawLogSize(log) }
 		val current = db.getTracksDao().findNewChapters(mangaId)
 		val consumption = computeLogConsumption(current, indices.size, otherUnread)
 		db.getTrackLogsDao().markAsRead(trackLogId)

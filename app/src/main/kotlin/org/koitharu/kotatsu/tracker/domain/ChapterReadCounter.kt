@@ -56,7 +56,7 @@ fun resolveLogIndices(
 		val seen = HashSet<Long>()
 		for (id in log.chapterIds) {
 			if (!seen.add(id)) continue
-			val index = indexById[id] ?: return null
+			val index = indexById[id]?.index ?: return null
 			indices += index
 		}
 		return indices
