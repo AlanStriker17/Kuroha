@@ -270,21 +270,16 @@ class TrackingRepository @Inject constructor(
 			// leave everything untouched rather than risk clearing unread updates.
 			val chapters = db.getChaptersDao().findAll(mangaId)
 			if (chapters.isEmpty()) return@withTransaction
-			val indexByTitle = chapters.associate { it.title to it.index }
-			val unreadLogs = db.getTrackLogsDao().findUnreadByManga(mangaId)
-			var consumed = 0
-			for (log in unreadLogs) {
-				val names = log.chapters.lineSequence().filter { it.isNotBlank() }.toList()
-				if (names.isEmpty()) continue
-				val indices = names.mapNotNull { indexByTitle[it] }
-				if (indices.size != names.size) continue
-				consumed += indices.count { it <= readIndex }
-				if (indices.all { it <= readIndex }) {
-					db.getTrackLogsDao().markAsRead(log.id)
-				}
+			val stored = chapters.map { StoredChapter(it.chapterId, it.index) }
+			val unreadLogs = db.getTrackLogsDao().findUnreadByManga(mangaId).map {
+				UnreadChapterLog(it.id, it.chapterIds.lineSequence().mapNotNull { id -> id.toLongOrNull() }.toList())
+			}
+			val result = computeConsumedChapters(stored, unreadLogs, readIndex)
+			for (logId in result.readLogIds) {
+				db.getTrackLogsDao().markAsRead(logId)
 			}
 			val current = db.getTracksDao().findNewChapters(mangaId)
-			db.getTracksDao().setCounter(mangaId, (current - consumed).coerceAtLeast(0))
+			db.getTracksDao().setCounter(mangaId, (current - result.consumed).coerceAtLeast(0))
 		}
 	}
 
