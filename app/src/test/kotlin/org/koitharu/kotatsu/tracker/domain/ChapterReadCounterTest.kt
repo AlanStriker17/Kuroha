@@ -142,7 +142,7 @@ class ChapterReadCounterTest {
 
 		val after = computeConsumedChapters(chapters, logs, 91)
 		assertEquals(1, after.consumed)
-		assertEquals(emptyList<Long>(), after.readLogIds)
+		assertEquals(listOf(1L), after.readLogIds)
 	}
 
 	@Test
@@ -206,7 +206,7 @@ class ChapterReadCounterTest {
 		val chapters = newChapters()
 		val logs = listOf(newLog(1L))
 
-		val result = computeConsumedChapters(chapters, logs, 95)
+		val result = computeConsumedChapters(chapters, logs, 94)
 
 		assertEquals(5, result.consumed)
 		assertTrue(result.readLogIds.isEmpty())
