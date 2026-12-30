@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.image.TransitionBitmapSafety
 import org.koitharu.kotatsu.core.ui.BaseListAdapter
 import org.koitharu.kotatsu.core.util.ext.getQuantityStringSafe
 import org.koitharu.kotatsu.core.util.ext.setContentDescriptionAndTooltip
@@ -119,7 +120,8 @@ fun downloadItemAD(
 			binding.buttonExpand.setContentDescriptionAndTooltip(if (item.isExpanded) R.string.collapse else R.string.expand)
 			if (lastExpanded != null) {
 				// Animate the chapter list growing/shrinking and the items below sliding.
-				(itemView.parent as? ViewGroup)?.let { parent ->
+				val parent = itemView.parent as? ViewGroup
+				if (parent != null && TransitionBitmapSafety.makeSafe(parent)) {
 					TransitionManager.beginDelayedTransition(
 						parent,
 						ChangeBounds().apply {
