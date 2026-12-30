@@ -252,6 +252,12 @@ class TrackingRepository @Inject constructor(
 	 * chapter counts. Entries whose chapters lie beyond the read position stay unread, so reading
 	 * an early chapter does not clear later new chapters. Guarded against a negative index.
 	 */
+	suspend fun markChaptersReadUpTo(mangaId: Long, chapterId: Long) {
+		val chapters = db.getChaptersDao().findAll(mangaId)
+		val chapter = chapters.firstOrNull { it.chapterId == chapterId } ?: return
+		markChaptersReadUpTo(mangaId, chapter.index)
+	}
+
 	suspend fun markChaptersReadUpTo(mangaId: Long, chapterIndexZeroBased: Int) {
 		if (chapterIndexZeroBased < 0) return
 		val readIndex = chapterIndexZeroBased.coerceAtLeast(0)

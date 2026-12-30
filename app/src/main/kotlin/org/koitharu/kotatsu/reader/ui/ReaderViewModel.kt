@@ -402,10 +402,8 @@ class ReaderViewModel @Inject constructor(
      */
     private suspend fun markChapterRead(currentChapterId: Long) {
         val mangaId = mangaDetails.value?.id ?: return
-        val chapterIndex = mangaDetails.value?.allChapters?.indexOfFirst { it.id == currentChapterId } ?: -1
-        if (chapterIndex < 0) return
         try {
-            trackingRepository.markChaptersReadUpTo(mangaId, chapterIndex)
+            trackingRepository.markChaptersReadUpTo(mangaId, currentChapterId)
         } catch (e: Exception) {
             // A tracking write failure must never interrupt reading.
         }
