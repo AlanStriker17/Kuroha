@@ -9,6 +9,7 @@ import coil3.Image
 import coil3.asImage
 import coil3.request.Disposable
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler.Companion.suppressCaptchaErrors
 import org.koitharu.kotatsu.core.image.CoilImageView
@@ -25,6 +26,13 @@ class FaviconView @JvmOverloads constructor(
 
 	@StyleRes
 	private var iconStyle: Int = R.style.FaviconDrawable
+
+	protected override fun newRequestBuilder() = super.newRequestBuilder().apply {
+		// Source/extension icons can be snapshotted by the activity's default
+		// Visibility transition during predictive back; hardware bitmaps cannot
+		// be drawn into a software canvas in that path.
+		allowHardware(false)
+	}
 
 	init {
 		context.withStyledAttributes(attrs, R.styleable.FaviconView, defStyleAttr) {
