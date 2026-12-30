@@ -577,19 +577,6 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    private fun <T> List<T>.trySublist(fromIndex: Int, toIndex: Int): List<T> {
-        if (isEmpty()) {
-            return emptyList()
-        }
-        val fromIndexBounded = fromIndex.coerceIn(0, lastIndex)
-        val toIndexBounded = toIndex.coerceIn(fromIndexBounded, lastIndex)
-        return if (fromIndexBounded == toIndexBounded) {
-            emptyList()
-        } else {
-            subList(fromIndexBounded, toIndexBounded)
-        }
-    }
-
     @WorkerThread
     private fun notifyStateChanged() {
         val state = getCurrentState() ?: return
@@ -760,5 +747,18 @@ class ReaderViewModel @Inject constructor(
     } else {
         other.addSuppressed(this)
         other
+    }
+}
+
+internal fun <T> List<T>.trySublist(fromIndex: Int, toIndex: Int): List<T> {
+    if (isEmpty()) {
+        return emptyList()
+    }
+    val fromIndexBounded = fromIndex.coerceIn(0, lastIndex)
+    val toIndexBounded = toIndex.coerceIn(fromIndexBounded, lastIndex)
+    return if (fromIndexBounded == toIndexBounded) {
+        emptyList()
+    } else {
+        subList(fromIndexBounded, toIndexBounded)
     }
 }
