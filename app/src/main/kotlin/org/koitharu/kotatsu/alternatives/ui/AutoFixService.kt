@@ -13,6 +13,7 @@ import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.runBlocking
 import org.koitharu.kotatsu.R
@@ -144,6 +145,7 @@ class AutoFixService : CoroutineIntentService() {
 						ImageRequest.Builder(this)
 							.data(replacement.coverUrl)
 							.mangaSourceExtra(replacement.source)
+							.allowHardware(false)
 							.build(),
 					).toBitmapOrNull(),
 				)

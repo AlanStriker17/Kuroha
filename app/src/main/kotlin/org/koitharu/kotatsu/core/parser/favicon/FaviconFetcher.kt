@@ -22,6 +22,7 @@ import coil3.request.Options
 import coil3.size.pxOrElse
 import coil3.toAndroidUri
 import coil3.toBitmap
+import org.koitharu.kotatsu.core.image.HardwareBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -232,7 +233,7 @@ class FaviconFetcher(
 		when (result) {
 			is ImageFetchResult -> {
 				if (result.dataSource == DataSource.NETWORK) {
-					localStorageCache.set(key, result.image.toBitmap()).asFetchResult()
+					localStorageCache.set(key, HardwareBitmap.copyToSoftware(result.image.toBitmap())).asFetchResult()
 				} else {
 					result
 				}
