@@ -162,12 +162,10 @@ class FeedFragment :
 	}
 
 	override fun onItemClick(item: FeedItem) {
-		viewModel.onItemClick(item)
 		router.openDetails(item.toMangaWithOverride())
 	}
 
 	override fun onReadClick(item: FeedItem) {
-		viewModel.onItemClick(item)
 		router.openReader(item.toMangaWithOverride())
 	}
 

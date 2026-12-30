@@ -237,6 +237,57 @@ class TrackingRepository @Inject constructor(
 
 	suspend fun markAsRead(trackLogId: Long) = db.getTrackLogsDao().markAsRead(trackLogId)
 
+	suspend fun markChaptersReadUpTo(mangaId: Long, chapterIndexZeroBased: Int) {
+		if (chapterIndexZeroBased < 0) return
+		db.withTransaction {
+			val chapters = db.getChaptersDao().findAll(mangaId)
+			if (chapters.isEmpty()) return@withTransaction
+			val stored = chapters.map { StoredChapter(it.chapterId, it.index, it.title) }
+			val logs = db.getTrackLogsDao().findUnreadByManga(mangaId).map { it.toUnreadChapterLog() }
+			val result = computeConsumedChapters(stored, logs, chapterIndexZeroBased)
+			if (result.readLogIds.isNotEmpty()) {
+				db.getTrackLogsDao().markAsRead(result.readLogIds)
+			}
+			val current = db.getTracksDao().findNewChapters(mangaId)
+			db.getTracksDao().setCounter(mangaId, (current - result.consumed).coerceAtLeast(0))
+		}
+	}
+
+	suspend fun markChaptersReadUpTo(mangaId: Long, chapterId: Long) {
+		val chapter = db.getChaptersDao().find(mangaId, chapterId) ?: return
+		markChaptersReadUpTo(mangaId, chapter.index)
+	}
+
+	suspend fun markLogReadConsumingChapters(trackLogId: Long) = db.withTransaction {
+		val log = db.getTrackLogsDao().find(trackLogId) ?: return@withTransaction
+		if (!log.isUnread) return@withTransaction
+		val mangaId = log.mangaId
+		val chapters = db.getChaptersDao().findAll(mangaId)
+		if (chapters.isEmpty()) return@withTransaction
+		val stored = chapters.map { StoredChapter(it.chapterId, it.index, it.title) }
+		val unread = db.getTrackLogsDao().findUnreadByManga(mangaId).map { it.toUnreadChapterLog() }
+		val indices = resolveLogIndices(stored, log.toUnreadChapterLog()) ?: return@withTransaction
+		val otherUnread = unread.asSequence()
+			.filter { it.id != trackLogId }
+			.map { resolveLogIndices(stored, it) ?: rawLogSize(it) }
+			.sumOf { it.size }
+		val current = db.getTracksDao().findNewChapters(mangaId)
+		val consumption = computeLogConsumption(current, indices.size, otherUnread)
+		db.getTrackLogsDao().markAsRead(trackLogId)
+		db.getTracksDao().setCounter(mangaId, consumption.newCounter)
+	}
+
+	private fun TrackLogEntity.toUnreadChapterLog(): UnreadChapterLog {
+		val idLines = chapterIds.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+		val ids = idLines.mapNotNull { it.toLongOrNull() }
+		val chapterIds = if (ids.size == idLines.size) ids else emptyList()
+		val chapterNames = chapters.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+		return UnreadChapterLog(id, chapterIds, chapterNames)
+	}
+
+	private fun rawLogSize(log: UnreadChapterLog): Int =
+		if (log.chapterIds.isNotEmpty()) log.chapterIds.size else log.chapterNames.size
+
 	/**
 	 * Deletes a single feed entry and returns it, so the caller can offer to put it back.
 	 * Returns null if it was already gone.
@@ -270,6 +321,7 @@ class TrackingRepository @Inject constructor(
 				val logEntity = TrackLogEntity(
 					mangaId = updates.manga.id,
 					chapters = updates.newChapters.joinToString("\n") { x -> x.name },
+					chapterIds = formatChapterIds(updates.newChapters),
 					createdAt = System.currentTimeMillis(),
 					isUnread = true,
 				)
