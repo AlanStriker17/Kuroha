@@ -121,6 +121,7 @@ class ReaderViewModel @Inject constructor(
     downloadScheduler = downloadScheduler,
     deleteLocalMangaUseCase = deleteLocalMangaUseCase,
     localStorageChanges = localStorageChanges,
+    trackingRepository = trackingRepository,
 ) {
     private val intent = MangaIntent(savedStateHandle)
 
