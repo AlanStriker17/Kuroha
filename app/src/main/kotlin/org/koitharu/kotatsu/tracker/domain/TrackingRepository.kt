@@ -238,6 +238,65 @@ class TrackingRepository @Inject constructor(
 	suspend fun markAsRead(trackLogId: Long) = db.getTrackLogsDao().markAsRead(trackLogId)
 
 	/**
+	 * Marks a manga as read: clears its unread-chapter counter and all its unread feed logs,
+	 * atomically, in a single transaction. Used when a chapter is opened.
+	 */
+	suspend fun markMangaRead(mangaId: Long) = db.withTransaction {
+		db.getTracksDao().clearCounter(mangaId)
+		db.getTrackLogsDao().markAllAsRead(listOf(mangaId))
+	}
+
+	/**
+	 * Marks the feed entries that are fully read by reaching [chapterIndexZeroBased] (a chapter
+	 * whose stored index is at or before it) as read, decrementing [tracks.chapters_new] by their
+	 * chapter counts. Entries whose chapters lie beyond the read position stay unread, so reading
+	 * an early chapter does not clear later new chapters. Guarded against a negative index.
+	 */
+	suspend fun markChaptersReadUpTo(mangaId: Long, chapterId: Long) {
+		val chapters = db.getChaptersDao().findAll(mangaId)
+		val chapter = chapters.firstOrNull { it.chapterId == chapterId } ?: return
+		markChaptersReadUpTo(mangaId, chapter.index)
+	}
+
+	suspend fun markChaptersReadUpTo(mangaId: Long, chapterIndexZeroBased: Int) {
+		if (chapterIndexZeroBased < 0) return
+		val readIndex = chapterIndexZeroBased.coerceAtLeast(0)
+		db.withTransaction {
+			// Resolve each unread feed entry's chapter names to stored chapter indices so we
+			// consume only the chapters at or before the read position, and mark an entry read
+			// only when ALL of its chapters are consumed. Entries that extend beyond the read
+			// position stay unread, so reading an early chapter does not clear later chapters.
+			// Without the stored chapter list we cannot tell which entries are consumed, so we
+			// leave everything untouched rather than risk clearing unread updates.
+			val chapters = db.getChaptersDao().findAll(mangaId)
+			if (chapters.isEmpty()) return@withTransaction
+			val stored = chapters.map { StoredChapter(it.chapterId, it.index) }
+			val unreadLogs = db.getTrackLogsDao().findUnreadByManga(mangaId).map {
+				UnreadChapterLog(it.id, it.chapterIds.lineSequence().mapNotNull { id -> id.toLongOrNull() }.toList())
+			}
+			val result = computeConsumedChapters(stored, unreadLogs, readIndex)
+			for (logId in result.readLogIds) {
+				db.getTrackLogsDao().markAsRead(logId)
+			}
+			val current = db.getTracksDao().findNewChapters(mangaId)
+			db.getTracksDao().setCounter(mangaId, (current - result.consumed).coerceAtLeast(0))
+		}
+	}
+
+	/**
+	 * Marks a single feed entry read and decrements the manga's unread-chapter counter by the
+	 * number of chapters in that entry (floored at 0), atomically, so the Updates counter stays
+	 * consistent with the Feed's unread state.
+	 */
+	suspend fun markLogReadConsumingChapters(trackLogId: Long) = db.withTransaction {
+		val log = db.getTrackLogsDao().find(trackLogId) ?: return@withTransaction
+		db.getTrackLogsDao().markAsRead(trackLogId)
+		val chapterCount = log.chapters.lineSequence().count { it.isNotBlank() }
+		val current = db.getTracksDao().findNewChapters(log.mangaId)
+		db.getTracksDao().setCounter(log.mangaId, (current - chapterCount).coerceAtLeast(0))
+	}
+
+	/**
 	 * Deletes a single feed entry and returns it, so the caller can offer to put it back.
 	 * Returns null if it was already gone.
 	 */
@@ -279,14 +338,13 @@ class TrackingRepository @Inject constructor(
 	}
 
 	suspend fun clearUpdates(ids: Collection<Long>) {
-		when {
-			ids.isEmpty() -> return
-			ids.size == 1 -> db.getTracksDao().clearCounter(ids.single())
-			else -> db.withTransaction {
-				for (id in ids) {
-					db.getTracksDao().clearCounter(id)
-				}
+		if (ids.isEmpty()) return
+		db.withTransaction {
+			val tracksDao = db.getTracksDao()
+			for (id in ids) {
+				tracksDao.clearCounter(id)
 			}
+			db.getTrackLogsDao().markAllAsRead(ids)
 		}
 	}
 
