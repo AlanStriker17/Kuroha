@@ -17,6 +17,7 @@ import coil3.request.Disposable
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import coil3.size.Dimension
 import coil3.size.Size
 import coil3.size.SizeResolver
@@ -192,7 +193,7 @@ class CoverImageView @JvmOverloads constructor(
 		scale = scaleType.toCoilScale(),
 		allowRgb565 = allowRgb565,
 		applyTrim = trimImage && applyTrim,
-	).applyViewOptions()
+	).applyViewOptions().allowHardware(allowHardware)
 
 	@Deprecated("Use newRequestBuilder(applyTrim) instead", level = DeprecationLevel.HIDDEN)
 	override fun newRequestBuilder() = newRequestBuilder(applyTrim = true, coverUrl = null, manga = null)

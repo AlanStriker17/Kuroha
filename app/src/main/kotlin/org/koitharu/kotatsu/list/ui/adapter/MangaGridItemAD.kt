@@ -324,6 +324,7 @@ fun mangaGridItemAD(
 					TextDrawable.create(context, letter, com.google.android.material.R.attr.textAppearanceTitleSmall)
 				)
 			} else {
+				binding.imageViewCover.allowHardware = false
 				binding.imageViewCover.setImageAsync(item.coverUrl, item.manga)
 			}
 		}

@@ -97,6 +97,7 @@ fun downloadItemAD(
 		if (binding.textViewTitle.text != title) {
 			binding.textViewTitle.text = title
 		}
+		binding.imageViewCover.allowHardware = false
 		binding.imageViewCover.setImageAsync(item.manga?.coverUrl, item.manga)
 		val isDifferentItem = lastBoundId != item.id
 		lastBoundId = item.id

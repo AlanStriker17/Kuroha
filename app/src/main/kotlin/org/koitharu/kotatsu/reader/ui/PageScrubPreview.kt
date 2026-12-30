@@ -58,6 +58,7 @@ class PageScrubPreview(private val slider: Slider) {
 		val height = context.resources.getDimensionPixelSize(R.dimen.reader_scrub_preview_height)
 		// The popup is measured with UNSPECIFIED, so the request needs the size spelled out.
 		binding.imageViewThumb.exactImageSize = Size(width, height)
+		binding.imageViewThumb.allowHardware = false
 		binding.root.measure(
 			View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
 			View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),

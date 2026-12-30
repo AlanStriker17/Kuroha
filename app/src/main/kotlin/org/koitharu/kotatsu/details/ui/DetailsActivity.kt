@@ -29,6 +29,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.transition.TransitionManager
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.request.lifecycle
@@ -554,6 +555,7 @@ class DetailsActivity :
 	}
 
 	private fun loadCover(imageUrl: String?) {
+		viewBinding.imageViewCover.allowHardware = false
 		viewBinding.imageViewCover.setImageAsync(imageUrl, viewModel.getMangaOrNull())
 		loadCoverBackground(imageUrl)
 	}
@@ -570,6 +572,7 @@ class DetailsActivity :
 			.lifecycle(this)
 			.crossfade(true)
 			.allowRgb565(true)
+			.allowHardware(false)
 			.target(ImageViewTarget(bgView))
 			.mangaSourceExtra(manga?.source)
 			.enqueueWith(coil)
