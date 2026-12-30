@@ -16,6 +16,7 @@ import coil3.network.HttpException
 import coil3.request.Disposable
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.SuccessResult
 import coil3.size.Dimension
 import coil3.size.Size
@@ -28,6 +29,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.domain.Bookmark
 import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.exceptions.UnsupportedSourceException
+import org.koitharu.kotatsu.core.image.CoverBitmapPolicy
 import org.koitharu.kotatsu.core.image.CoilImageView
 import org.koitharu.kotatsu.core.image.buildCoverRequest
 import org.koitharu.kotatsu.core.ui.image.AnimatedPlaceholderDrawable
@@ -193,6 +195,7 @@ class CoverImageView @JvmOverloads constructor(
 		allowRgb565 = allowRgb565,
 		applyTrim = trimImage && applyTrim,
 	).applyViewOptions()
+	.allowHardware(CoverBitmapPolicy.allowHardwareForListCovers())
 
 	@Deprecated("Use newRequestBuilder(applyTrim) instead", level = DeprecationLevel.HIDDEN)
 	override fun newRequestBuilder() = newRequestBuilder(applyTrim = true, coverUrl = null, manga = null)
