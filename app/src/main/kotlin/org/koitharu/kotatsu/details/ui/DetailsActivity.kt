@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.domain.Bookmark
+import org.koitharu.kotatsu.core.image.TransitionBitmapSafety
 import org.koitharu.kotatsu.core.image.CoilMemoryCacheKey
 import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.model.LocalMangaSource
@@ -275,9 +276,10 @@ class DetailsActivity :
 			R.id.button_description_more -> {
 				val tv = viewBinding.textViewDescription
 				if (tv.context.isAnimationsEnabled) {
-					tv.parentView?.let {
-						TransitionManager.beginDelayedTransition(it)
-					}
+				val parent = tv.parentView
+				if (parent != null && TransitionBitmapSafety.makeSafe(parent)) {
+					TransitionManager.beginDelayedTransition(parent)
+				}
 				}
 				if (tv.maxLines in 1 until Integer.MAX_VALUE) {
 					tv.maxLines = Integer.MAX_VALUE
