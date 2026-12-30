@@ -312,6 +312,7 @@ abstract class MangaListFragment :
 				scale = Scale.FILL,
 				allowRgb565 = allowRgb565,
 				applyTrim = applyTrim,
+				allowHardware = false,
 			).build()
 			coverPrefetchDisposables += coil.enqueue(request)
 		}

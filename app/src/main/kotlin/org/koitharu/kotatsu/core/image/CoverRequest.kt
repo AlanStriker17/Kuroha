@@ -28,6 +28,7 @@ internal fun buildCoverRequest(
 	scale: Scale,
 	allowRgb565: Boolean,
 	applyTrim: Boolean,
+	allowHardware: Boolean = true,
 ): ImageRequest.Builder = ImageRequest.Builder(context).apply {
 	data(coverUrl)
 	mangaExtra(manga)
@@ -35,6 +36,7 @@ internal fun buildCoverRequest(
 	scale(scale)
 	precision(Precision.EXACT)
 	allowRgb565(allowRgb565)
+	allowHardware(allowHardware)
 	if (applyTrim) {
 		transformations(TRIM_TRANSFORMATIONS)
 	}

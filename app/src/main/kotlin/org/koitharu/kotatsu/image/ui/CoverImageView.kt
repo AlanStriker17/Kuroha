@@ -180,7 +180,7 @@ class CoverImageView @JvmOverloads constructor(
 		)
 	}
 
-	private fun newRequestBuilder(applyTrim: Boolean, coverUrl: String?, manga: Manga?) = buildCoverRequest(
+	private fun newRequestBuilder(applyTrim: Boolean, coverUrl: String?, manga: Manga?, allowHardware: Boolean = true) = buildCoverRequest(
 		context = context,
 		coverUrl = coverUrl,
 		manga = manga,
@@ -192,6 +192,7 @@ class CoverImageView @JvmOverloads constructor(
 		scale = scaleType.toCoilScale(),
 		allowRgb565 = allowRgb565,
 		applyTrim = trimImage && applyTrim,
+		allowHardware = allowHardware,
 	).applyViewOptions()
 
 	@Deprecated("Use newRequestBuilder(applyTrim) instead", level = DeprecationLevel.HIDDEN)
