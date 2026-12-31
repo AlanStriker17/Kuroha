@@ -7,9 +7,11 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.fail
 import org.junit.Test
 import org.koitharu.kotatsu.parsers.model.MangaState
+import java.io.IOException
 
 class MangaBakaClientTest {
 
@@ -81,6 +83,32 @@ class MangaBakaClientTest {
 			assertEquals(503, e.statusCode)
 			assertEquals(true, e.retryable)
 		}
+	}
+
+	@Test
+	fun detailFetchFailureDoesNotWriteAStatus() = runTest {
+		assertNoWriteWhenResolutionFails(StatusHttpException(503, retryable = true))
+	}
+
+	@Test
+	fun overCapTruncationDoesNotWriteAStatus() = runTest {
+		assertNoWriteWhenResolutionFails(
+			IncompleteStatusCandidateSetException("Search response was truncated"),
+		)
+	}
+
+	private suspend fun assertNoWriteWhenResolutionFails(error: IOException) {
+		var writes = 0
+		try {
+			resolveAndPersistConfirmedStatus(
+				resolve = { throw error },
+				persist = { writes++ },
+			)
+			fail("Expected resolution failure")
+		} catch (actual: IOException) {
+			assertSame(error, actual)
+		}
+		assertEquals(0, writes)
 	}
 
 	private fun createClient(body: (okhttp3.Request) -> String): MangaBakaClient {

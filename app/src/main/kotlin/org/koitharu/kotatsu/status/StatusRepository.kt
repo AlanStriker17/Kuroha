@@ -22,10 +22,13 @@ class StatusRepository @Inject constructor(
 		val now = System.currentTimeMillis()
 		if (!isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck)) return
 
-		val result = findStatus(entity.externalId, entity.externalSource, manga)
-		if (result == null) return
-		dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
-		dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
+		resolveAndPersistConfirmedStatus(
+			resolve = { findStatus(entity.externalId, entity.externalSource, manga) },
+			persist = { result ->
+				dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
+				dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
+			},
+		)
 	}
 
 	suspend fun isStaleForStatusRefresh(
@@ -74,4 +77,12 @@ class StatusRepository @Inject constructor(
 		}
 		return null
 	}
+}
+
+internal suspend fun <T> resolveAndPersistConfirmedStatus(
+	resolve: suspend () -> T?,
+	persist: suspend (T) -> Unit,
+) {
+	val confirmed = resolve() ?: return
+	persist(confirmed)
 }
