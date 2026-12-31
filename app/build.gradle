@@ -63,9 +63,8 @@ android {
 		versionName = '2.3.5'
 		generatedDensities = []
 		ndk {
-			// ARM only. x86 and x86_64 devices - Intel Chromebooks, emulators, BlueStacks - run these
-			// through Android's ARM translation, so the x86 copies of every native library were
-			// megabytes of download nobody needed. A device without that translation cannot install.
+			// arm64-v8a only. armeabi-v7a and x86 copies were megabytes of download almost nobody
+			// needed; every dependency ships arm64-v8a, so one APK keeps just the 64-bit arm libs.
 			abiFilters 'armeabi-v7a', 'arm64-v8a'
 		}
 		testInstrumentationRunner 'org.koitharu.kotatsu.HiltTestRunner'
@@ -156,6 +155,7 @@ android {
 			applicationIdSuffix = '.nightly'
 		}
 	}
+
 	buildFeatures {
 		viewBinding true
 		buildConfig true
@@ -254,6 +254,7 @@ composeCompiler {
 }
 
 dependencies {
+
 	def parsersVersion = libs.versions.parsers.get()
 	if (System.properties.containsKey('parsersVersionOverride')) {
 		// usage:
