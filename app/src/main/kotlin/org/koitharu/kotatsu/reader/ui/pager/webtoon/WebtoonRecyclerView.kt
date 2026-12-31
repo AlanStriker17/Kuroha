@@ -13,6 +13,7 @@ import androidx.core.view.isNotEmpty
 import androidx.core.view.iterator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import android.view.ViewTreeObserver
 import java.util.Collections
 import java.util.LinkedList
 import java.util.WeakHashMap
@@ -27,6 +28,22 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 	private val scrollDispatcher = WebtoonScrollDispatcher()
 	private val detachedViews = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 	private var isFixingScroll = false
+
+	private val pendingRepins = PendingBatch<WebtoonFrameLayout>()
+	private val pendingResizeShifts = PendingShiftBatch<WebtoonFrameLayout>()
+	private var correctionPending = false
+	private var isProcessingFrameWork = false
+
+	private val frameWorkPreDraw = ViewTreeObserver.OnPreDrawListener {
+		if (isProcessingFrameWork) {
+			correctionPending = true
+			return@OnPreDrawListener true
+		}
+		if (correctionPending || pendingRepins.isScheduled() || pendingResizeShifts.isScheduled()) {
+			processFrameWork()
+		}
+		true
+	}
 
 	/** Sign of the last scroll the reader made - drag, fling or tap-scroll - and not of [repinPage]'s. */
 	private var scrollDirection = 0
@@ -64,6 +81,22 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 	override fun onChildAttachedToWindow(child: View) {
 		super.onChildAttachedToWindow(child)
 		detachedViews.remove(child)
+	}
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		viewTreeObserver.removeOnPreDrawListener(frameWorkPreDraw)
+		viewTreeObserver.addOnPreDrawListener(frameWorkPreDraw)
+	}
+
+	override fun onDetachedFromWindow() {
+		if (viewTreeObserver.isAlive) {
+			viewTreeObserver.removeOnPreDrawListener(frameWorkPreDraw)
+		}
+		pendingRepins.drain()
+		pendingResizeShifts.drainTotal()
+		correctionPending = false
+		super.onDetachedFromWindow()
 	}
 
 	override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -175,7 +208,7 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 	override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
 		super.onLayout(changed, l, t, r, b)
 		// Re-measuring moves pages and resizes them - a decoded image, zoom, rotation - without scrolling
-		updateChildrenScroll()
+		requestChildrenScrollCorrection()
 	}
 
 	/**
@@ -190,24 +223,27 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 		}
 		isFixingScroll = true
 		try {
-			for (child in this) {
-				val frame = child as? WebtoonFrameLayout ?: continue
-				if (frame.isRepinPending) {
-					continue // repinPage() is about to place it without moving what is on screen
-				}
-				val ssiv = frame.target
-				val range = ssiv.getScrollRange()
-				val target = when {
-					child.top > 0 -> 0
-					child.bottom < height -> range
-					else -> ssiv.getScroll().coerceIn(0, range)
-				}
-				if (ssiv.getScroll() != target) {
-					ssiv.scrollTo(target)
-				}
-			}
+			correctChildrenScroll()
 		} finally {
 			isFixingScroll = false
+		}
+	}
+
+	private fun correctChildrenScroll() {
+		for (child in this) {
+			val frame = child as? WebtoonFrameLayout ?: continue
+			if (frame.isRepinPending) {
+				continue // a queued repin is about to place it without moving what is on screen
+			}
+			val ssiv = frame.target
+			val target = webtoonScrollCorrectionTarget(
+				childTop = child.top,
+				childBottom = child.bottom,
+				viewportHeight = height,
+				scrollRange = ssiv.getScrollRange(),
+				currentScroll = ssiv.getScroll(),
+			) ?: continue
+			ssiv.scrollTo(target)
 		}
 	}
 
@@ -221,36 +257,84 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 	 */
 	fun onPageReady(child: WebtoonFrameLayout) {
 		child.isRepinPending = true
-		post { repinPage(child) }
+		pendingRepins.add(child)
+		requestFrameWork()
 	}
 
-	/**
-	 * Puts a just-decoded page in line.
-	 *
-	 * Only one case moves the list: reading downwards into a page the list carried past the viewport
-	 * top while it was a placeholder. The reader is part-way down it, so the row at the viewport top
-	 * stays put and the page is pinned under it - whatever its inner scroll cannot take up, the list
-	 * does. Everything else is squared up by position alone: a page decoded off screen must not be
-	 * pulled into view, and one arriving from above while scrolling up has its end against the page
-	 * below, which is where position puts it.
-	 */
-	private fun repinPage(child: WebtoonFrameLayout) {
-		child.isRepinPending = false
-		if (child.parent !== this) {
+	private fun requestChildrenScrollCorrection() {
+		correctionPending = true
+		if (isProcessingFrameWork) {
+			post { processFrameWork() }
+		} else {
+			requestFrameWork()
+		}
+	}
+
+	private fun requestFrameWork() {
+		if (isAttachedToWindow) {
+			val observer = viewTreeObserver
+			if (observer.isAlive) {
+				return
+			}
+		}
+		post { processFrameWork() }
+	}
+
+	private fun processFrameWork() {
+		if (isProcessingFrameWork) {
+			correctionPending = true
 			return
 		}
-		val ssiv = child.target
-		val range = ssiv.getScrollRange()
-		val scroll = ssiv.getScroll().coerceIn(0, range)
-		val isOnScreen = child.top < height && child.bottom > 0
-		if (isOnScreen && scrollDirection >= 0 && child.top < 0 && scroll < range) {
-			val target = minOf(scroll - child.top, range)
-			ssiv.scrollTo(target)
-			// RecyclerView.scrollBy moves only the list: it does not route through consumeVerticalScroll
-			scrollBy(0, scroll - target)
+		isProcessingFrameWork = true
+		try {
+			val hadCorrectionRequest = correctionPending
+			correctionPending = false
+			val repins = pendingRepins.drain()
+			val resizeScheduled = pendingResizeShifts.isScheduled()
+			val resizeShift = if (resizeScheduled) pendingResizeShifts.drainTotal() else 0
+
+			var needsCorrection = hadCorrectionRequest
+			for (child in repins) {
+				child.isRepinPending = false
+				if (child.parent !== this) {
+					continue
+				}
+				val ssiv = child.target
+				val range = ssiv.getScrollRange()
+				val scroll = ssiv.getScroll().coerceIn(0, range)
+				val isOnScreen = child.top < height && child.bottom > 0
+				if (isOnScreen && scrollDirection >= 0 && child.top < 0 && scroll < range) {
+					val target = minOf(scroll - child.top, range)
+					ssiv.scrollTo(target)
+					// RecyclerView.scrollBy moves only the list: it does not route through consumeVerticalScroll
+					scrollBy(0, scroll - target)
+				}
+				needsCorrection = true
+			}
+			if (resizeScheduled) {
+				if (resizeShift != 0) {
+					scrollBy(0, resizeShift)
+				}
+				needsCorrection = true
+			}
+			if (needsCorrection) {
+				correctChildrenScroll()
+			}
+		} finally {
+			isProcessingFrameWork = false
 		}
-		// Squares up this page by position, and anything the list moving less than asked left out of line
-		updateChildrenScroll()
+	}
+
+	internal fun requestResizeShift(holder: WebtoonFrameLayout, shift: Int) {
+		if (shift == 0) {
+			return
+		}
+		pendingResizeShifts.add(holder, shift)
+		requestFrameWork()
+	}
+
+	internal fun removeResizeShift(holder: WebtoonFrameLayout) {
+		pendingResizeShifts.remove(holder)
 	}
 
 	private class WebtoonScrollDispatcher {
