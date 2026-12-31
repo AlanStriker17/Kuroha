@@ -67,4 +67,22 @@ class StatusBackfillTest {
 		assertEquals(listOf(11L, 22L), queuedIds)
 		assertFalse(networkWorkStarted)
 	}
+
+	@Test
+	fun enqueueFailureIsReportedWithoutStoppingOtherTitles() {
+		val queuedIds = ArrayList<Long>()
+		val failedIds = ArrayList<Long>()
+
+		scheduleStatusEnrichment(
+			mangaIds = listOf(11L, 22L),
+			enqueue = { mangaId ->
+				if (mangaId == 11L) throw IllegalStateException("WorkManager unavailable")
+				queuedIds += mangaId
+			},
+			onFailure = { mangaId, _ -> failedIds += mangaId },
+		)
+
+		assertEquals(listOf(11L), failedIds)
+		assertEquals(listOf(22L), queuedIds)
+	}
 }
