@@ -350,8 +350,7 @@ class PageLoader @Inject constructor(
 	}
 
 	/** Drop every in-flight prefetch and clear the lookahead queue: called on chapter jump and close. */
-	@AnyThread
-	fun cancelPrefetches() {
+	suspend fun cancelPrefetches() {
 		prefetchLock.withLock {
 			synchronized(tasks) {
 				val iterator = prefetching.iterator()
