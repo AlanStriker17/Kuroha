@@ -2,6 +2,7 @@ package org.koitharu.kotatsu.core.image
 
 import android.content.Context
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.request.transformations
 import coil3.size.Precision
@@ -35,6 +36,7 @@ internal fun buildCoverRequest(
 	scale(scale)
 	precision(Precision.EXACT)
 	allowRgb565(allowRgb565)
+	allowHardware(CoverBitmapPolicy.allowHardwareForListCovers())
 	if (applyTrim) {
 		transformations(TRIM_TRANSFORMATIONS)
 	}

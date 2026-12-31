@@ -18,6 +18,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.image.TransitionBitmapSafety
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ReaderMode
 import org.koitharu.kotatsu.core.prefs.observeAsStateFlow
@@ -142,6 +143,7 @@ class ScrollTimerControlView @JvmOverloads constructor(
 	private fun setupVisibilityTransition() {
 		if (context.isAnimationsEnabled) {
 			val sceneRoot = parentView ?: return
+			TransitionBitmapSafety.makeSafe(sceneRoot)
 			val transition = Slide()
 			transition.addTarget(this)
 			TransitionManager.beginDelayedTransition(sceneRoot, transition)
