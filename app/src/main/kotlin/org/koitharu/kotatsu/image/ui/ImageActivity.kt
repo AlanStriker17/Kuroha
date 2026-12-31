@@ -15,6 +15,7 @@ import coil3.ImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.SuccessResult
 import coil3.request.lifecycle
 import coil3.request.target
@@ -147,6 +148,7 @@ class ImageActivity : BaseActivity<ActivityImageBinding>(),
 				.listener(this)
 				.mangaSourceExtra(MangaSource(intent.getStringExtra(AppRouter.KEY_SOURCE)))
 				.target(viewBinding.animatedView)
+				.allowHardware(false)
 				.enqueueWith(coil)
 		} else {
 			viewBinding.ssiv.isVisible = true
@@ -159,6 +161,7 @@ class ImageActivity : BaseActivity<ActivityImageBinding>(),
 				.listener(this)
 				.mangaSourceExtra(MangaSource(intent.getStringExtra(AppRouter.KEY_SOURCE)))
 				.target(SsivTarget(viewBinding.ssiv))
+				.allowHardware(false)
 				.enqueueWith(coil)
 		}
 	}

@@ -12,6 +12,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.room.InvalidationTracker
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.transformations
 import coil3.size.Scale
 import coil3.size.Size
@@ -179,6 +180,7 @@ class AppShortcutManager @Inject constructor(
 					.mangaSourceExtra(manga.source)
 					.scale(Scale.FILL)
 					.transformations(ThumbnailTransformation())
+					.allowHardware(false)
 					.build(),
 			).getDrawableOrThrow().toBitmap()
 		}.fold(
@@ -212,6 +214,7 @@ class AppShortcutManager @Inject constructor(
 					.mangaSourceExtra(source)
 					.size(iconSize)
 					.scale(Scale.FIT)
+					.allowHardware(false)
 					.build(),
 			).getDrawableOrThrow().toBitmap()
 		}.fold(

@@ -29,6 +29,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.transition.TransitionManager
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.request.lifecycle
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.domain.Bookmark
+import org.koitharu.kotatsu.core.image.TransitionBitmapSafety
 import org.koitharu.kotatsu.core.image.CoilMemoryCacheKey
 import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.model.LocalMangaSource
@@ -274,9 +276,10 @@ class DetailsActivity :
 			R.id.button_description_more -> {
 				val tv = viewBinding.textViewDescription
 				if (tv.context.isAnimationsEnabled) {
-					tv.parentView?.let {
-						TransitionManager.beginDelayedTransition(it)
-					}
+				val parent = tv.parentView
+				if (parent != null && TransitionBitmapSafety.makeSafe(parent)) {
+					TransitionManager.beginDelayedTransition(parent)
+				}
 				}
 				if (tv.maxLines in 1 until Integer.MAX_VALUE) {
 					tv.maxLines = Integer.MAX_VALUE
@@ -554,6 +557,7 @@ class DetailsActivity :
 	}
 
 	private fun loadCover(imageUrl: String?) {
+		viewBinding.imageViewCover.allowHardware = false
 		viewBinding.imageViewCover.setImageAsync(imageUrl, viewModel.getMangaOrNull())
 		loadCoverBackground(imageUrl)
 	}
@@ -570,6 +574,7 @@ class DetailsActivity :
 			.lifecycle(this)
 			.crossfade(true)
 			.allowRgb565(true)
+			.allowHardware(false)
 			.target(ImageViewTarget(bgView))
 			.mangaSourceExtra(manga?.source)
 			.enqueueWith(coil)

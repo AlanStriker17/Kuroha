@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.image.TransitionBitmapSafety
 import org.koitharu.kotatsu.sourcescore.ui.CommunityRatingDelegate
 import org.koitharu.kotatsu.sourcescore.ui.CommunityCommentsSheet
 import org.koitharu.kotatsu.core.exceptions.resolve.DialogErrorObserver
@@ -316,7 +317,9 @@ class ReaderActivity :
         val showLoadingLayout = isLoading && !hasPages
         if (viewBinding.layoutLoading.isVisible != showLoadingLayout) {
             val transition = Fade().addTarget(viewBinding.layoutLoading)
-            TransitionManager.beginDelayedTransition(viewBinding.root, transition)
+            if (TransitionBitmapSafety.makeSafe(viewBinding.root)) {
+                TransitionManager.beginDelayedTransition(viewBinding.root, transition)
+            }
             viewBinding.layoutLoading.isVisible = showLoadingLayout
         }
         if (isLoading && hasPages) {
@@ -437,7 +440,9 @@ class ReaderActivity :
                 viewBinding.toolbarDocked?.let {
                     transition.addTransition(Slide(Gravity.BOTTOM).addTarget(it))
                 }
-                TransitionManager.beginDelayedTransition(viewBinding.root, transition)
+                if (TransitionBitmapSafety.makeSafe(viewBinding.root)) {
+                    TransitionManager.beginDelayedTransition(viewBinding.root, transition)
+                }
             }
             val isFullscreen = settings.isReaderFullscreenEnabled
             viewBinding.appbarTop.isVisible = isUiVisible
@@ -732,7 +737,9 @@ class ReaderActivity :
             && !viewBinding.timerControl.isVisible
         if (button.isVisible != isButtonVisible) {
             val transition = Fade().addTarget(button)
-            TransitionManager.beginDelayedTransition(viewBinding.root, transition)
+            if (TransitionBitmapSafety.makeSafe(viewBinding.root)) {
+                TransitionManager.beginDelayedTransition(viewBinding.root, transition)
+            }
             button.isVisible = isButtonVisible
         }
     }

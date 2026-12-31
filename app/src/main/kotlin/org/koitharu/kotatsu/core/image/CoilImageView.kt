@@ -16,6 +16,7 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.NullRequestData
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.request.lifecycle
@@ -53,6 +54,7 @@ open class CoilImageView @JvmOverloads constructor(
 	lateinit var networkState: NetworkState
 
 	var allowRgb565: Boolean = false
+	var allowHardware: Boolean = true
 	var useExistingDrawable: Boolean = false
 	var decodeRegion: Boolean = false
 	var exactImageSize: Size? = null
@@ -211,6 +213,7 @@ open class CoilImageView @JvmOverloads constructor(
 		)
 		scale(scaleType.toCoilScale())
 		allowRgb565(allowRgb565)
+		allowHardware(allowHardware)
 	}
 
 	/**
