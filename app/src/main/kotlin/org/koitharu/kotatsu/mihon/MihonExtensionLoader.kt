@@ -129,6 +129,7 @@ class MihonExtensionLoader @Inject constructor(
 			file: File,
 			replaceExistingProvider: Boolean = false,
 			expectedPackageName: String? = null,
+			storeFingerprint: String? = null,
 		): Boolean {
 			val pkgManager = context.packageManager
 			@Suppress("DEPRECATION")
@@ -157,6 +158,17 @@ class MihonExtensionLoader @Inject constructor(
 				Log.e(TAG, "Extension to be installed is not signed.")
 				return false
 			}
+		when (ExtensionSignatureVerifier.verify(newSignatures, storeFingerprint)) {
+			ExtensionSignatureResult.Mismatch, ExtensionSignatureResult.Unsigned -> {
+				Log.w(TAG, "Signature issue for ${pkgInfo.packageName}; installation blocked")
+				file.delete()
+				return false
+			}
+			ExtensionSignatureResult.NoFingerprint -> {
+				Log.w(TAG, "Store has no signing fingerprint; installing ${pkgInfo.packageName} without signature verification")
+			}
+			ExtensionSignatureResult.Match -> { }
+		}
 			if (currentPkgInfo != null && !replaceExistingProvider) {
 				if (PackageInfoCompat.getLongVersionCode(pkgInfo) < PackageInfoCompat.getLongVersionCode(currentPkgInfo)) {
 					Log.e(TAG, "Installed private extension version is higher. Downgrading is not allowed.")

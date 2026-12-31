@@ -22,6 +22,7 @@ import org.koitharu.kotatsu.core.db.entity.ChapterEntity
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
 import org.koitharu.kotatsu.core.db.entity.MangaPrefsEntity
 import org.koitharu.kotatsu.core.db.entity.MangaSourceEntity
+import org.koitharu.kotatsu.core.db.entity.SourceActivityEntity
 import org.koitharu.kotatsu.core.db.entity.MangaTagsEntity
 import org.koitharu.kotatsu.core.db.entity.TagEntity
 import org.koitharu.kotatsu.core.db.migrations.Migration10To11
@@ -45,7 +46,9 @@ import org.koitharu.kotatsu.core.db.migrations.Migration25To26
 import org.koitharu.kotatsu.core.db.migrations.Migration26To27
 import org.koitharu.kotatsu.core.db.migrations.Migration27To28
 import org.koitharu.kotatsu.core.db.migrations.Migration28To29
+import org.koitharu.kotatsu.core.db.migrations.Migration29To30
 import org.koitharu.kotatsu.sync.data.db.SyncDao
+import org.koitharu.kotatsu.core.db.dao.SourceActivityDao
 import org.koitharu.kotatsu.sync.data.db.SyncPrefEntity
 import org.koitharu.kotatsu.sync.data.db.SyncRemoteEntity
 import org.koitharu.kotatsu.sync.data.db.SyncRowEntity
@@ -78,7 +81,7 @@ import org.koitharu.kotatsu.tracker.data.TrackEntity
 import org.koitharu.kotatsu.tracker.data.TrackLogEntity
 import org.koitharu.kotatsu.tracker.data.TracksDao
 
-const val DATABASE_VERSION = 29
+const val DATABASE_VERSION = 30
 
 @Database(
 	entities = [
@@ -88,6 +91,7 @@ const val DATABASE_VERSION = 29
 		MangaSourceEntity::class, StatsEntity::class, LocalMangaIndexEntity::class,
 		SourcePresetEntity::class,
 		SyncRowEntity::class, SyncPrefEntity::class, SyncRemoteEntity::class,
+		SourceActivityEntity::class,
 	],
 	version = DATABASE_VERSION,
 )
@@ -126,6 +130,8 @@ abstract class MangaDatabase : RoomDatabase() {
 	abstract fun getSourcePresetsDao(): SourcePresetsDao
 
 	abstract fun getSyncDao(): SyncDao
+
+	abstract fun getSourceActivityDao(): SourceActivityDao
 }
 
 fun getDatabaseMigrations(context: Context): Array<Migration> = arrayOf(
@@ -158,6 +164,7 @@ fun getDatabaseMigrations(context: Context): Array<Migration> = arrayOf(
 	Migration26To27(),
 	Migration27To28(),
 	Migration28To29(),
+		Migration29To30(),
 )
 
 fun MangaDatabase(context: Context): MangaDatabase = Room
