@@ -99,7 +99,6 @@ class MihonMangaRepository(
 	override val sortOrders: Set<SortOrder> = buildSet {
 		add(SortOrder.POPULARITY)
 		if (source.supportsLatest) add(SortOrder.UPDATED)
-		add(SortOrder.RELEVANCE)
 	}.let { EnumSet.copyOf(it) }
 
 	override var defaultSortOrder: SortOrder

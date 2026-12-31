@@ -25,7 +25,6 @@ class MihonFilterViewModel @AssistedInject constructor(
 
 	private var working: FilterList = FilterList()
 	private var defaults: FilterList = FilterList()
-	private var sortPath: String? = null
 	private val pathMap = java.util.HashMap<String, Filter<*>>()
 	private val expandedPaths = java.util.HashSet<String>()
 
@@ -46,7 +45,6 @@ class MihonFilterViewModel @AssistedInject constructor(
 		val wf = filter.loadWorkingFilters()
 		working = wf.working
 		defaults = wf.defaults
-		sortPath = MihonFilterMapper.findSortFilter(working)?.path
 		if (resetExpanded) {
 			expandedPaths.clear()
 			collectInitiallyExpanded(working.toList(), prefix = "")
@@ -269,8 +267,7 @@ class MihonFilterViewModel @AssistedInject constructor(
 		return false
 	}
 
-	private fun shouldHideFilter(filter: Filter<*>, path: String): Boolean =
-		filter is Filter.Sort || path == sortPath
+	private fun shouldHideFilter(filter: Filter<*>, path: String): Boolean = false
 
 	private fun MutableList<MihonFilterItem>.removeLeadingSeparators() {
 		while (firstOrNull() is MihonFilterItem.Separator) {

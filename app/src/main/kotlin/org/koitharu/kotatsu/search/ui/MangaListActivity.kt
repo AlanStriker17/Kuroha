@@ -182,8 +182,20 @@ class MangaListActivity :
 			val filterBadge = ViewBadge(chipSort, this)
 			filterBadge.setMaxCharacterCount(0)
 			filter.observe().observe(this) { snapshot ->
-				chipSort.setTextAndVisible(snapshot.sortOrder.titleRes)
+				val sourceLabel = filter.sourceSortLabel.value
+				if (sourceLabel != null) {
+					chipSort.text = sourceLabel
+					chipSort.isVisible = true
+				} else {
+					chipSort.setTextAndVisible(snapshot.sortOrder.titleRes)
+				}
 				filterBadge.counter = if (snapshot.listFilter.hasNonSearchOptions()) 1 else 0
+			}
+			filter.sourceSortLabel.observe(this) { label ->
+				if (label != null) {
+					chipSort.text = label
+					chipSort.isVisible = true
+				}
 			}
 		} else {
 			filter.observe().map {

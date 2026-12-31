@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -88,6 +89,39 @@ class FilterCoordinator @Inject constructor(
             selectedItem = selected,
         )
     }.stateIn(coroutineScope, SharingStarted.Lazily, FilterProperty.LOADING)
+
+    /**
+     * For Mihon/extension sources that declare their own sort control, the label of the currently
+     * selected option (or the extension's default when nothing differs). Null for sources without
+     * their own sort, in which case the app's [sortOrder] chip label is used.
+     */
+    val sourceSortLabel: StateFlow<String?> = currentListFilter.flatMapLatest { lf ->
+        flow {
+            val host = repository as? MihonFilterHost
+            if (host == null) {
+                emit(null)
+                return@flow
+            }
+            val working = host.loadDefaultFilterList()
+            MihonFilterMapper.decode(working, lf)
+            val ref = MihonFilterMapper.findSortFilter(working)
+            val label = when (ref) {
+                is MihonFilterMapper.SortRef.OfSort -> {
+                    val sel = ref.filter.state
+                    if (sel != null) ref.filter.values.getOrNull(sel.index)?.toString()
+                    else ref.filter.values.firstOrNull()?.toString()
+                }
+
+                is MihonFilterMapper.SortRef.OfSelect -> {
+                    val idx = ref.filter.state ?: 0
+                    ref.filter.values.getOrNull(idx)?.toString() ?: ref.filter.values.firstOrNull()?.toString()
+                }
+
+                null -> null
+            }
+            emit(label)
+        }
+    }.stateIn(coroutineScope, SharingStarted.Lazily, null)
 
     val tags: StateFlow<FilterProperty<MangaTag>> = combine(
         getTopTags(TAGS_LIMIT),
