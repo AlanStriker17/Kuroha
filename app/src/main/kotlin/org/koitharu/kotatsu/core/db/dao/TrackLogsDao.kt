@@ -45,6 +45,9 @@ abstract class TrackLogsDao : MangaQueryBuilder.ConditionCallback {
 	@Query("UPDATE track_logs SET unread = 0 WHERE id = :id")
 	abstract suspend fun markAsRead(id: Long)
 
+	@Query("UPDATE track_logs SET unread = 0 WHERE id IN (:ids)")
+	abstract suspend fun markAsRead(ids: Collection<Long>)
+
 	suspend fun markLogAsRead(id: Long) = markAsRead(id)
 
 	@Query("SELECT * FROM track_logs WHERE id = :id")
