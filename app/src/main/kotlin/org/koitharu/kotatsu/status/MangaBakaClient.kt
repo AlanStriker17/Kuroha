@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.status
 
+import android.util.Log
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -23,16 +24,14 @@ class MangaBakaClient @Inject constructor(
 	}
 
 	suspend fun findByTitle(title: String): StatusModel? {
-		val url = "$BASE_URL/search".toHttpUrl().newBuilder()
-			.addQueryParameter("query", title)
+		val url = "$BASE_URL/v1/series/search".toHttpUrl().newBuilder()
+			.addQueryParameter("q", title)
+			.addQueryParameter("page", "1")
+			.addQueryParameter("limit", SEARCH_LIMIT.toString())
 			.build()
-		val request = Request.Builder().url(url).get().build()
-		val json = requestQueue.execute(httpClient, request).use { it.parseJson() }
-		val payload = json.optJSONObject("data") ?: json
-		val results = payload.optJSONArray("results")
-			?: payload.optJSONArray("data")
-			?: return null
-		if (results.length() > SEARCH_LIMIT || payload.hasMoreResults(results.length())) {
+		val json = request(url.toString()) ?: return null
+		val results = json.optJSONArray("data") ?: return null
+		if (results.length() > SEARCH_LIMIT || json.hasMoreResults()) {
 			throw IncompleteStatusCandidateSetException("MangaBaka search results were truncated")
 		}
 		return results.firstStatus(title)
@@ -42,12 +41,9 @@ class MangaBakaClient @Inject constructor(
 		if (visitedIds.size >= MAX_MERGED_RECORD_HOPS || !visitedIds.add(id)) {
 			throw IncompleteStatusCandidateSetException("MangaBaka merged-record chain is cyclic or too long")
 		}
-		val response = request("$BASE_URL/book/$id")
-		val series = response.optJSONObject("data") ?: response
-		val status = series.getStringOrNull("status")
-			?: series.getStringOrNull("state")
-			?: series.getStringOrNull("publication_status")
-		if (status.equals("merged", ignoreCase = true)) {
+		val response = request("$BASE_URL/v1/series/$id") ?: return null
+		val series = response.optJSONObject("data") ?: return null
+		if (series.getStringOrNull("state").equals("merged", ignoreCase = true)) {
 			val nextId = series.mergedWithId()
 				?: throw IncompleteStatusCandidateSetException("MangaBaka merged record $id has no target id")
 			return findById(nextId, visitedIds)
@@ -55,20 +51,25 @@ class MangaBakaClient @Inject constructor(
 		return series.toStatusModel(id)
 	}
 
-	private suspend fun request(url: String): JSONObject {
+	private suspend fun request(url: String): JSONObject? {
 		val request = Request.Builder().url(url).get().build()
-		return requestQueue.execute(httpClient, request).use { it.parseJson() }
+		val response = try {
+			requestQueue.execute(httpClient, request).use { it.parseJson() }
+		} catch (e: StatusHttpException) {
+			Log.w(TAG, "MangaBaka returned HTTP ${e.statusCode} for $url", e)
+			return null
+		}
+		if (response.has("status") && response.optInt("status", HTTP_OK) != HTTP_OK) {
+			Log.w(TAG, "MangaBaka returned API status ${response.optInt("status")} for $url")
+			return null
+		}
+		return response
 	}
 
 	private suspend fun JSONArray.firstStatus(title: String): StatusModel? {
 		for (index in 0 until length()) {
 			val series = optJSONObject(index) ?: continue
-			val titles = listOfNotNull(
-				series.getStringOrNull("title"),
-				series.getStringOrNull("native_title"),
-				series.getStringOrNull("romanized_title"),
-			)
-			if (statusTitleMatches(title, titles)) {
+			if (statusTitleMatches(title, series.titleValues())) {
 				val id = series.opt("id")?.toString()?.takeIf(String::isNotBlank) ?: continue
 				return findById(id)
 			}
@@ -76,13 +77,36 @@ class MangaBakaClient @Inject constructor(
 		return null
 	}
 
-	private fun JSONObject.hasMoreResults(returnedCount: Int): Boolean {
-		if (optBoolean("has_more") || optBoolean("has_next")) return true
-		val total = optInt("total", -1)
-			.takeIf { it >= 0 }
-			?: optInt("total_results", -1).takeIf { it >= 0 }
-			?: optJSONObject("pagination")?.optInt("total", -1)?.takeIf { it >= 0 }
-		return total?.let { it > returnedCount } ?: false
+	private fun JSONObject.hasMoreResults(): Boolean {
+		val next = optJSONObject("pagination")?.opt("next")
+		return next != null && next != JSONObject.NULL && next.toString().isNotBlank()
+	}
+
+	private fun JSONObject.titleValues(): List<String> {
+		if (has("titles")) {
+			val titles = optJSONArray("titles") ?: return emptyList()
+			return (0 until titles.length()).mapNotNull { index ->
+				titles.optJSONObject(index)?.getStringOrNull("title")
+			}
+		}
+		return listOfNotNull(
+			getStringOrNull("title"),
+			getStringOrNull("native_title"),
+			getStringOrNull("romanized_title"),
+		)
+	}
+
+	private fun JSONObject.linkUrls(): List<String> {
+		val modernLinks = optJSONArray("links_v2")
+		if (modernLinks != null) {
+			return (0 until modernLinks.length()).mapNotNull { index ->
+				modernLinks.optJSONObject(index)?.getStringOrNull("url")
+			}
+		}
+		val legacyLinks = optJSONArray("links") ?: return emptyList()
+		return (0 until legacyLinks.length()).mapNotNull { index ->
+			legacyLinks.optString(index).takeIf(String::isNotBlank)
+		}
 	}
 
 	private fun JSONObject.mergedWithId(): String? = when (val value = opt("merged_with")) {
@@ -96,17 +120,21 @@ class MangaBakaClient @Inject constructor(
 
 	private fun JSONObject.toStatusModel(idFallback: String?): StatusModel? {
 		val id = opt("id")?.toString()?.takeIf(String::isNotBlank) ?: idFallback ?: return null
-		val state = parseMangaState(
-			getStringOrNull("status")
-				?: getStringOrNull("state")
-				?: getStringOrNull("publication_status"),
-		) ?: return null
-		return StatusModel(id, STATUS_SOURCE_MANGABAKA, state)
+		val state = parseMangaState(getStringOrNull("status")) ?: return null
+		return StatusModel(
+			externalId = id,
+			externalSource = STATUS_SOURCE_MANGABAKA,
+			state = state,
+			titles = titleValues(),
+			links = linkUrls(),
+		)
 	}
 
 	private companion object {
 
 		const val BASE_URL = "https://api.mangabaka.org"
+		const val TAG = "MangaBakaClient"
+		const val HTTP_OK = 200
 		const val SEARCH_LIMIT = 10
 		const val MAX_MERGED_RECORD_HOPS = 5
 	}

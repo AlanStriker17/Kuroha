@@ -12,6 +12,7 @@ class StatusModelTest {
 	@Test
 	fun mapsExternalPublicationStatuses() {
 		assertEquals(MangaState.ONGOING, parseMangaState("Publishing"))
+		assertEquals(MangaState.ONGOING, parseMangaState("releasing"))
 		assertEquals(MangaState.FINISHED, parseMangaState("Complete"))
 		assertEquals(MangaState.PAUSED, parseMangaState("On Hiatus"))
 		assertEquals(MangaState.ABANDONED, parseMangaState("Cancelled"))

@@ -36,11 +36,13 @@ data class StatusModel(
 	val externalId: String,
 	val externalSource: String,
 	val state: MangaState,
+	val titles: List<String> = emptyList(),
+	val links: List<String> = emptyList(),
 )
 
 internal fun parseMangaState(value: String?): MangaState? {
 	return when (value?.trim()?.lowercase(Locale.ROOT)?.replace('-', '_')?.replace(' ', '_')) {
-		"ongoing", "publishing", "current", "active", "in_progress" -> MangaState.ONGOING
+		"ongoing", "publishing", "releasing", "current", "active", "in_progress" -> MangaState.ONGOING
 		"complete", "completed", "finished", "end", "publishing_finished" -> MangaState.FINISHED
 		"hiatus", "paused", "on_hold", "on_hiatus", "onhiatus" -> MangaState.PAUSED
 		"cancelled", "canceled", "abandoned", "discontinued" -> MangaState.ABANDONED

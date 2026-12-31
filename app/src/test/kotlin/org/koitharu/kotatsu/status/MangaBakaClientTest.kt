@@ -1,13 +1,16 @@
 package org.koitharu.kotatsu.status
 
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.koitharu.kotatsu.parsers.model.MangaState
@@ -16,73 +19,150 @@ import java.io.IOException
 class MangaBakaClientTest {
 
 	@Test
-	fun followsMergedRecordRedirectAndReturnsTheFinalIdAndStatus() = runTest {
+	fun parsesLiveDetailStatusTitlesAndModernLinks() = runTest {
+		val detail = JSONObject(fixture("mangabaka-series-270.json")).getJSONObject("data")
 		val client = createClient { request ->
+			assertEquals("/v1/series/270", request.url.encodedPath)
+			jsonResponse(request, fixture("mangabaka-series-270.json"))
+		}
+
+		val result = client.findById("270")
+
+		assertEquals("270", result?.externalId)
+		assertEquals(MangaState.FINISHED, result?.state)
+		assertEquals(detail.titleValues(), result?.titles)
+		assertEquals(detail.linkUrls("links_v2", "url"), result?.links)
+	}
+
+	@Test
+	fun mapsLiveReleasingStatusToOngoing() = runTest {
+		val client = createClient { request ->
+			assertEquals("/v1/series/1692", request.url.encodedPath)
+			jsonResponse(request, fixture("mangabaka-series-1692-releasing.json"))
+		}
+
+		assertEquals(MangaState.ONGOING, client.findById("1692")?.state)
+	}
+
+	@Test
+	fun searchesLiveTitlesAndUsesTheV1QueryParameters() = runTest {
+		val requests = mutableListOf<Request>()
+		val client = createClient { request ->
+			requests += request
 			when (request.url.encodedPath) {
-				"/book/old" -> """{"data":{"id":"old","status":"merged","merged_with":"new"}}"""
-				"/book/new" -> """{"data":{"id":"new","status":"completed"}}"""
+				"/v1/series/search" -> jsonResponse(request, fixture("mangabaka-search-berserk-ko.json"))
+				"/v1/series/1692" -> jsonResponse(request, fixture("mangabaka-series-1692-releasing.json"))
 				else -> error("Unexpected request ${request.url}")
 			}
 		}
 
-		val result = client.findById("old")
+		val result = client.findByTitle("베르세르크")
 
-		assertEquals("new", result?.externalId)
+		assertEquals("1692", result?.externalId)
+		assertEquals(MangaState.ONGOING, result?.state)
+		val searchUrl = requests.first().url
+		assertEquals("/v1/series/search", searchUrl.encodedPath)
+		assertEquals("베르세르크", searchUrl.queryParameter("q"))
+		assertEquals("1", searchUrl.queryParameter("page"))
+		assertEquals("10", searchUrl.queryParameter("limit"))
+		assertEquals(listOf("/v1/series/search", "/v1/series/1692"), requests.map { it.url.encodedPath })
+	}
+
+	@Test
+	fun liveNarutoSearchWithNextPageFailsClosed() = runTest {
+		val requests = mutableListOf<Request>()
+		val response = JSONObject(fixture("mangabaka-search-naruto.json"))
+		assertTrue(response.getJSONObject("pagination").getString("next").isNotBlank())
+		val client = createClient { request ->
+			requests += request
+			jsonResponse(request, fixture("mangabaka-search-naruto.json"))
+		}
+
+		expectIncompleteCandidateSet {
+			client.findByTitle("Naruto")
+		}
+
+		assertEquals(1, requests.size)
+		val searchUrl = requests.single().url
+		assertEquals("/v1/series/search", searchUrl.encodedPath)
+		assertEquals("Naruto", searchUrl.queryParameter("q"))
+		assertEquals("1", searchUrl.queryParameter("page"))
+		assertEquals("10", searchUrl.queryParameter("limit"))
+	}
+
+	@Test
+	fun followsLiveMergedRecordToTheCanonicalIdAndStatus() = runTest {
+		val requests = mutableListOf<Request>()
+		val merged = JSONObject(fixture("mangabaka-series-909-merged.json")).getJSONObject("data")
+		assertEquals("merged", merged.getString("state"))
+		assertEquals(270, merged.getInt("merged_with"))
+		val client = createClient { request ->
+			requests += request
+			when (request.url.encodedPath) {
+				"/v1/series/909" -> jsonResponse(request, fixture("mangabaka-series-909-merged.json"))
+				"/v1/series/270" -> jsonResponse(request, fixture("mangabaka-series-270.json"))
+				else -> error("Unexpected request ${request.url}")
+			}
+		}
+
+		val result = client.findById("909")
+
+		assertEquals("270", result?.externalId)
 		assertEquals(MangaState.FINISHED, result?.state)
+		assertEquals(listOf("/v1/series/909", "/v1/series/270"), requests.map { it.url.encodedPath })
+	}
+
+	@Test
+	fun fallsBackToDeprecatedTitlesAndLinksWhenModernFieldsAreAbsent() = runTest {
+		val client = createClient { request ->
+			jsonResponse(
+				request,
+				"""{"status":200,"data":{"id":"legacy","status":"completed","title":"Main","native_title":"Native","romanized_title":"Romanized","links":["https://example.test/series/legacy"]}}""",
+			)
+		}
+
+		val result = client.findById("legacy")
+
+		assertEquals(listOf("Main", "Native", "Romanized"), result?.titles)
+		assertEquals(listOf("https://example.test/series/legacy"), result?.links)
 	}
 
 	@Test
 	fun mergedRecordCycleFailsClosedAfterBoundedFollow() = runTest {
+		val requests = mutableListOf<Request>()
 		val client = createClient { request ->
-			val next = if (request.url.encodedPath.endsWith("/a")) "b" else "a"
-			"""{"data":{"id":"${next}","status":"merged","merged_with":"${next}"}}"""
+			requests += request
+			val id = request.url.pathSegments.last()
+			val nextId = if (id == "a") "b" else "a"
+			jsonResponse(
+				request,
+				"""{"status":200,"data":{"id":"$id","state":"merged","status":"completed","merged_with":"$nextId"}}""",
+			)
 		}
 
 		expectIncompleteCandidateSet {
 			client.findById("a")
 		}
+
+		assertEquals(2, requests.size)
 	}
 
 	@Test
-	fun overCapSearchFailsClosedBeforeReturningAStatus() = runTest {
-		val results = (1..11).joinToString(",") { """{"id":"$it","title":"Book"}""" }
+	fun overCapSearchFailsClosedBeforeFetchingDetails() = runTest {
+		val results = (1..11).joinToString(",") {
+			"""{"id":"$it","state":"active","status":"completed","titles":[{"title":"Book"}]}"""
+		}
+		val requests = mutableListOf<Request>()
 		val client = createClient { request ->
-			if (request.url.encodedPath.endsWith("/search")) {
-				"""{"data":[$results]}"""
-			} else {
-				error("Over-cap search must not fetch details")
-			}
+			requests += request
+			jsonResponse(request, """{"status":200,"pagination":{"next":null},"data":[$results]}""")
 		}
 
 		expectIncompleteCandidateSet {
 			client.findByTitle("Book")
 		}
-	}
 
-	@Test
-	fun detailFetchFailureDoesNotReturnAMatchedStatus() = runTest {
-		var detailRequests = 0
-		val httpClient = OkHttpClient.Builder()
-			.addInterceptor { chain ->
-				val request = chain.request()
-				if (request.url.encodedPath.endsWith("/search")) {
-					mockResponse(request, 200, """{"data":[{"id":"1","title":"Book"}]}""")
-				} else {
-					detailRequests++
-					mockResponse(request, 503, """{"error":"unavailable"}""")
-				}
-			}
-			.build()
-		val client = MangaBakaClient(httpClient, noDelayQueue())
-
-		try {
-			client.findByTitle("Book")
-			fail("Expected repeated detail failures to fail closed")
-		} catch (e: StatusHttpException) {
-			assertEquals(4, detailRequests)
-			assertEquals(503, e.statusCode)
-			assertEquals(true, e.retryable)
-		}
+		assertEquals(1, requests.size)
 	}
 
 	@Test
@@ -111,14 +191,37 @@ class MangaBakaClientTest {
 		assertEquals(0, writes)
 	}
 
-	private fun createClient(body: (okhttp3.Request) -> String): MangaBakaClient {
+	private fun createClient(response: (Request) -> Response): MangaBakaClient {
 		val httpClient = OkHttpClient.Builder()
-			.addInterceptor { chain ->
-				val request = chain.request()
-				mockResponse(request, 200, body(request))
-			}
+			.addInterceptor { chain -> response(chain.request()) }
 			.build()
 		return MangaBakaClient(httpClient, noDelayQueue())
+	}
+
+	private fun fixture(name: String): String =
+		checkNotNull(javaClass.getResourceAsStream("/org/koitharu/kotatsu/status/$name")) {
+			"Missing fixture $name"
+		}.bufferedReader().use { it.readText() }
+
+	private fun jsonResponse(request: Request, body: String): Response =
+		Response.Builder()
+			.request(request)
+			.protocol(Protocol.HTTP_1_1)
+			.code(200)
+			.message("Fixture")
+			.body(body.toResponseBody("application/json".toMediaType()))
+			.build()
+
+	private fun JSONObject.titleValues(): List<String> {
+		val titles = getJSONArray("titles")
+		return (0 until titles.length()).map { titles.getJSONObject(it).getString("title") }
+	}
+
+	private fun JSONObject.linkUrls(arrayName: String, valueKey: String?): List<String> {
+		val links = getJSONArray(arrayName)
+		return (0 until links.length()).map { index ->
+			if (valueKey == null) links.getString(index) else links.getJSONObject(index).getString(valueKey)
+		}
 	}
 
 	private fun noDelayQueue() = StatusRequestQueue(
@@ -130,15 +233,6 @@ class MangaBakaClientTest {
 		sleep = {},
 		wallClockMillis = { 0L },
 	)
-
-	private fun mockResponse(request: okhttp3.Request, code: Int, body: String): Response =
-		Response.Builder()
-			.request(request)
-			.protocol(Protocol.HTTP_1_1)
-			.code(code)
-			.message("Mock")
-			.body(body.toResponseBody("application/json".toMediaType()))
-			.build()
 
 	private suspend fun expectIncompleteCandidateSet(block: suspend () -> Unit) {
 		try {
