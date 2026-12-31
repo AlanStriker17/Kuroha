@@ -17,12 +17,8 @@ class MangaBakaAdapter @Inject constructor(
 
     override suspend fun resolve(title: String, year: Int?, knownId: String?): ResolvedIds? {
         return try {
-            val json = (if (knownId != null) {
-                fetchSeries(knownId)
-            } else {
-                searchSeries(title)
-            }) ?: return null
-            val data = json.optJSONObject("data") ?: return null
+            val json: String? = if (knownId != null) fetchSeries(knownId) else searchSeries(title)
+            val data = json?.optJSONObject("data") ?: return null
             val candidateTitle = data.optString("title").ifBlank { data.optString("romanized_title") }
             val candidateYear = data.optInt("year", 0).takeIf { it > 0 }
             if (candidateTitle.isBlank()) return null
