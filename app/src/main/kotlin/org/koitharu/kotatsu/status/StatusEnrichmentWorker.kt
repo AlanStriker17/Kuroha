@@ -216,12 +216,13 @@ class StatusBackfillProgressStore @Inject constructor(
 	private val preferences: SharedPreferences =
 		context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-	fun read(): StatusBackfillProgress = StatusBackfillProgress.deserialize(preferences.getString(KEY_PROGRESS, null))
+	internal fun read(): StatusBackfillProgress =
+		StatusBackfillProgress.deserialize(preferences.getString(KEY_PROGRESS, null))
 
-	fun write(progress: StatusBackfillProgress): Boolean =
+	internal fun write(progress: StatusBackfillProgress): Boolean =
 		preferences.edit().putString(KEY_PROGRESS, progress.serialize()).commit()
 
-	fun markComplete(): Boolean = write(read().complete())
+	internal fun markComplete(): Boolean = write(read().complete())
 
 	private companion object {
 
