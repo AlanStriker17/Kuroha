@@ -33,17 +33,20 @@ class MangaBakaAdapter @Inject constructor(
             if (candidateTitle.isBlank()) return null
             if (year != null && candidateYear != null && candidateYear != year) return null
             if (knownId == null && !GuardedTitleMatcher.accept(candidateTitle, title, candidateYear, year)) return null
-            ResolvedIds(
-                anilistId = parseLinkId(data, "anilist")?.toIntOrNull(),
-                malId = parseLinkId(data, "mal")?.toIntOrNull(),
-                mangadexId = parseLinkId(data, "mangadex"),
-                mangaupdatesId = parseLinkId(data, "mangaupdates"),
-                source = "mangabaka",
-            )
+            MangaBakaAdapter.parseMangaBakaLinks(data)
         } catch (_: Exception) {
             null
         }
     }
+
+    companion object {
+        internal fun parseMangaBakaLinks(data: JSONObject): ResolvedIds = ResolvedIds(
+        anilistId = parseLinkId(data, "anilist")?.toIntOrNull(),
+        malId = parseLinkId(data, "mal")?.toIntOrNull(),
+        mangadexId = parseLinkId(data, "mangadex"),
+        mangaupdatesId = parseLinkId(data, "mangaupdates"),
+        source = "mangabaka",
+    )
 
     private fun parseLinkId(data: JSONObject, key: String): String? {
         val linksV2 = data.optJSONArray("links_v2") ?: return null
@@ -64,6 +67,7 @@ class MangaBakaAdapter @Inject constructor(
         "mangadex" -> Regex("mangadex\\.org/manga/(\\w+)").find(this)?.groupValues?.get(1)
         "mangaupdates" -> Regex("mangaupdates\\.com/series/(\\d+)").find(this)?.groupValues?.get(1)
         else -> null
+    }
     }
 
     private fun fetchSeries(id: String): String? {
