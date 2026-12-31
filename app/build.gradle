@@ -375,15 +375,3 @@ dependencies {
 	androidTestImplementation libs.hilt.android.testing
 	kspAndroidTest libs.hilt.android.compiler
 }
-
-configurations.all {
-	resolutionStrategy {
-		// Force Kotlin stdlib to match the compiler version (2.2.10). Without this, transitive
-		// dependencies pull kotlin-stdlib 2.4.10, whose metadata (mv=2.4.0) is too new for the
-		// R8 bundled with AGP 8.13.0 (R8 8.13.6), producing "parsing kotlin metadata" warnings.
-		force 'org.jetbrains.kotlin:kotlin-stdlib:2.2.10'
-		force 'org.jetbrains.kotlin:kotlin-stdlib-common:2.2.10'
-		force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.10'
-		force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.10'
-	}
-}
