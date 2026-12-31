@@ -31,10 +31,10 @@ import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaSource
-import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.parsers.util.levenshteinDistance
 import org.koitharu.kotatsu.search.domain.SearchKind
-import org.koitharu.kotatsu.status.StatusRepository
+import org.koitharu.kotatsu.status.StatusEnrichmentWorker
+import org.koitharu.kotatsu.status.scheduleStatusEnrichment
 import javax.inject.Inject
 
 @Reusable
@@ -42,7 +42,7 @@ class FavouritesRepository @Inject constructor(
 	private val db: MangaDatabase,
 	private val localObserver: LocalFavoritesObserver,
 	private val settings: AppSettings,
-	private val statusRepository: StatusRepository,
+	private val statusEnrichmentScheduler: StatusEnrichmentWorker.Scheduler,
 ) {
 
 	var defaultCategoryId: Long by settings::defaultFavouriteCategoryId
@@ -324,13 +324,13 @@ class FavouritesRepository @Inject constructor(
 				db.getFavouritesDao().insert(entity)
 			}
 		}
-		for (manga in mangas) {
-			runCatchingCancellable {
-				statusRepository.enrich(manga)
-			}.onFailure { e ->
-				Log.w("FavouritesRepository", "[${manga.id}] status enrichment failed", e)
-			}
-		}
+		scheduleStatusEnrichment(
+			mangaIds = mangas.asSequence().map(Manga::id).asIterable(),
+			enqueue = statusEnrichmentScheduler::enqueue,
+			onFailure = { mangaId, error ->
+				Log.w("FavouritesRepository", "[$mangaId] status enrichment scheduling failed", error)
+			},
+		)
 	}
 
 	suspend fun removeFromFavourites(ids: Collection<Long>): ReversibleHandle {

@@ -7,6 +7,7 @@ import java.util.Locale
 internal const val STATUS_SOURCE_MANUAL = "manual"
 internal const val STATUS_SOURCE_MANGABAKA = "mangabaka"
 internal const val STATUS_SOURCE_MANGAUPDATES = "mangaupdates"
+private val API_STATUS_SOURCES = setOf(STATUS_SOURCE_MANGABAKA, STATUS_SOURCE_MANGAUPDATES)
 
 internal fun isTerminalStatus(state: String?): Boolean = when (state) {
 	MangaState.FINISHED.name,
@@ -25,11 +26,10 @@ internal fun isStatusRefreshDue(
 	newChapterAppearedSinceLastStatusCheck: Boolean = false,
 ): Boolean {
 	if (statusSource == STATUS_SOURCE_MANUAL) return false
-	if (isTerminalStatus(state)) {
-		// TODO(Phase D): allow refresh when a merged-record signal is available.
+	if (isTerminalStatus(state) && statusSource in API_STATUS_SOURCES) {
 		return newChapterAppearedSinceLastStatusCheck
 	}
-	return lastStatusCheck == null || now - lastStatusCheck >= Duration.ofDays(30).toMillis()
+	return lastStatusCheck == null || now - lastStatusCheck >= Duration.ofDays(40).toMillis()
 }
 
 data class StatusModel(

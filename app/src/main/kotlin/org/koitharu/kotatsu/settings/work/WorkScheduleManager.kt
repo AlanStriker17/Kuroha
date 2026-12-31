@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
+import org.koitharu.kotatsu.status.StatusBackfillWorker
 import org.koitharu.kotatsu.suggestions.ui.SuggestionsWorker
 import org.koitharu.kotatsu.sync.SyncFeature
 import org.koitharu.kotatsu.tracker.domain.TrackerUnstuckMigrationUseCase
@@ -18,6 +19,7 @@ class WorkScheduleManager @Inject constructor(
 	private val settings: AppSettings,
 	private val suggestionScheduler: SuggestionsWorker.Scheduler,
 	private val trackerScheduler: TrackWorker.Scheduler,
+	private val statusBackfillScheduler: StatusBackfillWorker.Scheduler,
 	private val trackerUnstuckMigrationProvider: Provider<TrackerUnstuckMigrationUseCase>,
 	private val syncFeature: SyncFeature,
 ) : SharedPreferences.OnSharedPreferenceChangeListener {
@@ -45,6 +47,7 @@ class WorkScheduleManager @Inject constructor(
 		settings.subscribe(this)
 		syncFeature.startTriggers()
 		processLifecycleScope.launch(Dispatchers.Default) {
+			statusBackfillScheduler.schedule()
 			updateWorkerImpl(trackerScheduler, settings.isTrackerEnabled, true) // always force due to adaptive interval
 			updateWorkerImpl(suggestionScheduler, settings.isSuggestionsEnabled, false)
 			syncFeature.periodicScheduler?.let {

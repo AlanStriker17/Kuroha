@@ -26,22 +26,38 @@ class StatusModelTest {
 	}
 
 	@Test
-	fun statusRefreshSkipsManualOverridesAndTerminalStatuses() {
-		val now = 31L * 24 * 60 * 60 * 1000
+	fun statusRefreshSkipsManualOverridesAndApiConfirmedTerminalStatuses() {
+		val now = 41L * 24 * 60 * 60 * 1000
 
 		assertFalse(isStatusRefreshDue("ONGOING", STATUS_SOURCE_MANUAL, null, now))
-		assertFalse(isStatusRefreshDue("FINISHED", null, null, now))
-		assertFalse(isStatusRefreshDue("PAUSED", null, null, now))
-		assertFalse(isStatusRefreshDue("ABANDONED", null, null, now))
+		assertFalse(isStatusRefreshDue("FINISHED", STATUS_SOURCE_MANGABAKA, now, now))
+		assertFalse(isStatusRefreshDue("PAUSED", STATUS_SOURCE_MANGAUPDATES, now, now))
+		assertFalse(isStatusRefreshDue("ABANDONED", STATUS_SOURCE_MANGABAKA, now, now))
 	}
 
 	@Test
 	fun terminalStatusRefreshesWhenANewChapterAppears() {
-		val now = 31L * 24 * 60 * 60 * 1000
+		val now = 41L * 24 * 60 * 60 * 1000
 
-		assertTrue(isStatusRefreshDue("FINISHED", null, now, now, newChapterAppearedSinceLastStatusCheck = true))
-		assertTrue(isStatusRefreshDue("PAUSED", null, now, now, newChapterAppearedSinceLastStatusCheck = true))
-		assertTrue(isStatusRefreshDue("ABANDONED", null, now, now, newChapterAppearedSinceLastStatusCheck = true))
+		assertFalse(isStatusRefreshDue("FINISHED", STATUS_SOURCE_MANGABAKA, now, now))
+		assertTrue(
+			isStatusRefreshDue(
+				"FINISHED",
+				STATUS_SOURCE_MANGABAKA,
+				now,
+				now,
+				newChapterAppearedSinceLastStatusCheck = true,
+			),
+		)
+		assertTrue(
+			isStatusRefreshDue(
+				"PAUSED",
+				STATUS_SOURCE_MANGAUPDATES,
+				now,
+				now,
+				newChapterAppearedSinceLastStatusCheck = true,
+			),
+		)
 		assertFalse(
 			isStatusRefreshDue(
 				"FINISHED",
@@ -54,13 +70,15 @@ class StatusModelTest {
 	}
 
 	@Test
-	fun statusRefreshUsesThirtyDayFreshnessForNonterminalStatuses() {
-		val now = 31L * 24 * 60 * 60 * 1000
+	fun scraperTerminalStatusCanBeEnrichedAndOtherStatusesUseFortyDayFreshness() {
+		val now = 41L * 24 * 60 * 60 * 1000
 
 		assertTrue(isStatusRefreshDue("ONGOING", null, 0L, now))
 		assertTrue(isStatusRefreshDue("UPCOMING", null, 0L, now))
 		assertTrue(isStatusRefreshDue("RESTRICTED", null, 0L, now))
 		assertTrue(isStatusRefreshDue(null, null, 0L, now))
+		assertTrue(isStatusRefreshDue("FINISHED", null, null, now))
 		assertFalse(isStatusRefreshDue("ONGOING", null, now, now))
+		assertFalse(isStatusRefreshDue("ONGOING", null, now - 1L, now))
 	}
 }

@@ -45,6 +45,23 @@ abstract class MangaDao {
 	@Query("SELECT * FROM manga WHERE source = :source AND manga_id IN (SELECT manga_id FROM favourites UNION SELECT manga_id FROM history)")
 	abstract suspend fun findLibraryBySource(source: String): List<MangaWithTags>
 
+	@Transaction
+	@Query(
+		"""
+		SELECT * FROM manga
+		WHERE manga_id > :afterMangaId
+			AND (external_id IS NULL OR external_id = '')
+			AND (status_source IS NULL OR status_source != 'manual')
+			AND manga_id IN (
+				SELECT manga_id FROM favourites WHERE deleted_at = 0
+				UNION SELECT manga_id FROM history WHERE deleted_at = 0
+			)
+		ORDER BY manga_id ASC
+		LIMIT :limit
+		""",
+	)
+	abstract suspend fun findUnlinkedLibraryBatch(afterMangaId: Long, limit: Int): List<MangaWithTags>
+
 	@Query("SELECT author FROM manga WHERE author LIKE :query GROUP BY author ORDER BY COUNT(author) DESC LIMIT :limit")
 	abstract suspend fun findAuthors(query: String, limit: Int): List<String>
 

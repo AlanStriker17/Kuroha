@@ -23,10 +23,7 @@ class StatusRepository @Inject constructor(
 		if (!isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck)) return
 
 		val result = findStatus(entity.externalId, entity.externalSource, manga)
-		if (result == null) {
-			dao.updateStatus(manga.id, entity.state, now, entity.statusSource)
-			return
-		}
+		if (result == null) return
 		dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
 		dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
 	}
