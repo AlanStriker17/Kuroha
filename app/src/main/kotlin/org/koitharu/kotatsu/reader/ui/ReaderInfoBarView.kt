@@ -76,6 +76,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 	private var isBatteryCharging = false
 	private var text: String = ""
 	private var prevTextHeight: Int = 0
+	private var prevText: String = ""
 
 	private val innerHeight
 		get() = height - paddingTop - paddingBottom - insetTop
@@ -243,7 +244,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 
 	@SuppressLint("StringFormatMatches")
 	fun update(state: ReaderUiState?) {
-		text = if (state != null) {
+		val newText = if (state != null) {
 			context.getString(
 				R.string.reader_info_pattern,
 				state.chapterNumber,
@@ -258,6 +259,9 @@ class ReaderInfoBarView @JvmOverloads constructor(
 		} else {
 			""
 		}
+		if (newText == prevText) return
+		text = newText
+		prevText = newText
 		val newHeight = computeTextHeight()
 		if (newHeight != prevTextHeight) {
 			prevTextHeight = newHeight
