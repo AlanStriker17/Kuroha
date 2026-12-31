@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.status
 
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.MangaEntity
 import org.koitharu.kotatsu.parsers.model.Manga
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,7 +17,7 @@ class StatusRepository @Inject constructor(
 		val dao = db.getMangaDao()
 		val entity = dao.find(manga.id)?.manga ?: return
 		val now = System.currentTimeMillis()
-		if (!isStatusRefreshDue(entity.state, entity.statusSource, entity.lastStatusCheck, now)) return
+		if (!isStatusRefreshDue(entity, now)) return
 
 		val result = findStatus(entity.externalId, entity.externalSource, manga)
 		if (result == null) {
@@ -29,11 +30,22 @@ class StatusRepository @Inject constructor(
 
 	suspend fun isStaleForStatusRefresh(mangaId: Long): Boolean {
 		val manga = db.getMangaDao().find(mangaId)?.manga ?: return false
+		return isStatusRefreshDue(manga, System.currentTimeMillis())
+	}
+
+	private suspend fun isStatusRefreshDue(manga: MangaEntity, now: Long): Boolean {
+		if (manga.statusSource == STATUS_SOURCE_MANUAL) return false
+		val lastStatusCheck = manga.lastStatusCheck
+		// TODO: Replace this log-time inference with the worker-supplied new-chapter flag.
+		val newChapterAppeared = lastStatusCheck != null &&
+			isTerminalStatus(manga.state) &&
+			(db.getTrackLogsDao().getLastLogTime(manga.id) ?: 0L) > lastStatusCheck
 		return isStatusRefreshDue(
 			manga.state,
 			manga.statusSource,
-			manga.lastStatusCheck,
-			System.currentTimeMillis(),
+			lastStatusCheck,
+			now,
+			newChapterAppearedSinceLastStatusCheck = newChapterAppeared,
 		)
 	}
 
@@ -56,5 +68,4 @@ class StatusRepository @Inject constructor(
 		}
 		return null
 	}
-
 }

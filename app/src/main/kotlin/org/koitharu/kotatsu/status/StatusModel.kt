@@ -22,11 +22,12 @@ internal fun isStatusRefreshDue(
 	statusSource: String?,
 	lastStatusCheck: Long?,
 	now: Long,
+	newChapterAppearedSinceLastStatusCheck: Boolean = false,
 ): Boolean {
 	if (statusSource == STATUS_SOURCE_MANUAL) return false
 	if (isTerminalStatus(state)) {
-		// TODO: The worker will supply hasNewChapterSinceStatusCheck in a later phase.
-		return false
+		// TODO(Phase D): allow refresh when a merged-record signal is available.
+		return newChapterAppearedSinceLastStatusCheck
 	}
 	return lastStatusCheck == null || now - lastStatusCheck >= Duration.ofDays(30).toMillis()
 }

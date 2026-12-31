@@ -36,6 +36,24 @@ class StatusModelTest {
 	}
 
 	@Test
+	fun terminalStatusRefreshesWhenANewChapterAppears() {
+		val now = 31L * 24 * 60 * 60 * 1000
+
+		assertTrue(isStatusRefreshDue("FINISHED", null, now, now, newChapterAppearedSinceLastStatusCheck = true))
+		assertTrue(isStatusRefreshDue("PAUSED", null, now, now, newChapterAppearedSinceLastStatusCheck = true))
+		assertTrue(isStatusRefreshDue("ABANDONED", null, now, now, newChapterAppearedSinceLastStatusCheck = true))
+		assertFalse(
+			isStatusRefreshDue(
+				"FINISHED",
+				STATUS_SOURCE_MANUAL,
+				now,
+				now,
+				newChapterAppearedSinceLastStatusCheck = true,
+			),
+		)
+	}
+
+	@Test
 	fun statusRefreshUsesThirtyDayFreshnessForNonterminalStatuses() {
 		val now = 31L * 24 * 60 * 60 * 1000
 
