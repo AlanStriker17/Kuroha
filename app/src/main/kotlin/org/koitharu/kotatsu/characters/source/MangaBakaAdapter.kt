@@ -20,25 +20,48 @@ class MangaBakaAdapter @Inject constructor(
             val json: String? = if (knownId != null) fetchSeries(knownId) else searchSeries(title)
             val root = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
             val data = root.optJSONObject("data") ?: return null
-            val candidateTitle = data.optString("title").ifBlank { data.optString("romanized_title") }
-            val candidateYear = data.optInt("year", 0).takeIf { it > 0 }
+            val attributes = data.optJSONObject("attributes")
+            val candidateTitle = data.optString("title")
+                .ifBlank { attributes?.optString("title") }
+                .ifBlank { attributes?.optJSONObject("title")?.optString("en") }
+                .ifBlank { data.optString("romanized_title") }
+                .orEmpty()
+            val candidateYear = data.optInt("year").takeIf { it > 0 }
+                ?: attributes?.optInt("year")?.takeIf { it > 0 }
             if (candidateTitle.isBlank()) return null
             if (year != null && candidateYear != null && candidateYear != year) return null
             if (knownId == null && !GuardedTitleMatcher.accept(candidateTitle, title, candidateYear, year)) return null
             ResolvedIds(
-                anilistId = data.optJSONObject("links")?.optString("anilist")?.toIntOrNull()
-                    ?: data.optJSONObject("attributes")?.optJSONObject("links")?.optString("anilist")?.toIntOrNull(),
-                malId = data.optJSONObject("links")?.optString("mal")?.toIntOrNull()
-                    ?: data.optJSONObject("attributes")?.optJSONObject("links")?.optString("mal")?.toIntOrNull(),
-                mangadexId = data.optJSONObject("links")?.optString("mangadex")
-                    ?: data.optJSONObject("attributes")?.optJSONObject("links")?.optString("mangadex"),
-                mangaupdatesId = data.optJSONObject("links")?.optString("mangaupdates")
-                    ?: data.optJSONObject("attributes")?.optJSONObject("links")?.optString("mangaupdates"),
+                anilistId = parseLinkId(data, "anilist")?.toIntOrNull(),
+                malId = parseLinkId(data, "mal")?.toIntOrNull(),
+                mangadexId = parseLinkId(data, "mangadex"),
+                mangaupdatesId = parseLinkId(data, "mangaupdates"),
                 source = "mangabaka",
             )
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun parseLinkId(data: JSONObject, key: String): String? {
+        val linksV2 = data.optJSONArray("links_v2") ?: return null
+        for (i in 0 until linksV2.length()) {
+            val url = linksV2.optJSONObject(i)?.optString("url") ?: continue
+            url.toLinkId(key)?.let { return it }
+        }
+        val links = data.optJSONArray("links") ?: return null
+        for (i in 0 until links.length()) {
+            (links.optString(i)).toLinkId(key)?.let { return it }
+        }
+        return null
+    }
+
+    private fun String.toLinkId(key: String): String? = when (key) {
+        "anilist" -> Regex("anilist\.co/.*/(?:anime|character)/(\\d+)").find(this)?.groupValues?.get(1)?.toIntOrNull()
+        "mal" -> Regex("myanimelist\.net/legend/.*(\\d+)").find(this)?.groupValues?.get(1)?.toIntOrNull()
+        "mangadex" -> Regex("mangadex\.org/manga/(\\w+)").find(this)?.groupValues?.get(1)
+        "mangaupdates" -> Regex("mangaupdates\.com/series/(\\d+)").find(this)?.groupValues?.get(1)
+        else -> null
     }
 
     private fun fetchSeries(id: String): String? {
