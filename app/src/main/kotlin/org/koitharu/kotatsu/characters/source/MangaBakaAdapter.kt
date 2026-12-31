@@ -21,11 +21,13 @@ class MangaBakaAdapter @Inject constructor(
             val root = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
             val data = root.optJSONObject("data") ?: return null
             val attributes = data.optJSONObject("attributes")
-            val candidateTitle = data.optString("title")
-                .ifBlank { attributes?.optString("title") }
-                .ifBlank { attributes?.optJSONObject("title")?.optString("en") }
-                .ifBlank { data.optString("romanized_title") }
-                .orEmpty()
+            val attributesTitle = attributes?.optString("title")?.ifBlank { null }
+                ?: attributes?.optJSONObject("title")?.optString("en")
+            val candidateTitle = listOf(
+                data.optString("title"),
+                attributesTitle,
+                data.optString("romanized_title"),
+            ).firstOrNull { !it.isNullOrBlank() }.orEmpty()
             val candidateYear = data.optInt("year").takeIf { it > 0 }
                 ?: attributes?.optInt("year")?.takeIf { it > 0 }
             if (candidateTitle.isBlank()) return null
@@ -57,10 +59,10 @@ class MangaBakaAdapter @Inject constructor(
     }
 
     private fun String.toLinkId(key: String): String? = when (key) {
-        "anilist" -> Regex("anilist\.co/.*/(?:anime|character)/(\\d+)").find(this)?.groupValues?.get(1)?.toIntOrNull()
-        "mal" -> Regex("myanimelist\.net/legend/.*(\\d+)").find(this)?.groupValues?.get(1)?.toIntOrNull()
-        "mangadex" -> Regex("mangadex\.org/manga/(\\w+)").find(this)?.groupValues?.get(1)
-        "mangaupdates" -> Regex("mangaupdates\.com/series/(\\d+)").find(this)?.groupValues?.get(1)
+        "anilist" -> Regex("anilist\\.co/.*/(?:anime|character)/(\\d+)").find(this)?.groupValues?.get(1)
+        "mal" -> Regex("myanimelist\\.net/legend/.*(\\d+)").find(this)?.groupValues?.get(1)
+        "mangadex" -> Regex("mangadex\\.org/manga/(\\w+)").find(this)?.groupValues?.get(1)
+        "mangaupdates" -> Regex("mangaupdates\\.com/series/(\\d+)").find(this)?.groupValues?.get(1)
         else -> null
     }
 
