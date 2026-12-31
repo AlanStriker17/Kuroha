@@ -41,6 +41,7 @@ import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.download.ui.worker.DownloadTask
 import org.koitharu.kotatsu.download.ui.worker.DownloadWorker
 import org.koitharu.kotatsu.history.data.HistoryRepository
+import org.koitharu.kotatsu.tracker.domain.TrackingRepository
 import org.koitharu.kotatsu.list.domain.ListFilterOption
 import org.koitharu.kotatsu.local.domain.DeleteLocalMangaUseCase
 import org.koitharu.kotatsu.local.domain.model.LocalManga
@@ -55,6 +56,7 @@ abstract class ChaptersPagesViewModel(
 	@JvmField protected val interactor: DetailsInteractor,
 	private val bookmarksRepository: BookmarksRepository,
 	private val historyRepository: HistoryRepository,
+	private val trackingRepository: TrackingRepository,
 	private val downloadScheduler: DownloadWorker.Scheduler,
 	private val deleteLocalMangaUseCase: DeleteLocalMangaUseCase,
 	private val localStorageChanges: SharedFlow<LocalManga?>,
@@ -237,6 +239,7 @@ abstract class ChaptersPagesViewModel(
 			val chapters = manga.chapters[selectedBranch.value] ?: manga.allChapters
 			val maxIndex = chapters.indexOfLast { it.id in idsCopy }
 			if (maxIndex !in chapters.indices) return@launchJob
+			val maxSelectedChapterId = chapters[maxIndex].id
 			val targetIndex = maxIndex + 1
 			if (targetIndex < chapters.size) {
 				historyRepository.addOrUpdate(
@@ -257,6 +260,7 @@ abstract class ChaptersPagesViewModel(
 					force = true,
 				)
 			}
+			trackingRepository.markChaptersReadUpTo(manga.id, maxSelectedChapterId)
 		}
 	}
 

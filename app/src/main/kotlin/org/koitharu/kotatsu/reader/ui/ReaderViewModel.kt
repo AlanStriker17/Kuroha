@@ -119,8 +119,9 @@ class ReaderViewModel @Inject constructor(
     bookmarksRepository = bookmarksRepository,
     historyRepository = historyRepository,
     downloadScheduler = downloadScheduler,
-    deleteLocalMangaUseCase = deleteLocalMangaUseCase,
+deleteLocalMangaUseCase = deleteLocalMangaUseCase,
     localStorageChanges = localStorageChanges,
+    trackingRepository = trackingRepository,
 ) {
     private val intent = MangaIntent(savedStateHandle)
 
@@ -362,6 +363,7 @@ class ReaderViewModel @Inject constructor(
             val newState = ReaderState(id, page, 0)
             publishPages(newState)
             saveCurrentState(newState)
+            markChapterRead(id)
         }
     }
 
@@ -390,6 +392,16 @@ class ReaderViewModel @Inject constructor(
             )
             publishPages(newState)
             saveCurrentState(newState)
+            markChapterRead(newChapterId)
+        }
+    }
+
+    private suspend fun markChapterRead(currentChapterId: Long) {
+        val mangaId = mangaDetails.value?.id ?: return
+        try {
+            trackingRepository.markChaptersReadUpTo(mangaId, currentChapterId)
+        } catch (_: Exception) {
+            Unit
         }
     }
 
