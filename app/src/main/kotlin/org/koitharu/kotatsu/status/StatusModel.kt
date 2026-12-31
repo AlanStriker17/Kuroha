@@ -1,10 +1,35 @@
 package org.koitharu.kotatsu.status
 
 import org.koitharu.kotatsu.parsers.model.MangaState
+import java.time.Duration
 import java.util.Locale
 
+internal const val STATUS_SOURCE_MANUAL = "manual"
 internal const val STATUS_SOURCE_MANGABAKA = "mangabaka"
 internal const val STATUS_SOURCE_MANGAUPDATES = "mangaupdates"
+
+internal fun isTerminalStatus(state: String?): Boolean = when (state) {
+	MangaState.FINISHED.name,
+	MangaState.PAUSED.name,
+	MangaState.ABANDONED.name,
+	-> true
+
+	else -> false
+}
+
+internal fun isStatusRefreshDue(
+	state: String?,
+	statusSource: String?,
+	lastStatusCheck: Long?,
+	now: Long,
+): Boolean {
+	if (statusSource == STATUS_SOURCE_MANUAL) return false
+	if (isTerminalStatus(state)) {
+		// TODO: The worker will supply hasNewChapterSinceStatusCheck in a later phase.
+		return false
+	}
+	return lastStatusCheck == null || now - lastStatusCheck >= Duration.ofDays(30).toMillis()
+}
 
 data class StatusModel(
 	val externalId: String,

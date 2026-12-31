@@ -15,6 +15,8 @@ import org.koitharu.kotatsu.core.db.entity.MangaWithTags
 import org.koitharu.kotatsu.core.db.entity.TagEntity
 import org.koitharu.kotatsu.core.model.UnknownMangaSource
 
+private const val MANUAL_STATUS_SOURCE = "manual"
+
 data class LibrarySourceUsage(
 	val source: String,
 	val sourceTitle: String?,
@@ -64,7 +66,13 @@ abstract class MangaDao {
 	protected abstract suspend fun findStoredManga(id: Long): MangaEntity?
 
 	@Update(onConflict = OnConflictStrategy.IGNORE)
-	abstract suspend fun update(manga: MangaEntity): Int
+	protected abstract suspend fun updateEntity(manga: MangaEntity): Int
+
+	@Transaction
+	open suspend fun update(manga: MangaEntity): Int {
+		val existing = findStoredManga(manga.id) ?: return 0
+		return updateEntity(manga.keepingStatus(existing))
+	}
 
 	/** Touches nothing if they are the same already, so that nothing watching the table goes and reloads for no reason. */
 	@Query(
@@ -79,7 +87,7 @@ abstract class MangaDao {
 		"""
 		UPDATE manga
 		SET state = :state, last_status_check = :lastStatusCheck, status_source = :statusSource
-		WHERE manga_id = :id
+		WHERE manga_id = :id AND status_source IS NOT 'manual'
 		""",
 	)
 	abstract suspend fun updateStatus(
@@ -137,6 +145,7 @@ abstract class MangaDao {
 	)
 	abstract suspend fun findExternalSourcesInLibrary(): List<String>
 
+	@Transaction
 	open suspend fun upsert(manga: MangaEntity, tags: Iterable<TagEntity>? = null) {
 		val stored = manga.keepingItsSource()
 		upsert(stored)
@@ -158,15 +167,22 @@ abstract class MangaDao {
 	 */
 	private suspend fun MangaEntity.keepingItsSource(): MangaEntity {
 		val existing = findStoredManga(id) ?: return this
-		return copy(
+		return keepingStatus(existing).copy(
 			source = if (source == UnknownMangaSource.name) existing.source else source,
-			state = if (existing.statusSource != null) existing.state else state,
-			lastStatusCheck = lastStatusCheck ?: existing.lastStatusCheck,
-			statusSource = statusSource ?: existing.statusSource,
-			externalId = externalId ?: existing.externalId,
-			externalSource = externalSource ?: existing.externalSource,
 		)
 	}
+
+	private fun MangaEntity.keepingStatus(existing: MangaEntity): MangaEntity = copy(
+		state = if (existing.statusSource != null) existing.state else state,
+		lastStatusCheck = lastStatusCheck ?: existing.lastStatusCheck,
+		statusSource = if (existing.statusSource == MANUAL_STATUS_SOURCE) {
+			existing.statusSource
+		} else {
+			statusSource ?: existing.statusSource
+		},
+		externalId = externalId ?: existing.externalId,
+		externalSource = externalSource ?: existing.externalSource,
+	)
 
 	@Transaction
 	@Query(

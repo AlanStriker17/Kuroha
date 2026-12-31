@@ -2,7 +2,6 @@ package org.koitharu.kotatsu.status
 
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.parsers.model.Manga
-import java.time.Duration
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -17,7 +16,7 @@ class StatusRepository @Inject constructor(
 		val dao = db.getMangaDao()
 		val entity = dao.find(manga.id)?.manga ?: return
 		val now = System.currentTimeMillis()
-		if (!isStatusCheckStale(entity.lastStatusCheck, now)) return
+		if (!isStatusRefreshDue(entity.state, entity.statusSource, entity.lastStatusCheck, now)) return
 
 		val result = findStatus(entity.externalId, entity.externalSource, manga)
 		if (result == null) {
@@ -29,8 +28,13 @@ class StatusRepository @Inject constructor(
 	}
 
 	suspend fun isStaleForStatusRefresh(mangaId: Long): Boolean {
-		val lastStatusCheck = db.getMangaDao().find(mangaId)?.manga?.lastStatusCheck
-		return isStatusCheckStale(lastStatusCheck, System.currentTimeMillis())
+		val manga = db.getMangaDao().find(mangaId)?.manga ?: return false
+		return isStatusRefreshDue(
+			manga.state,
+			manga.statusSource,
+			manga.lastStatusCheck,
+			System.currentTimeMillis(),
+		)
 	}
 
 	private suspend fun findStatus(
@@ -53,11 +57,4 @@ class StatusRepository @Inject constructor(
 		return null
 	}
 
-	private fun isStatusCheckStale(lastStatusCheck: Long?, now: Long): Boolean =
-		lastStatusCheck == null || now - lastStatusCheck >= STATUS_REFRESH_INTERVAL_MILLIS
-
-	private companion object {
-
-		val STATUS_REFRESH_INTERVAL_MILLIS = Duration.ofDays(30).toMillis()
-	}
 }
