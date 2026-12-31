@@ -12,6 +12,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.bookmarks.data.BookmarkEntity
 import org.koitharu.kotatsu.bookmarks.data.BookmarksDao
+import org.koitharu.kotatsu.characters.data.CharacterCacheEntity
+import org.koitharu.kotatsu.characters.data.CharactersDao
 import org.koitharu.kotatsu.core.db.dao.ChaptersDao
 import org.koitharu.kotatsu.core.db.dao.MangaDao
 import org.koitharu.kotatsu.core.db.dao.MangaSourcesDao
@@ -45,6 +47,7 @@ import org.koitharu.kotatsu.core.db.migrations.Migration25To26
 import org.koitharu.kotatsu.core.db.migrations.Migration26To27
 import org.koitharu.kotatsu.core.db.migrations.Migration27To28
 import org.koitharu.kotatsu.core.db.migrations.Migration28To29
+import org.koitharu.kotatsu.core.db.migrations.Migration29To30
 import org.koitharu.kotatsu.sync.data.db.SyncDao
 import org.koitharu.kotatsu.sync.data.db.SyncPrefEntity
 import org.koitharu.kotatsu.sync.data.db.SyncRemoteEntity
@@ -78,7 +81,7 @@ import org.koitharu.kotatsu.tracker.data.TrackEntity
 import org.koitharu.kotatsu.tracker.data.TrackLogEntity
 import org.koitharu.kotatsu.tracker.data.TracksDao
 
-const val DATABASE_VERSION = 29
+const val DATABASE_VERSION = 30
 
 @Database(
 	entities = [
@@ -87,6 +90,7 @@ const val DATABASE_VERSION = 29
 		TrackLogEntity::class, SuggestionEntity::class, BookmarkEntity::class, ScrobblingEntity::class,
 		MangaSourceEntity::class, StatsEntity::class, LocalMangaIndexEntity::class,
 		SourcePresetEntity::class,
+		CharacterCacheEntity::class,
 		SyncRowEntity::class, SyncPrefEntity::class, SyncRemoteEntity::class,
 	],
 	version = DATABASE_VERSION,
@@ -118,6 +122,8 @@ abstract class MangaDatabase : RoomDatabase() {
 	abstract fun getSourcesDao(): MangaSourcesDao
 
 	abstract fun getStatsDao(): StatsDao
+
+	abstract fun getCharactersDao(): CharactersDao
 
 	abstract fun getLocalMangaIndexDao(): LocalMangaIndexDao
 
@@ -158,6 +164,7 @@ fun getDatabaseMigrations(context: Context): Array<Migration> = arrayOf(
 	Migration26To27(),
 	Migration27To28(),
 	Migration28To29(),
+	Migration29To30(),
 )
 
 fun MangaDatabase(context: Context): MangaDatabase = Room
