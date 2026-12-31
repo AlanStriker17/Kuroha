@@ -3,6 +3,9 @@ package org.koitharu.kotatsu.sync.ui
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.util.Log
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,6 +26,8 @@ import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.core.util.ext.MutableEventFlow
 import org.koitharu.kotatsu.core.util.ext.call
 import org.koitharu.kotatsu.extensions.install.ShizukuExtensionInstaller
+import org.koitharu.kotatsu.mihon.ExtensionSignatureResult
+import org.koitharu.kotatsu.mihon.ExtensionSignatureVerifier
 import org.koitharu.kotatsu.mihon.MihonExtensionLoader
 import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.parsers.util.await
@@ -90,6 +95,8 @@ class SyncSettingsViewModel @Inject constructor(
 	private val shizukuInstaller: ShizukuExtensionInstaller,
 	@BaseHttpClient private val httpClient: OkHttpClient,
 ) : BaseViewModel() {
+
+	private val TAG = "SyncSettingsViewModel"
 
 	val uiState = MutableStateFlow(readState())
 
@@ -310,6 +317,24 @@ class SyncSettingsViewModel @Inject constructor(
 				if (!response.isSuccessful) return false
 				val body = response.body ?: return false
 				tempFile.outputStream().use { out -> body.byteStream().copyTo(out) }
+			}
+			val pkgInfo = context.packageManager.getPackageArchiveInfo(
+				tempFile.absolutePath,
+				PackageManager.GET_SIGNATURES or if (
+					android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+				) PackageManager.GET_SIGNING_CERTIFICATES else 0
+			)
+			val signatures = pkgInfo?.let { MihonExtensionLoader.getSignatures(it) } ?: emptyList()
+			when (ExtensionSignatureVerifier.verify(signatures, store.fingerprint)) {
+				ExtensionSignatureResult.Mismatch, ExtensionSignatureResult.Unsigned -> {
+					tempFile.delete()
+					Log.w(TAG, "Signature issue for ${ext.pkgName}; sync install blocked")
+					return false
+				}
+				ExtensionSignatureResult.NoFingerprint -> {
+					Log.w(TAG, "Store ${store.id} has no signing fingerprint; installing ${ext.pkgName} without signature verification")
+				}
+				ExtensionSignatureResult.Match -> { }
 			}
 			val isPrivate = appSettings.isPrivateInstallEnabled
 			val installed = if (isPrivate) {

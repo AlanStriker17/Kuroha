@@ -13,6 +13,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -83,6 +84,8 @@ import org.koitharu.kotatsu.core.util.ext.toLocale
 import org.koitharu.kotatsu.databinding.ActivitySourcesCatalogBinding
 import org.koitharu.kotatsu.extensions.install.ExtensionUpdateWorker
 import org.koitharu.kotatsu.extensions.install.ShizukuExtensionInstaller
+import org.koitharu.kotatsu.mihon.ExtensionSignatureResult
+import org.koitharu.kotatsu.mihon.ExtensionSignatureVerifier
 import org.koitharu.kotatsu.mihon.MihonExtensionLoader
 import org.koitharu.kotatsu.list.ui.adapter.ListHeaderClickListener
 import org.koitharu.kotatsu.list.ui.model.ListHeader
@@ -119,6 +122,8 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 
 	@Inject
 	lateinit var storeManager: ExtensionStoreManager
+
+	private val TAG = "SourcesCatalogActivity"
 
 
 	@Inject
@@ -720,6 +725,27 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			processDownloadedInstallerQueue()
 			return
 		}
+		val signatures = MihonExtensionLoader.getSignatures(archive)
+		val storeFingerprint = storeManager.state(pendingDownload.storeId)?.store.fingerprint
+		when (ExtensionSignatureVerifier.verify(signatures, storeFingerprint)) {
+			ExtensionSignatureResult.Mismatch, ExtensionSignatureResult.Unsigned -> {
+				viewModel.clearExtensionInProgress(pendingDownload.packageName)
+				removeDownloadedApk(pendingDownload.fileName)
+				apkFile.delete()
+				Log.w(TAG, "Signature issue for ${pendingDownload.packageName}; installation blocked")
+				Toast.makeText(
+					this,
+					getString(R.string.extension_signature_mismatch, pendingDownload.packageName),
+					Toast.LENGTH_LONG,
+				).show()
+				processDownloadedInstallerQueue()
+				return
+			}
+			ExtensionSignatureResult.NoFingerprint -> {
+				Log.w(TAG, "Store ${pendingDownload.storeId} has no signing fingerprint; installing ${pendingDownload.packageName} without signature verification")
+			}
+			ExtensionSignatureResult.Match -> { }
+		}
 		val expectedPackage = pendingDownload.packageName
 		if (
 			pendingDownload.mode == ExtensionInstallMode.SANDBOX &&
@@ -737,6 +763,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 					apkFile,
 					replaceExistingProvider = pendingDownload.isProviderReplacement,
 					expectedPackageName = expectedPackage,
+					storeFingerprint = storeFingerprint,
 				)
 				if (success) {
 					finishActiveInstaller(refresh = false, installSucceeded = true)

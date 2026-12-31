@@ -129,6 +129,7 @@ class MihonExtensionLoader @Inject constructor(
 			file: File,
 			replaceExistingProvider: Boolean = false,
 			expectedPackageName: String? = null,
+			storeFingerprint: String? = null,
 		): Boolean {
 			val pkgManager = context.packageManager
 			@Suppress("DEPRECATION")
@@ -140,14 +141,22 @@ class MihonExtensionLoader @Inject constructor(
 			if (expectedPackageName != null && pkgInfo.packageName != expectedPackageName) return false
 			if (!isPackageAnExtensionStatic(pkgInfo)) return false
 
-			val targetDir = getPrivateExtensionDir(context)
-			val target = File(targetDir, "${pkgInfo.packageName}.$PRIVATE_EXTENSION_EXT")
-			val staged = File(targetDir, "${pkgInfo.packageName}.new")
-			val backup = File(targetDir, "${pkgInfo.packageName}.bak")
-			if (!target.exists() && backup.exists() && !backup.renameTo(target)) {
-				Log.e(TAG, "Failed to restore the previous private extension.")
+			val newSignatures = getSignatures(pkgInfo)
+			if (newSignatures.isEmpty()) {
+				Log.e(TAG, "Extension to be installed is not signed.")
 				return false
 			}
+		when (ExtensionSignatureVerifier.verify(newSignatures, storeFingerprint)) {
+			ExtensionSignatureResult.Mismatch, ExtensionSignatureResult.Unsigned -> {
+				Log.w(TAG, "Signature issue for ${pkgInfo.packageName}; installation blocked")
+				file.delete()
+				return false
+			}
+			ExtensionSignatureResult.NoFingerprint -> {
+				Log.w(TAG, "Store has no signing fingerprint; installing ${pkgInfo.packageName} without signature verification")
+			}
+			ExtensionSignatureResult.Match -> { }
+		}
 			val currentPkgInfo = if (target.exists()) {
 				pkgManager.getPackageArchiveInfo(target.absolutePath, flags)
 			} else null
