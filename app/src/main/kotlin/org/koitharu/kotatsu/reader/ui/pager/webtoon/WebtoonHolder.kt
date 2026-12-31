@@ -2,7 +2,6 @@ package org.koitharu.kotatsu.reader.ui.pager.webtoon
 
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.OneShotPreDrawListener
 import androidx.lifecycle.LifecycleOwner
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.core.os.NetworkState
@@ -43,9 +42,7 @@ class WebtoonHolder(
 	/** The row of the file to keep at the top of the screen while the image changes under it. */
 	private var rowToKeepAtTop: Int? = null
 
-	/** How far the list still has to move to undo this page's change of height. See [onResized]. */
-	private var pendingShift = 0
-	private var isShiftScheduled = false
+	private var recyclerView: WebtoonRecyclerView? = null
 
 	/** The list's height when this page was last laid out, as the list resizing resizes every page. */
 	private var laidOutInHeight = 0
@@ -76,6 +73,7 @@ class WebtoonHolder(
 	 */
 	private fun onResized(top: Int, bottom: Int, oldTop: Int, oldBottom: Int) {
 		val recyclerView = itemView.parent as? WebtoonRecyclerView ?: return
+		this.recyclerView = recyclerView
 		val viewportHeight = recyclerView.height
 		val isSameViewport = viewportHeight == laidOutInHeight
 		laidOutInHeight = viewportHeight
@@ -83,21 +81,9 @@ class WebtoonHolder(
 		if (shift == 0 || !isSameViewport || top != oldTop || oldTop >= 0 || oldBottom <= 0 || rowToKeepAtTop != null) {
 			return
 		}
-		pendingShift += shift
-		if (isShiftScheduled) {
-			return
-		}
-		isShiftScheduled = true
-		// Not while the list is laying itself out; before anything of it is drawn, so the jump is never seen
-		OneShotPreDrawListener.add(recyclerView) {
-			val pending = pendingShift
-			pendingShift = 0
-			isShiftScheduled = false
-			if (pending != 0 && itemView.parent === recyclerView) {
-				recyclerView.scrollBy(0, pending)
-				recyclerView.updateChildrenScroll()
-			}
-		}
+		// One shared pending shift per RecyclerView: several pages resizing in one frame cause one scrollBy
+		// and one correction, instead of one pre-draw listener and correction per page.
+		recyclerView.requestResizeShift(itemView as WebtoonFrameLayout, shift)
 	}
 
 	override fun onBind(data: ReaderPage) {
@@ -125,9 +111,9 @@ class WebtoonHolder(
 	override fun onRecycled() {
 		isShowingImage = false
 		rowToKeepAtTop = null
-		// A list that went away before drawing again never ran what was scheduled for it
-		pendingShift = 0
-		isShiftScheduled = false
+		val recyclerView = itemView.parent as? WebtoonRecyclerView ?: this.recyclerView
+		recyclerView?.removeResizeShift(itemView as WebtoonFrameLayout)
+		this.recyclerView = null
 		super.onRecycled()
 	}
 
@@ -174,6 +160,7 @@ class WebtoonHolder(
 		val restore = scrollToRestore
 		scrollToRestore = 0
 		val recyclerView = itemView.parent as? WebtoonRecyclerView
+		this.recyclerView = recyclerView
 		val rowToKeep = rowToKeepAtTop
 		rowToKeepAtTop = null
 		when {
