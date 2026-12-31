@@ -96,6 +96,7 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 		pendingRepins.drain()
 		pendingResizeShifts.drainTotal()
 		correctionPending = false
+		pullGestureTracker.reset(notifyListener = true)
 		super.onDetachedFromWindow()
 	}
 
@@ -106,11 +107,6 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 			pullGestureTracker.reset(notifyListener = false)
 		}
 		return super.dispatchTouchEvent(ev)
-	}
-
-	override fun onDetachedFromWindow() {
-		pullGestureTracker.reset(notifyListener = true)
-		super.onDetachedFromWindow()
 	}
 
 	override fun startNestedScroll(axes: Int) = startNestedScroll(axes, TYPE_TOUCH)
