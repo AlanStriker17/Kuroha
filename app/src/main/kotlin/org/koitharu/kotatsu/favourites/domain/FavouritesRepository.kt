@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.favourites.domain
 
+import android.util.Log
 import androidx.room.withTransaction
 import dagger.Reusable
 import kotlinx.coroutines.Dispatchers
@@ -30,8 +31,10 @@ import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaSource
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.parsers.util.levenshteinDistance
 import org.koitharu.kotatsu.search.domain.SearchKind
+import org.koitharu.kotatsu.status.StatusRepository
 import javax.inject.Inject
 
 @Reusable
@@ -39,6 +42,7 @@ class FavouritesRepository @Inject constructor(
 	private val db: MangaDatabase,
 	private val localObserver: LocalFavoritesObserver,
 	private val settings: AppSettings,
+	private val statusRepository: StatusRepository,
 ) {
 
 	var defaultCategoryId: Long by settings::defaultFavouriteCategoryId
@@ -318,6 +322,13 @@ class FavouritesRepository @Inject constructor(
 					isPinned = false,
 				)
 				db.getFavouritesDao().insert(entity)
+			}
+		}
+		for (manga in mangas) {
+			runCatchingCancellable {
+				statusRepository.enrich(manga)
+			}.onFailure { e ->
+				Log.w("FavouritesRepository", "[${manga.id}] status enrichment failed", e)
 			}
 		}
 	}

@@ -67,6 +67,7 @@ import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.parsers.util.toIntUp
 import org.koitharu.kotatsu.settings.work.PeriodicWorkScheduler
+import org.koitharu.kotatsu.status.StatusRepository
 import org.koitharu.kotatsu.tracker.domain.CheckNewChaptersUseCase
 import org.koitharu.kotatsu.tracker.domain.GetTracksUseCase
 import org.koitharu.kotatsu.tracker.domain.StaleTracksUseCase
@@ -97,6 +98,7 @@ class TrackWorker @AssistedInject constructor(
 	private val storageManagerLazy: Lazy<LocalStorageManager>,
 	private val mangaDataRepositoryLazy: Lazy<MangaDataRepository>,
 	private val staleTracksUseCaseLazy: Lazy<StaleTracksUseCase>,
+	private val statusRepositoryLazy: Lazy<StatusRepository>,
 ) : CoroutineWorker(context, workerParams) {
 
 	private val notificationManager by lazy { NotificationManagerCompat.from(applicationContext) }
@@ -146,6 +148,7 @@ class TrackWorker @AssistedInject constructor(
 			}
 		}
 		notifyStaleTracks()
+		refreshStaleStatuses()
 		return Result.success()
 	}
 
@@ -173,6 +176,19 @@ class TrackWorker @AssistedInject constructor(
 			}
 		}.onFailure { e ->
 			Log.w(LOG_TAG, "notifyStaleTracks failed", e)
+		}
+	}
+
+	private suspend fun refreshStaleStatuses() {
+		runCatchingCancellable {
+			val statusRepository = statusRepositoryLazy.get()
+			for (track in getTracksUseCase(Int.MAX_VALUE)) {
+				if (statusRepository.isStaleForStatusRefresh(track.manga.id)) {
+					statusRepository.enrich(track.manga)
+				}
+			}
+		}.onFailure { e ->
+			Log.w(LOG_TAG, "refreshStaleStatuses failed", e)
 		}
 	}
 

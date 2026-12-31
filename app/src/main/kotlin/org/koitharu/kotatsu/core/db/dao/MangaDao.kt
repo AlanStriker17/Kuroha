@@ -60,8 +60,8 @@ abstract class MangaDao {
 	@Upsert
 	protected abstract suspend fun upsert(manga: MangaEntity)
 
-	@Query("SELECT source FROM manga WHERE manga_id = :id")
-	protected abstract suspend fun findSourceName(id: Long): String?
+	@Query("SELECT * FROM manga WHERE manga_id = :id")
+	protected abstract suspend fun findStoredManga(id: Long): MangaEntity?
 
 	@Update(onConflict = OnConflictStrategy.IGNORE)
 	abstract suspend fun update(manga: MangaEntity): Int
@@ -74,6 +74,32 @@ abstract class MangaDao {
 		""",
 	)
 	abstract suspend fun updateCover(id: Long, coverUrl: String, largeCoverUrl: String?)
+
+	@Query(
+		"""
+		UPDATE manga
+		SET state = :state, last_status_check = :lastStatusCheck, status_source = :statusSource
+		WHERE manga_id = :id
+		""",
+	)
+	abstract suspend fun updateStatus(
+		id: Long,
+		state: String?,
+		lastStatusCheck: Long?,
+		statusSource: String?,
+	): Int
+
+	@Query(
+		"""
+		UPDATE manga SET external_id = :externalId, external_source = :externalSource
+		WHERE manga_id = :id
+		""",
+	)
+	abstract suspend fun updateExternalIds(
+		id: Long,
+		externalId: String?,
+		externalSource: String?,
+	): Int
 
 	@Insert(onConflict = OnConflictStrategy.IGNORE)
 	abstract suspend fun insertTagRelation(tag: MangaTagsEntity): Long
@@ -115,7 +141,7 @@ abstract class MangaDao {
 		val stored = manga.keepingItsSource()
 		upsert(stored)
 		// Tags that came with a manga of no source are tags of no source: the ones it has are left as they are
-		if (tags != null && stored === manga) {
+		if (tags != null && (manga.source != UnknownMangaSource.name || stored.source == manga.source)) {
 			clearTagRelation(manga.id)
 			tags.map {
 				MangaTagsEntity(manga.id, it.id)
@@ -131,11 +157,15 @@ abstract class MangaDao {
 	 * downloaded parsers have is unknown for as long as those are not loaded.
 	 */
 	private suspend fun MangaEntity.keepingItsSource(): MangaEntity {
-		if (source != UnknownMangaSource.name) {
-			return this
-		}
-		val known = findSourceName(id)
-		return if (known == null || known == source) this else copy(source = known)
+		val existing = findStoredManga(id) ?: return this
+		return copy(
+			source = if (source == UnknownMangaSource.name) existing.source else source,
+			state = if (existing.statusSource != null) existing.state else state,
+			lastStatusCheck = lastStatusCheck ?: existing.lastStatusCheck,
+			statusSource = statusSource ?: existing.statusSource,
+			externalId = externalId ?: existing.externalId,
+			externalSource = externalSource ?: existing.externalSource,
+		)
 	}
 
 	@Transaction
