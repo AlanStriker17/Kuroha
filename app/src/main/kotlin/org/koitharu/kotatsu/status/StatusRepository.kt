@@ -13,11 +13,14 @@ class StatusRepository @Inject constructor(
 	private val mangaUpdatesClient: MangaUpdatesClient,
 ) {
 
-	suspend fun enrich(manga: Manga) {
+	suspend fun enrich(
+		manga: Manga,
+		newChapterAppearedSinceLastStatusCheck: Boolean = false,
+	) {
 		val dao = db.getMangaDao()
 		val entity = dao.find(manga.id)?.manga ?: return
 		val now = System.currentTimeMillis()
-		if (!isStatusRefreshDue(entity, now)) return
+		if (!isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck)) return
 
 		val result = findStatus(entity.externalId, entity.externalSource, manga)
 		if (result == null) {
@@ -28,24 +31,30 @@ class StatusRepository @Inject constructor(
 		dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
 	}
 
-	suspend fun isStaleForStatusRefresh(mangaId: Long): Boolean {
+	suspend fun isStaleForStatusRefresh(
+		mangaId: Long,
+		newChapterAppearedSinceLastStatusCheck: Boolean = false,
+	): Boolean {
 		val manga = db.getMangaDao().find(mangaId)?.manga ?: return false
-		return isStatusRefreshDue(manga, System.currentTimeMillis())
+		return isStatusRefreshDue(
+			manga,
+			System.currentTimeMillis(),
+			newChapterAppearedSinceLastStatusCheck,
+		)
 	}
 
-	private suspend fun isStatusRefreshDue(manga: MangaEntity, now: Long): Boolean {
+	private fun isStatusRefreshDue(
+		manga: MangaEntity,
+		now: Long,
+		newChapterAppearedSinceLastStatusCheck: Boolean,
+	): Boolean {
 		if (manga.statusSource == STATUS_SOURCE_MANUAL) return false
-		val lastStatusCheck = manga.lastStatusCheck
-		// TODO: Replace this log-time inference with the worker-supplied new-chapter flag.
-		val newChapterAppeared = lastStatusCheck != null &&
-			isTerminalStatus(manga.state) &&
-			(db.getTrackLogsDao().getLastLogTime(manga.id) ?: 0L) > lastStatusCheck
 		return isStatusRefreshDue(
 			manga.state,
 			manga.statusSource,
-			lastStatusCheck,
+			manga.lastStatusCheck,
 			now,
-			newChapterAppearedSinceLastStatusCheck = newChapterAppeared,
+			newChapterAppearedSinceLastStatusCheck = newChapterAppearedSinceLastStatusCheck,
 		)
 	}
 

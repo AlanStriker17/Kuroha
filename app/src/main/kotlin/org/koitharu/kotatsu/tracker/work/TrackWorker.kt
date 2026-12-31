@@ -192,6 +192,19 @@ class TrackWorker @AssistedInject constructor(
 		}
 	}
 
+	private suspend fun refreshStatusAfterUpdate(update: MangaUpdates.Success) {
+		if (!update.isValid) return
+		val newChapterAppeared = update.newChapters.isNotEmpty()
+		runCatchingCancellable {
+			val statusRepository = statusRepositoryLazy.get()
+			if (statusRepository.isStaleForStatusRefresh(update.manga.id, newChapterAppeared)) {
+				statusRepository.enrich(update.manga, newChapterAppeared)
+			}
+		}.onFailure { error ->
+			Log.w(LOG_TAG, "[${update.manga.id}] status refresh failed", error)
+		}
+	}
+
 	@CheckResult
 	private suspend fun checkUpdatesAsync(tracks: List<MangaTracking>): List<NotificationInfo> {
 		val semaphore = Semaphore(MAX_PARALLELISM)
@@ -238,6 +251,7 @@ class TrackWorker @AssistedInject constructor(
 					)
 					processDownload(it)
 					storeChapters(it)
+					refreshStatusAfterUpdate(it)
 				}
 			}
 		}.mapNotNull {
