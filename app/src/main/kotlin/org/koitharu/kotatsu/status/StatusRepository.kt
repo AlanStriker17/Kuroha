@@ -115,6 +115,10 @@ class StatusRepository @Inject constructor(
 			creators = manga.authors,
 		)
 	}
+
+	companion object {
+		private const val TAG = "StatusRepository"
+	}
 }
 
 internal suspend fun <T> resolveLinkedStatusOrSearch(
@@ -140,8 +144,4 @@ internal suspend fun <T> resolveAndPersistConfirmedStatus(
 		return
 	}
 	persist(confirmed)
-	companion object {
-		private const val TAG = "StatusRepository"
-	}
-
 }
