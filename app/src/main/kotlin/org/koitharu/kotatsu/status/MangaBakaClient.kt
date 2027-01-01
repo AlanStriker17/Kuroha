@@ -92,8 +92,8 @@ class MangaBakaClient @Inject constructor(
 		val response = try {
 			requestQueue.execute(httpClient, request).use { it.parseJson() }
 		} catch (e: StatusHttpException) {
-			Log.w(TAG, "MangaBaka returned HTTP ${e.statusCode} for $url", e)
 			if (e.retryable) throw e
+			Log.w(TAG, "MangaBaka returned HTTP ${e.statusCode} for $url", e)
 			return null
 		}
 		if (response.has("status") && response.optInt("status", HTTP_OK) != HTTP_OK) {
