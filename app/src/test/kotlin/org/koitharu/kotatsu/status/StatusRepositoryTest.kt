@@ -19,7 +19,7 @@ import org.koitharu.kotatsu.core.db.entity.MangaTagsEntity
 import org.koitharu.kotatsu.core.db.entity.MangaWithTags
 import org.koitharu.kotatsu.core.db.dao.LibrarySourceUsage
 import org.koitharu.kotatsu.core.db.dao.MangaDao
-import org.koitharu.kotatsu.core.db.dao.ScrobblingDao
+import org.koitharu.kotatsu.scrobbling.common.data.ScrobblingDao
 import org.koitharu.kotatsu.core.parser.withPersistedStatus
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaState
@@ -231,6 +231,8 @@ private class FakeMangaDao(private val initial: MangaEntity) : MangaDao() {
 
 	override suspend fun find(id: Long): MangaWithTags? =
 		if (id == lastEntity.id) MangaWithTags(lastEntity, emptyList()) else null
+
+	override suspend fun contains(id: Long): Boolean = id == lastEntity.id
 
 	override suspend fun updateStatus(id: Long, state: String?, lastStatusCheck: Long?, statusSource: String?): Int {
 		if (id == lastEntity.id) {
