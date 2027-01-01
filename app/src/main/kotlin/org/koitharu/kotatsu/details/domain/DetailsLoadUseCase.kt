@@ -19,6 +19,7 @@ import kotlinx.coroutines.runInterruptible
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.nav.MangaIntent
 import org.koitharu.kotatsu.core.os.NetworkState
+import org.koitharu.kotatsu.core.logs.breadcrumb
 import org.koitharu.kotatsu.core.parser.CachingMangaRepository
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.status.StatusRepository
@@ -179,12 +180,12 @@ class DetailsLoadUseCase @Inject constructor(
 		// On-demand status enrichment: pull publication status from MangaBaka/MangaUpdates
 		// for any title being viewed (tracked or not). Non-blocking: best-effort, never
 		// freezes the details screen; re-emits only if the persisted state changed.
-		android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id} source=${remoteDetails.source}")
+		breadcrumb("DetailsLoadUseCase") { "enrich-on-open id=${remoteDetails.id} source=${remoteDetails.source}" }
 		try {
 			mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
 			statusRepository.enrich(remoteDetails, force = true)
 			val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
-			android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id}: before=${remoteDetails.state} after=${enriched.state} source=${enriched.source}")
+			breadcrumb("DetailsLoadUseCase") { "enrich-on-open id=${remoteDetails.id}: before=${remoteDetails.state} after=${enriched.state} source=${enriched.source}" }
 			if (enriched.state != remoteDetails.state) {
                 emit(
                     MangaDetails(

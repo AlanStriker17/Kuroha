@@ -1,8 +1,8 @@
 package org.koitharu.kotatsu.status
 
-import android.util.Log
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
+import org.koitharu.kotatsu.core.logs.breadcrumb
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import javax.inject.Inject
@@ -22,7 +22,7 @@ class StatusRepository @Inject constructor(
 	) {
 		val dao = db.getMangaDao()
 		val entity = dao.find(manga.id)?.manga ?: run {
-			Log.w(TAG, "enrich(${manga.id}): manga not in DB, skipping")
+			breadcrumb(TAG) { "enrich(${manga.id}): manga not in DB, skipping" }
 			return
 		}
 		val now = System.currentTimeMillis()
@@ -31,18 +31,18 @@ class StatusRepository @Inject constructor(
 			force = force,
 			isRefreshDue = isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck),
 		)
-		Log.d(TAG, "enrich(${manga.id}): source=${entity.statusSource}, force=$force, stale=${entity.lastStatusCheck}, attempt=$attempt")
+		breadcrumb(TAG) { "enrich(${manga.id}): source=${entity.statusSource}, force=$force, stale=${entity.lastStatusCheck}, attempt=$attempt" }
 		if (!attempt) return
 
 		resolveAndPersistConfirmedStatus(
 			resolve = { findStatus(entity.externalId, entity.externalSource, manga) },
 			persist = { result ->
-				Log.d(TAG, "enrich(${manga.id}): persisting state=${result.state}, source=${result.externalSource}, id=${result.externalId}")
+				breadcrumb(TAG) { "enrich(${manga.id}): persisting state=${result.state}, source=${result.externalSource}, id=${result.externalId}" }
 				dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
 				dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
 			},
 			onNoMatch = {
-				Log.d(TAG, "enrich(${manga.id}): no match, refreshing timestamp only")
+				breadcrumb(TAG) { "enrich(${manga.id}): no match, refreshing timestamp only" }
 				dao.updateStatusCheck(manga.id, now)
 			},
 		)
