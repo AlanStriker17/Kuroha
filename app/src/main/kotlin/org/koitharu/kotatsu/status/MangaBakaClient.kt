@@ -24,7 +24,7 @@ class MangaBakaClient @Inject constructor(
 		return findById(id, mutableSetOf())
 	}
 
-	suspend fun findByTitle(
+	internal suspend fun findByTitle(
 		title: String,
 		evidence: StatusMatchEvidence = StatusMatchEvidence(),
 	): StatusModel? {
