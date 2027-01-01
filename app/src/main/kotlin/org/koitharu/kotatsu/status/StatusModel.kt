@@ -9,6 +9,10 @@ internal const val STATUS_SOURCE_MANGABAKA = "mangabaka"
 internal const val STATUS_SOURCE_MANGAUPDATES = "mangaupdates"
 private val API_STATUS_SOURCES = setOf(STATUS_SOURCE_MANGABAKA, STATUS_SOURCE_MANGAUPDATES)
 
+internal val ACTIVE_READING_STATES: Set<MangaState> = setOf(MangaState.PAUSED)
+
+internal fun MangaState.isActiveReading(): Boolean = this in ACTIVE_READING_STATES
+
 internal fun isTerminalStatus(state: String?): Boolean = when (state) {
 	MangaState.FINISHED.name,
 	MangaState.PAUSED.name,

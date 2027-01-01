@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "data": {
+    "id": 588840,
+    "title": "Got Dropped into a Ghost Story, Still Gotta Work",
+    "state": "active",
+    "status": "ongoing",
+    "year": 2026,
+    "authors": ["CarroToon", "Deok-Su Baek"],
+    "artists": ["CarroToon", "Ssyung-Nyung"],
+    "titles": [
+      {
+        "language": "en",
+        "traits": [],
+        "title": "Got Dropped into a Ghost Story, Still Gotta Work",
+        "note": null,
+        "is_primary": true
+      }
+    ],
+    "links_v2": [],
+    "links": []
+  }
+}

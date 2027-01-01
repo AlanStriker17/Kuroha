@@ -103,6 +103,95 @@ class StatusRepositoryTest {
 		)
 	}
 
+	@Test
+	fun keepsPausedStateWhenMangaBakaReportsHiatus() = runTest {
+		runEnrichCase(
+			initialState = MangaState.PAUSED,
+			initialStatusSource = STATUS_SOURCE_MANGABAKA,
+			client = hiatusClient(),
+			assertState = MangaState.PAUSED,
+			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+		)
+	}
+
+	@Test
+	fun keepsPausedStateWhenMangaBakaReportsOngoing() = runTest {
+		runEnrichCase(
+			initialState = MangaState.PAUSED,
+			initialStatusSource = STATUS_SOURCE_MANGABAKA,
+			client = ongoingClient(),
+			assertState = MangaState.PAUSED,
+			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+		)
+	}
+
+	@Test
+	fun enrichesUntouchedStateFromMangaBaka() = runTest {
+		runEnrichCase(
+			initialState = MangaState.UPCOMING,
+			initialStatusSource = STATUS_SOURCE_MANGABAKA,
+			client = hiatusClient(),
+			assertState = MangaState.PAUSED,
+			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+		)
+	}
+
+	@Test
+	fun manualSourceStillBlocksStateEnrichment() = runTest {
+		val dao = runEnrichCase(
+			initialState = MangaState.PAUSED,
+			initialStatusSource = STATUS_SOURCE_MANUAL,
+			client = hiatusClient(),
+			assertState = MangaState.PAUSED,
+			assertExternalSource = STATUS_SOURCE_MANUAL,
+		)
+		assertNull(dao.lastEntity.lastStatusCheck)
+	}
+
+	private suspend fun runEnrichCase(
+		initialState: MangaState,
+		initialStatusSource: String?,
+		client: MangaBakaClient,
+		assertState: MangaState,
+		assertExternalSource: String?,
+	): FakeMangaDao {
+		val manga = sourceManga(initialState)
+		val stored = MangaEntity(
+			id = manga.id,
+			title = manga.title,
+			altTitles = null,
+			url = manga.url,
+			publicUrl = manga.publicUrl,
+			rating = manga.rating,
+			isNsfw = false,
+			contentRating = null,
+			coverUrl = "",
+			largeCoverUrl = null,
+			state = initialState.name,
+			authors = null,
+			source = manga.source.name,
+			lastStatusCheck = null,
+			statusSource = initialStatusSource,
+			externalId = "588840",
+			externalSource = initialStatusSource,
+		)
+		val mangaDao = FakeMangaDao(stored)
+		val db = FakeMangaDatabase(mangaDao, FakeScrobblingDao(emptyList()))
+		val repository = StatusRepository(db, client, mangaUpdatesClientThatReturnsNull())
+		repository.enrich(manga, force = true)
+		assertEquals(assertState.name, mangaDao.lastEntity.state)
+		assertEquals(assertExternalSource, mangaDao.lastEntity.externalSource)
+		return mangaDao
+	}
+
+	private fun ongoingClient(): MangaBakaClient = createClient { request ->
+		val path = request.url.encodedPath
+		when (path) {
+			"/v1/series/588840" -> jsonResponse(request, fixture("mangabaka-series-588840-ongoing.json"))
+			else -> error("unexpected MangaBaka request: $path")
+		}
+	}
+
 	private enum class TrackerOutcome {
 		PERSISTED,
 		SOURCE_PRESERVED,

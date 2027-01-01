@@ -39,9 +39,17 @@ class StatusRepository @Inject constructor(
 		resolveAndPersistConfirmedStatus(
 			resolve = { findStatus(entity.externalId, entity.externalSource, manga) },
 			persist = { result ->
-				Log.d(TAG, "enrich(${manga.id}): persisting state=${result.state}, source=${result.externalSource}, id=${result.externalId}")
-				dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
-				dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
+				val currentState = MangaState.entries.firstOrNull { it.name == entity.state }
+				val blocked = currentState?.isActiveReading() == true && entity.statusSource != STATUS_SOURCE_MANUAL
+				if (blocked) {
+					Log.d(TAG, "enrich(${manga.id}): skipped state write, current=${entity.state} is an active reading state, source=${entity.statusSource}, would set=${result.state}")
+					dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
+					dao.updateStatusCheck(manga.id, now)
+				} else {
+					Log.d(TAG, "enrich(${manga.id}): persisting state=${result.state}, source=${result.externalSource}, id=${result.externalId}")
+					dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
+					dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
+				}
 			},
 			onNoMatch = {
 				Log.d(TAG, "enrich(${manga.id}): no match, refreshing timestamp only")
