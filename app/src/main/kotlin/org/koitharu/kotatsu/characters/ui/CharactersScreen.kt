@@ -36,14 +36,16 @@ import org.koitharu.kotatsu.characters.bio.BioSegment
 import org.koitharu.kotatsu.characters.bio.BioLanguage
 import org.koitharu.kotatsu.characters.bio.BioText
 import org.koitharu.kotatsu.characters.bio.BioTextParser
+import org.koitharu.kotatsu.characters.bio.CharacterBioLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CharactersScreen(
     characters: List<AniListCharacter>,
     onClose: () -> Unit,
-    appLanguage: String = "en",
+    appLanguageTags: List<String> = emptyList(),
 ) {
+    val appLanguage = CharacterBioLanguage.primaryLanguage(appLanguageTags)
     val selected = remember { mutableStateOf<AniListCharacter?>(null) }
     val revealed = remember { mutableStateMapOf<Pair<Int, Int>, Boolean>() }
 
@@ -86,6 +88,19 @@ fun CharactersScreen(
             )
         }
     }
+}
+
+@Composable
+fun CharactersScreenFromSettings(
+    characters: List<AniListCharacter>,
+    onClose: () -> Unit,
+    settings: org.koitharu.kotatsu.core.prefs.AppSettings,
+) {
+    CharactersScreen(
+        characters = characters,
+        onClose = onClose,
+        appLanguageTags = CharacterBioLanguage.tags(settings),
+    )
 }
 
 @Composable
