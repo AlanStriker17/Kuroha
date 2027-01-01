@@ -666,6 +666,11 @@ Optional — skip it and you appear as anon.</string>
     <string name="flash_with">Flash with</string>
     <string name="milliseconds_pattern">%1$d ms</string>
     <string name="state">State</string>
+    <string name="publication_status">Publication status</string>
+    <string name="publication_ongoing">Ongoing</string>
+    <string name="publication_on_hiatus">Hiatus</string>
+    <string name="publication_completed">Finished</string>
+    <string name="publication_cancelled">Cancelled</string>
     <string name="error_multiple_genres_not_supported">Filtering by multiple genres is not supported by this manga source</string>
     <string name="error_multiple_states_not_supported">Filtering by multiple states is not supported by this manga source</string>
     <string name="error_search_not_supported">Search is not supported by this manga source</string>

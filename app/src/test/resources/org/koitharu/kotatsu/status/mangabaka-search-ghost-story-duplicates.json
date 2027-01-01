@@ -1,0 +1,78 @@
+{
+  "status": 200,
+  "pagination": {
+    "count": 2,
+    "next": null,
+    "previous": null,
+    "page": 1,
+    "limit": 10
+  },
+  "data": [
+    {
+      "id": 588840,
+      "title": "Got Dropped into a Ghost Story, Still Gotta Work",
+      "state": "active",
+      "status": "hiatus",
+      "year": 2026,
+      "authors": ["CarroToon", "Deok-Su Baek"],
+      "artists": ["CarroToon", "Ssyung-Nyung"],
+      "titles": [
+        {
+          "language": "en",
+          "traits": [],
+          "title": "Got Dropped into a Ghost Story, Still Gotta Work",
+          "note": null,
+          "is_primary": true
+        }
+      ],
+      "links_v2": [
+        {
+          "url": "https://page.kakao.com/content/69229506",
+          "name": "page.kakao.com",
+          "name_display": "KakaoPage",
+          "type": "webplatform",
+          "language": "ko"
+        },
+        {
+          "url": "https://webtoon.kakao.com/content/%EA%B4%B4%EB%8B%B4%EC%97%90-%EB%96%A8%EC%96%B4%EC%A0%B8%EB%8F%84-%EC%B6%9C%EA%B7%BC%EC%9D%84-%ED%95%B4%EC%95%BC-%ED%95%98%EB%8A%94%EA%B5%AC%EB%82%98/4869",
+          "name": "webtoon.kakao.com",
+          "name_display": "Kakao Webtoon",
+          "type": "webplatform",
+          "language": "ko"
+        },
+        {
+          "url": "https://piccoma.com/web/product/211483",
+          "name": "piccoma.com",
+          "name_display": "Piccoma",
+          "type": "webplatform",
+          "language": "ja"
+        }
+      ],
+      "links": [
+        "https://page.kakao.com/content/69229506",
+        "https://piccoma.com/web/product/211483",
+        "https://mangabaka.org/588840"
+      ]
+    },
+    {
+      "id": 203819,
+      "title": "Got Dropped into a Ghost Story, Still Gotta Work",
+      "state": "active",
+      "status": "releasing",
+      "year": 2024,
+      "authors": ["Baek Deok-Soo"],
+      "artists": ["Uoongpig"],
+      "titles": [
+        {
+          "language": "en",
+          "traits": [],
+          "title": "Got Dropped into a Ghost Story, Still Gotta Work",
+          "note": null,
+          "is_primary": true
+        }
+      ],
+      "links_v2": [],
+      "links": ["https://mangabaka.org/203819"]
+    }
+  ]
+}

@@ -21,6 +21,7 @@ import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaListFilter
 import org.koitharu.kotatsu.parsers.model.MangaState
+import org.koitharu.kotatsu.status.PublicationStatus
 import org.koitharu.kotatsu.parsers.util.findById
 import org.koitharu.kotatsu.parsers.util.ifNullOrEmpty
 import org.koitharu.kotatsu.parsers.util.mapToSet
@@ -57,6 +58,15 @@ val MangaState.titleResId: Int
 		MangaState.PAUSED -> R.string.state_paused
 		MangaState.UPCOMING -> R.string.state_upcoming
 		MangaState.RESTRICTED -> R.string.unavailable
+	}
+
+@get:StringRes
+val PublicationStatus.titleResId: Int
+	get() = when (this) {
+		PublicationStatus.ONGOING -> R.string.publication_ongoing
+		PublicationStatus.ON_HIATUS -> R.string.publication_on_hiatus
+		PublicationStatus.COMPLETED -> R.string.publication_completed
+		PublicationStatus.CANCELLED -> R.string.publication_cancelled
 	}
 
 @get:DrawableRes

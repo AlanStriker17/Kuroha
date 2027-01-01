@@ -15,6 +15,8 @@ import org.koitharu.kotatsu.core.db.entity.MangaWithTags
 import org.koitharu.kotatsu.core.db.entity.TagEntity
 import org.koitharu.kotatsu.core.model.UnknownMangaSource
 
+private const val MANUAL_STATUS_SOURCE = "manual"
+
 data class LibrarySourceUsage(
 	val source: String,
 	val sourceTitle: String?,
@@ -43,6 +45,23 @@ abstract class MangaDao {
 	@Query("SELECT * FROM manga WHERE source = :source AND manga_id IN (SELECT manga_id FROM favourites UNION SELECT manga_id FROM history)")
 	abstract suspend fun findLibraryBySource(source: String): List<MangaWithTags>
 
+	@Transaction
+	@Query(
+		"""
+		SELECT * FROM manga
+		WHERE manga_id > :afterMangaId
+			AND (external_id IS NULL OR external_id = '')
+			AND (status_source IS NULL OR status_source != 'manual')
+			AND manga_id IN (
+				SELECT manga_id FROM favourites WHERE deleted_at = 0
+				UNION SELECT manga_id FROM history WHERE deleted_at = 0
+			)
+		ORDER BY manga_id ASC
+		LIMIT :limit
+		""",
+	)
+	abstract suspend fun findUnlinkedLibraryBatch(afterMangaId: Long, limit: Int): List<MangaWithTags>
+
 	@Query("SELECT author FROM manga WHERE author LIKE :query GROUP BY author ORDER BY COUNT(author) DESC LIMIT :limit")
 	abstract suspend fun findAuthors(query: String, limit: Int): List<String>
 
@@ -60,11 +79,17 @@ abstract class MangaDao {
 	@Upsert
 	protected abstract suspend fun upsert(manga: MangaEntity)
 
-	@Query("SELECT source FROM manga WHERE manga_id = :id")
-	protected abstract suspend fun findSourceName(id: Long): String?
+	@Query("SELECT * FROM manga WHERE manga_id = :id")
+	protected abstract suspend fun findStoredManga(id: Long): MangaEntity?
 
 	@Update(onConflict = OnConflictStrategy.IGNORE)
-	abstract suspend fun update(manga: MangaEntity): Int
+	protected abstract suspend fun updateEntity(manga: MangaEntity): Int
+
+	@Transaction
+	open suspend fun update(manga: MangaEntity): Int {
+		val existing = findStoredManga(manga.id) ?: return 0
+		return updateEntity(manga.keepingStatus(existing))
+	}
 
 	/** Touches nothing if they are the same already, so that nothing watching the table goes and reloads for no reason. */
 	@Query(
@@ -74,6 +99,43 @@ abstract class MangaDao {
 		""",
 	)
 	abstract suspend fun updateCover(id: Long, coverUrl: String, largeCoverUrl: String?)
+
+@Query(
+	"""
+	UPDATE manga
+	SET publication_status = :publicationStatus, last_status_check = :lastStatusCheck,
+		status_source = :statusSource, external_id = :externalId, external_source = :externalSource
+	WHERE manga_id = :id AND status_source IS NOT 'manual'
+	""",
+	)
+abstract suspend fun updatePublicationStatus(
+	id: Long,
+	publicationStatus: String?,
+	lastStatusCheck: Long?,
+	statusSource: String?,
+	externalId: String?,
+	externalSource: String?,
+): Int
+
+	@Query(
+	"""
+	UPDATE manga SET last_status_check = :lastStatusCheck
+	WHERE manga_id = :id AND status_source IS NOT 'manual'
+	""",
+	)
+	abstract suspend fun updateStatusCheck(id: Long, lastStatusCheck: Long): Int
+
+	@Query(
+		"""
+		UPDATE manga SET external_id = :externalId, external_source = :externalSource
+		WHERE manga_id = :id
+		""",
+	)
+	abstract suspend fun updateExternalIds(
+		id: Long,
+		externalId: String?,
+		externalSource: String?,
+	): Int
 
 	@Insert(onConflict = OnConflictStrategy.IGNORE)
 	abstract suspend fun insertTagRelation(tag: MangaTagsEntity): Long
@@ -111,11 +173,12 @@ abstract class MangaDao {
 	)
 	abstract suspend fun findExternalSourcesInLibrary(): List<String>
 
+	@Transaction
 	open suspend fun upsert(manga: MangaEntity, tags: Iterable<TagEntity>? = null) {
 		val stored = manga.keepingItsSource()
 		upsert(stored)
 		// Tags that came with a manga of no source are tags of no source: the ones it has are left as they are
-		if (tags != null && stored === manga) {
+		if (tags != null && (manga.source != UnknownMangaSource.name || stored.source == manga.source)) {
 			clearTagRelation(manga.id)
 			tags.map {
 				MangaTagsEntity(manga.id, it.id)
@@ -131,12 +194,23 @@ abstract class MangaDao {
 	 * downloaded parsers have is unknown for as long as those are not loaded.
 	 */
 	private suspend fun MangaEntity.keepingItsSource(): MangaEntity {
-		if (source != UnknownMangaSource.name) {
-			return this
-		}
-		val known = findSourceName(id)
-		return if (known == null || known == source) this else copy(source = known)
+		val existing = findStoredManga(id) ?: return this
+		return keepingStatus(existing).copy(
+			source = if (source == UnknownMangaSource.name) existing.source else source,
+		)
 	}
+
+	private fun MangaEntity.keepingStatus(existing: MangaEntity): MangaEntity = copy(
+		state = if (existing.statusSource != null) existing.state else state,
+		lastStatusCheck = lastStatusCheck ?: existing.lastStatusCheck,
+		statusSource = if (existing.statusSource == MANUAL_STATUS_SOURCE) {
+			existing.statusSource
+		} else {
+			statusSource ?: existing.statusSource
+		},
+		externalId = externalId ?: existing.externalId,
+		externalSource = externalSource ?: existing.externalSource,
+	)
 
 	@Transaction
 	@Query(

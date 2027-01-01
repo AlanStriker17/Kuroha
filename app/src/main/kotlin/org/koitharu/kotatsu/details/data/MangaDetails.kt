@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.details.data
 
 import org.koitharu.kotatsu.core.model.getLocale
+import org.koitharu.kotatsu.status.PublicationStatus
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.model.withOverride
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
@@ -19,6 +20,7 @@ data class MangaDetails(
     private val override: MangaOverride?,
     val description: CharSequence?,
     val isLoaded: Boolean,
+    val publicationStatus: PublicationStatus? = null,
 ) {
 
     constructor(manga: Manga) : this(

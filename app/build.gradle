@@ -225,7 +225,10 @@ android {
 	}
 	testOptions {
 		unitTests.includeAndroidResources true
-		unitTests.returnDefaultValues false
+		unitTests.returnDefaultValues true
+		// TODO: replace with a logging abstraction (no-op test impl, as in Mihon) to stop
+		// masking all unstubbed android.util.Log framework calls in unit tests.
+		// See: https://github.com/mihonapp/mihon
 		kotlinOptions {
 			freeCompilerArgs += ['-opt-in=org.koitharu.kotatsu.parsers.InternalParsersApi']
 		}

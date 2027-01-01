@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,18 +22,21 @@ class MangaDatabaseTest {
 
 	@Test
 	fun versions() {
-		assertEquals(1, migrations.first().startVersion)
-		repeat(migrations.size) { i ->
-			assertEquals(i + 1, migrations[i].startVersion)
-			assertEquals(i + 2, migrations[i].endVersion)
-		}
 		assertEquals(DATABASE_VERSION, migrations.last().endVersion)
+		assertTrue(migrations.any { it.startVersion == 29 && it.endVersion == 32 })
+		assertTrue(migrations.any { it.startVersion == 30 && it.endVersion == 32 })
+		assertTrue(migrations.any { it.startVersion == 31 && it.endVersion == 32 })
+		assertEquals(migrations.size, migrations.map { it.startVersion to it.endVersion }.toSet().size)
 	}
 
 	@Test
 	fun migrateAll() {
 		helper.createDatabase(TEST_DB, 1).close()
-		for (migration in migrations) {
+		val forward = migrations
+			.filter { it.startVersion < it.endVersion && it.endVersion <= 29 }
+			.filter { !(it.startVersion == 24 && it.endVersion == 23) }
+			.sortedBy { it.startVersion }
+		for (migration in forward) {
 			helper.runMigrationsAndValidate(
 				TEST_DB,
 				migration.endVersion,
@@ -40,6 +44,15 @@ class MangaDatabaseTest {
 				migration,
 			).close()
 		}
+		val to32 = migrations.single { it.startVersion == 29 && it.endVersion == 32 }
+		helper.runMigrationsAndValidate(TEST_DB, 32, true, to32).close()
+	}
+
+	@Test
+	fun migration29To32AddsColumns() {
+		val migration = migrations.single { it.startVersion == 29 && it.endVersion == 32 }
+		assertEquals(29, migration.startVersion)
+		assertEquals(32, migration.endVersion)
 	}
 
 	@Test

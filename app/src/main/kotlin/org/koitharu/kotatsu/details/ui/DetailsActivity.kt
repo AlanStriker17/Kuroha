@@ -482,6 +482,13 @@ class DetailsActivity :
 				textViewState.isVisible = false
 				textViewStateLabel.isVisible = false
 			}
+			details.publicationStatus?.let { status ->
+				textViewPublicationStatus.textAndVisible = resources.getString(status.titleResId)
+				textViewPublicationStatusLabel.isVisible = true
+			} ?: run {
+				textViewPublicationStatus.isVisible = false
+				textViewPublicationStatusLabel.isVisible = false
+			}
 
 			if (manga.source == LocalMangaSource || manga.source == UnknownMangaSource) {
 				textViewSource.isVisible = false

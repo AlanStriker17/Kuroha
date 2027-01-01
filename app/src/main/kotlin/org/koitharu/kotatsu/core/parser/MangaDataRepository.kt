@@ -31,12 +31,19 @@ import org.koitharu.kotatsu.core.util.ext.toFileOrNull
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaSource
+import org.koitharu.kotatsu.parsers.model.MangaState
 import org.koitharu.kotatsu.parsers.model.MangaTag
+import org.koitharu.kotatsu.status.PublicationStatus
 import org.koitharu.kotatsu.parsers.util.findById
 import org.koitharu.kotatsu.parsers.util.nullIfEmpty
 import org.koitharu.kotatsu.reader.domain.ReaderColorFilter
 import javax.inject.Inject
 import javax.inject.Provider
+
+internal fun Manga.withPersistedStatus(state: String?, statusSource: String?): Manga {
+	val persistedState = state?.let { name -> MangaState.entries.firstOrNull { it.name == name } } ?: return this
+	return copy(state = persistedState)
+}
 
 @Reusable
 class MangaDataRepository @Inject constructor(
@@ -122,6 +129,14 @@ class MangaDataRepository @Inject constructor(
 		}
 		return db.getMangaDao().find(mangaId)?.toManga(chapters)
 	}
+
+	suspend fun withPersistedStatus(manga: Manga): Manga {
+		val storedManga = db.getMangaDao().find(manga.id)?.manga ?: return manga
+		return manga.withPersistedStatus(storedManga.state, storedManga.statusSource)
+	}
+
+	suspend fun getPublicationStatus(mangaId: Long): PublicationStatus? =
+		db.getMangaDao().find(mangaId)?.manga?.publicationStatus
 
 	suspend fun findMangaByPublicUrl(publicUrl: String): Manga? {
 		return db.getMangaDao().findByPublicUrl(publicUrl)?.toManga()
