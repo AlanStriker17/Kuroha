@@ -24,7 +24,10 @@ class MangaBakaClient @Inject constructor(
 		return findById(id, mutableSetOf())
 	}
 
-	suspend fun findByTitle(title: String): StatusModel? {
+	suspend fun findByTitle(
+		title: String,
+		evidence: StatusMatchEvidence = StatusMatchEvidence(),
+	): StatusModel? {
 		var url = "$BASE_URL/v1/series/search".toHttpUrl().newBuilder()
 			.addQueryParameter("q", title)
 			.addQueryParameter("page", "1")
@@ -61,8 +64,13 @@ class MangaBakaClient @Inject constructor(
 		}
 		val bestRank = matchingSeries.values.maxOfOrNull { it.second } ?: return null
 		val bestMatches = matchingSeries.filterValues { it.second == bestRank }
-		if (bestMatches.size != 1) return null
-		return findById(bestMatches.keys.single())
+		val matchedId = if (bestMatches.size == 1) {
+			bestMatches.keys.single()
+		} else {
+			val candidates = bestMatches.map { (id, value) -> value.first.toStatusCandidate(id) }
+			selectStatusCandidate(candidates, evidence)?.candidate?.id ?: return null
+		}
+		return findById(matchedId)
 	}
 
 	private suspend fun findById(id: String, visitedIds: MutableSet<String>): StatusModel? {
@@ -137,7 +145,7 @@ class MangaBakaClient @Inject constructor(
 
 	private fun JSONObject.linkUrls(): List<String> {
 		val modernLinks = optJSONArray("links_v2")
-		if (modernLinks != null) {
+		if (modernLinks != null && modernLinks.length() > 0) {
 			return (0 until modernLinks.length()).mapNotNull { index ->
 				modernLinks.optJSONObject(index)?.getStringOrNull("url")
 			}
@@ -146,6 +154,38 @@ class MangaBakaClient @Inject constructor(
 		return (0 until legacyLinks.length()).mapNotNull { index ->
 			legacyLinks.optString(index).takeIf(String::isNotBlank)
 		}
+	}
+
+	private fun JSONObject.toStatusCandidate(id: String): StatusCandidate {
+		val creators = listOf("authors", "artists").flatMap { key ->
+			val values = optJSONArray(key) ?: return@flatMap emptyList()
+			(0 until values.length()).mapNotNull { index -> values.optString(index).takeIf(String::isNotBlank) }
+		}.toSet()
+		val year = when (val value = opt("year")) {
+			is Number -> value.toInt()
+			is String -> value.toIntOrNull()
+			else -> null
+		}?.takeIf { it > 0 }
+		return StatusCandidate(
+			id = id,
+			externalIds = linkUrls().mapNotNull(::externalReference).toMap(),
+			creators = creators,
+			year = year,
+		)
+	}
+
+	private fun externalReference(url: String): Pair<String, String>? {
+		val parsedUrl = url.toHttpUrlOrNull() ?: return null
+		val service = when (parsedUrl.host) {
+			"myanimelist.net", "www.myanimelist.net" -> "MAL"
+			"anilist.co", "www.anilist.co" -> "ANILIST"
+			else -> return null
+		}
+		val pathSegments = parsedUrl.pathSegments
+		val mangaIndex = pathSegments.indexOf("manga")
+		if (mangaIndex < 0) return null
+		val id = pathSegments.getOrNull(mangaIndex + 1)?.takeIf(String::isNotBlank) ?: return null
+		return service to id
 	}
 
 	private fun JSONObject.mergedWithId(): String? = when (val value = opt("merged_with")) {

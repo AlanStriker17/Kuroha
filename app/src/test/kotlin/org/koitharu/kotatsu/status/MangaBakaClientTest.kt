@@ -9,6 +9,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -125,6 +126,101 @@ class MangaBakaClientTest {
 		assertEquals(listOf("1", "2", null), requests.map { it.url.queryParameter("page") })
 		assertEquals(listOf("Naruto", "Naruto", null), requests.map { it.url.queryParameter("q") })
 		assertEquals(listOf("10", "10", null), requests.map { it.url.queryParameter("limit") })
+	}
+
+	@Test
+	fun duplicateLiveCanonicalTitlesResolveByCreatorToHiatusRecord() = runTest {
+		val searchData = JSONObject(fixture("mangabaka-search-ghost-story-duplicates.json"))
+			.getJSONArray("data")
+		val candidates = (0 until searchData.length()).map { index ->
+			val record = searchData.getJSONObject(index)
+			val creators = listOf("authors", "artists").flatMap { key ->
+				val values = record.getJSONArray(key)
+				(0 until values.length()).map(values::getString)
+			}.toSet()
+			StatusCandidate(
+				id = record.getInt("id").toString(),
+				creators = creators,
+				year = record.getInt("year"),
+			)
+		}
+		val selection = selectStatusCandidate(
+			candidates,
+			StatusMatchEvidence(creators = setOf("CarroToon")),
+		)
+		assertEquals("588840", selection?.candidate?.id)
+		assertEquals(StatusMatchSignal.CREATOR, selection?.signal)
+
+		val requests = mutableListOf<Request>()
+		val client = createClient { request ->
+			requests += request
+			when (request.url.encodedPath) {
+				"/v1/series/search" -> jsonResponse(
+					request,
+					fixture("mangabaka-search-ghost-story-duplicates.json"),
+				)
+
+				"/v1/series/588840" -> jsonResponse(
+					request,
+					fixture("mangabaka-series-588840-hiatus.json"),
+				)
+
+				else -> error("Unexpected request ${request.url}")
+			}
+		}
+
+		val result = client.findByTitle(
+			"Got Dropped Into a Ghost Story, Still Gotta Work",
+			StatusMatchEvidence(creators = setOf("CarroToon")),
+		)
+
+		assertEquals("588840", result?.externalId)
+		assertEquals(MangaState.PAUSED, result?.state)
+		assertEquals(listOf("/v1/series/search", "/v1/series/588840"), requests.map { it.url.encodedPath })
+	}
+
+	@Test
+	fun duplicateLiveCanonicalTitlesFailClosedWithoutSecondaryEvidence() = runTest {
+		val requests = mutableListOf<Request>()
+		val client = createClient { request ->
+			requests += request
+			jsonResponse(request, fixture("mangabaka-search-ghost-story-duplicates.json"))
+		}
+
+		val result = client.findByTitle("Got Dropped Into a Ghost Story, Still Gotta Work")
+
+		assertNull(result)
+		assertEquals(listOf("/v1/series/search"), requests.map { it.url.encodedPath })
+	}
+
+	@Test
+	fun duplicateTitlesPreferMatchingMALCrossReferenceOverCreator() = runTest {
+		val client = createClient { request ->
+			when (request.url.encodedPath) {
+				"/v1/series/search" -> jsonResponse(
+					request,
+					"""{"status":200,"pagination":{"next":null},"data":[{"id":1,"title":"Same Title","links_v2":[{"url":"https://myanimelist.net/manga/123/first"}]},{"id":2,"title":"Same Title","authors":["Right Author"]}]}""",
+				)
+
+				"/v1/series/1" -> jsonResponse(
+					request,
+					"""{"status":200,"data":{"id":1,"status":"hiatus"}}""",
+				)
+
+				else -> error("Unexpected request ${request.url}")
+			}
+		}
+
+		val result = client.findByTitle(
+			"Same Title",
+			StatusMatchEvidence(
+				externalIds = mapOf("MAL" to "123"),
+				creators = setOf("Right Author"),
+			),
+		)
+
+		assertEquals("1", result?.externalId)
+		assertEquals(MangaState.PAUSED, result?.state)
 	}
 
 	@Test

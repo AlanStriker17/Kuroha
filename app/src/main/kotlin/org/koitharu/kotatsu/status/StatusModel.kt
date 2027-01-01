@@ -40,6 +40,30 @@ data class StatusModel(
 	val links: List<String> = emptyList(),
 )
 
+internal data class StatusMatchEvidence(
+	val externalIds: Map<String, String> = emptyMap(),
+	val creators: Set<String> = emptySet(),
+	val year: Int? = null,
+)
+
+internal data class StatusCandidate(
+	val id: String,
+	val externalIds: Map<String, String> = emptyMap(),
+	val creators: Set<String> = emptySet(),
+	val year: Int? = null,
+)
+
+internal enum class StatusMatchSignal {
+	EXTERNAL_ID,
+	CREATOR,
+	YEAR,
+}
+
+internal data class StatusCandidateSelection(
+	val candidate: StatusCandidate,
+	val signal: StatusMatchSignal,
+)
+
 internal fun parseMangaState(value: String?): MangaState? {
 	return when (value?.trim()?.lowercase(Locale.ROOT)?.replace('-', '_')?.replace(' ', '_')) {
 		"ongoing", "publishing", "releasing", "current", "active", "in_progress" -> MangaState.ONGOING
@@ -65,3 +89,39 @@ internal fun statusTitleMatchRank(expected: String, primary: String?, alternativ
 	if (statusTitleMatches(expected, alternatives)) return 1
 	return 0
 }
+
+internal fun selectStatusCandidate(
+	candidates: List<StatusCandidate>,
+	evidence: StatusMatchEvidence,
+): StatusCandidateSelection? {
+	if (candidates.size < 2) return null
+
+	val externalIdMatches = candidates.filter { candidate ->
+		candidate.externalIds.any { (service, id) -> evidence.externalIds[service] == id }
+	}
+	externalIdMatches.uniqueSelection(StatusMatchSignal.EXTERNAL_ID)?.let { return it }
+
+	val normalizedCreators = evidence.creators.mapTo(HashSet(), String::normalizedStatusCreator)
+	if (normalizedCreators.isNotEmpty()) {
+		val creatorScores = candidates.associateWith { candidate ->
+			candidate.creators.map(String::normalizedStatusCreator).toSet().count(normalizedCreators::contains)
+		}
+		val maxScore = creatorScores.values.maxOrNull() ?: 0
+		if (maxScore > 0) {
+			creatorScores.filterValues { it == maxScore }.keys.toList()
+				.uniqueSelection(StatusMatchSignal.CREATOR)?.let { return it }
+		}
+	}
+
+	evidence.year?.let { year ->
+		candidates.filter { it.year == year }
+			.uniqueSelection(StatusMatchSignal.YEAR)?.let { return it }
+	}
+	return null
+}
+
+private fun List<StatusCandidate>.uniqueSelection(signal: StatusMatchSignal): StatusCandidateSelection? =
+	singleOrNull()?.let { StatusCandidateSelection(it, signal) }
+
+private fun String.normalizedStatusCreator(): String =
+	lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)

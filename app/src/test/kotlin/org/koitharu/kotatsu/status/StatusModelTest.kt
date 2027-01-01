@@ -30,6 +30,63 @@ class StatusModelTest {
 	}
 
 	@Test
+	fun duplicateCandidatesUseExternalIdBeforeCreatorAndYear() {
+		val matchingExternalId = StatusCandidate(
+			id = "588840",
+			externalIds = mapOf("MAL" to "123"),
+			creators = setOf("Other Author"),
+			year = 2026,
+		)
+		val matchingCreator = StatusCandidate(
+			id = "203819",
+			creators = setOf("CarroToon"),
+			year = 2024,
+		)
+
+		val selection = selectStatusCandidate(
+			listOf(matchingExternalId, matchingCreator),
+			StatusMatchEvidence(
+				externalIds = mapOf("MAL" to "123"),
+				creators = setOf("CarroToon"),
+				year = 2024,
+			),
+		)
+
+		assertEquals("588840", selection?.candidate?.id)
+		assertEquals(StatusMatchSignal.EXTERNAL_ID, selection?.signal)
+	}
+
+	@Test
+	fun duplicateCandidatesUseCreatorBeforeYearAndYearAsLastResort() {
+		val hiatus = StatusCandidate("588840", creators = setOf("CarroToon"), year = 2026)
+		val releasing = StatusCandidate("203819", creators = setOf("Baek Deok-Soo"), year = 2024)
+
+		val byCreator = selectStatusCandidate(
+			listOf(hiatus, releasing),
+			StatusMatchEvidence(creators = setOf("CarroToon"), year = 2024),
+		)
+		assertEquals("588840", byCreator?.candidate?.id)
+		assertEquals(StatusMatchSignal.CREATOR, byCreator?.signal)
+
+		val byYear = selectStatusCandidate(
+			listOf(hiatus, releasing),
+			StatusMatchEvidence(year = 2024),
+		)
+		assertEquals("203819", byYear?.candidate?.id)
+		assertEquals(StatusMatchSignal.YEAR, byYear?.signal)
+	}
+
+	@Test
+	fun duplicateCandidatesWithoutDistinguishingEvidenceFailClosed() {
+		val candidates = listOf(
+			StatusCandidate("588840", creators = setOf("CarroToon"), year = 2026),
+			StatusCandidate("203819", creators = setOf("Baek Deok-Soo"), year = 2024),
+		)
+
+		assertNull(selectStatusCandidate(candidates, StatusMatchEvidence()))
+	}
+
+	@Test
 	fun statusRefreshSkipsManualOverridesAndApiConfirmedTerminalStatuses() {
 		val now = 41L * 24 * 60 * 60 * 1000
 

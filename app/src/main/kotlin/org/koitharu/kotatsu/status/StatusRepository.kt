@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.status
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
 import org.koitharu.kotatsu.parsers.model.Manga
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -70,12 +71,28 @@ class StatusRepository @Inject constructor(
 		}
 		if (linkedStatus != null) return linkedStatus
 
+		val evidence = mangaBakaEvidence(manga)
 		val titles = listOf(manga.title) + manga.altTitles
 		for (title in titles) {
-			mangaBakaClient.findByTitle(title)?.let { return it }
+			mangaBakaClient.findByTitle(title, evidence)?.let { return it }
 			mangaUpdatesClient.findByTitle(title)?.let { return it }
 		}
 		return null
+	}
+
+	private suspend fun mangaBakaEvidence(manga: Manga): StatusMatchEvidence {
+		val trackerIds = db.getScrobblingDao().findAll(manga.id).mapNotNull { scrobbling ->
+			val service = when (scrobbling.scrobbler) {
+				ScrobblerService.MAL.id -> ScrobblerService.MAL.name
+				ScrobblerService.ANILIST.id -> ScrobblerService.ANILIST.name
+				else -> null
+			} ?: return@mapNotNull null
+			service to scrobbling.targetId.toString()
+		}.toMap()
+		return StatusMatchEvidence(
+			externalIds = trackerIds,
+			creators = manga.authors,
+		)
 	}
 }
 
