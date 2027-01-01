@@ -166,7 +166,7 @@ class StatusRepositoryTest {
 			assertState = MangaState.PAUSED,
 			assertPublication = PublicationStatus.COMPLETED,
 		)
-		assertEquals(PublicationStatus.COMPLETED, PublicationStatus.valueOf(dao.lastEntity.publicationStatus!!))
+		assertEquals(PublicationStatus.COMPLETED, dao.lastEntity.publicationStatus)
 	}
 
 	@Test
@@ -190,7 +190,7 @@ class StatusRepositoryTest {
 			statusSource = STATUS_SOURCE_MANGABAKA,
 			externalId = "588840",
 			externalSource = STATUS_SOURCE_MANGABAKA,
-			publicationStatus = PublicationStatus.ON_HIATUS.name,
+			publicationStatus = PublicationStatus.ON_HIATUS,
 		)
 		val mangaDao = FakeMangaDao(stored)
 		val scrobblingDao = FakeScrobblingDao(
@@ -208,7 +208,7 @@ class StatusRepositoryTest {
 		repository.enrich(manga, force = true)
 
 		assertEquals(MangaState.PAUSED.name, mangaDao.lastEntity.state)
-		assertEquals(PublicationStatus.ON_HIATUS.name, mangaDao.lastEntity.publicationStatus)
+		assertEquals(PublicationStatus.ON_HIATUS, mangaDao.lastEntity.publicationStatus)
 		assertEquals("588840", mangaDao.lastEntity.externalId)
 		assertEquals(STATUS_SOURCE_MANGABAKA, mangaDao.lastEntity.externalSource)
 	}
@@ -254,7 +254,7 @@ class StatusRepositoryTest {
 			statusSource = initialStatusSource,
 			externalId = "588840",
 			externalSource = initialStatusSource,
-			publicationStatus = initialPublication?.name,
+			publicationStatus = initialPublication,
 		)
 		val mangaDao = FakeMangaDao(stored)
 		val db = FakeMangaDatabase(mangaDao, FakeScrobblingDao(emptyList()))
@@ -315,7 +315,7 @@ class StatusRepositoryTest {
 		repository.enrich(manga, force = true)
 
 		if (expected == TrackerOutcome.PERSISTED) {
-			assertEquals(PublicationStatus.ON_HIATUS.name, mangaDao.lastEntity.publicationStatus)
+			assertEquals(PublicationStatus.ON_HIATUS, mangaDao.lastEntity.publicationStatus)
 			assertEquals(STATUS_SOURCE_MANGABAKA, mangaDao.lastEntity.statusSource)
 			assertEquals("588840", mangaDao.lastEntity.externalId)
 			assertEquals(STATUS_SOURCE_MANGABAKA, mangaDao.lastEntity.externalSource)
@@ -457,7 +457,7 @@ private class FakeMangaDao(private val initial: MangaEntity) : MangaDao() {
 	protected override suspend fun updateEntity(manga: MangaEntity): Int = error("not used")
 	override suspend fun updateCover(id: Long, coverUrl: String, largeCoverUrl: String?) = error("not used")
 	override suspend fun insertTagRelation(tag: MangaTagsEntity): Long = error("not used")
-	override suspend fun clearTagRelation(mangaId: Long): Long = error("not used")
+	override suspend fun clearTagRelation(mangaId: Long): Unit = error("not used")
 	override suspend fun delete(subjects: Collection<MangaEntity>) = error("not used")
 	override suspend fun cleanup(idsToKeep: Set<Long>) = error("not used")
 	override suspend fun findExternalSourcesInLibrary(): List<String> = error("not used")
