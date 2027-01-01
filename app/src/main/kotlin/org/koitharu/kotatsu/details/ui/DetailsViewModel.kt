@@ -320,6 +320,7 @@ class DetailsViewModel @Inject constructor(
 		detailsLoadUseCase.invoke(intent, force)
 			.onEach {
 				if (it.allChapters.isEmpty()) {
+					android.util.Log.d("DetailsViewModel", "drop emission id=${it.toManga().id} chapters=${it.allChapters.size} state=${it.toManga().state}")
 					return@onEach
 				}
 				// The first list is usually the stored one, then comes the one just loaded from the source. Pick the
