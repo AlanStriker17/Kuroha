@@ -159,6 +159,10 @@ class StatusRepositoryTest {
 						request,
 						"""{"status":200,"data":{"id":"588840","state":"active","status":"future-status"}}""",
 					)
+					"/v1/series/search" -> jsonResponse(
+						request,
+						"""{"status":200,"pagination":{"next":null},"data":[]}""",
+					)
 					else -> error("unexpected MangaBaka request: ${request.url.encodedPath}")
 				}
 			},
