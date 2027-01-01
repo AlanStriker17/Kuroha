@@ -110,3 +110,10 @@ on-device status enrichment (DB v30, Migration29To30_Status)"). To avoid a colli
 those inherited versions and to provide full upgrade paths from any database at v29, v30, or
 v31, the status migration was renumbered to v32 with explicit 29->32, 30->32, and 31->32
 migrations. No existing migration was edited; a new migration file was added.
+
+## Verification
+
+The v32 schema was re-exported from the final entity definitions and checked: `32.json` keeps
+`state TEXT` unchanged and adds `publication_status TEXT`. `MangaDatabaseTest.migrateAll` and
+`PublicationStatusMigrationTest` cover the 29->32, 30->32, and 31->32 upgrade paths and the
+guarded ALTER idempotence.
