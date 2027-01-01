@@ -103,6 +103,8 @@ class StatusRepositoryTest {
 		)
 	}
 
+	// Smoke case only: PAUSED + hiatus maps to PAUSED, so this does not prove
+	// the guard. The discriminating guard proof is the ONGOING case below.
 	@Test
 	fun keepsPausedStateWhenMangaBakaReportsHiatus() = runTest {
 		runEnrichCase(
@@ -126,7 +128,34 @@ class StatusRepositoryTest {
 	}
 
 	@Test
+	fun keepsPausedStateWhenMangaBakaReportsOngoingWithoutStateWrite() = runTest {
+		// Regression proof: an ONGOING tracker result must not overwrite a
+		// PAUSED row. Without the guard this would persist ONGOING.
+		val dao = runEnrichCase(
+			initialState = MangaState.PAUSED,
+			initialStatusSource = STATUS_SOURCE_MANGABAKA,
+			client = ongoingClient(),
+			assertState = MangaState.PAUSED,
+			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+		)
+		assertEquals("588840", dao.lastEntity.externalId)
+	}
+
+	@Test
 	fun enrichesUntouchedStateFromMangaBaka() = runTest {
+		runEnrichCase(
+			initialState = MangaState.UPCOMING,
+			initialStatusSource = STATUS_SOURCE_MANGABAKA,
+			client = hiatusClient(),
+			assertState = MangaState.PAUSED,
+			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+		)
+	}
+
+	@Test
+	fun enrichesUntouchedUpcomingStateFromMangaBaka() = runTest {
+		// Benefit case: UPCOMING is not an active reading state, so the guard
+		// must not block hiatus -> PAUSED.
 		runEnrichCase(
 			initialState = MangaState.UPCOMING,
 			initialStatusSource = STATUS_SOURCE_MANGABAKA,
