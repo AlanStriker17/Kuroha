@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.favourites.domain
 
+import android.util.Log
 import androidx.room.withTransaction
 import dagger.Reusable
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,8 @@ import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.levenshteinDistance
 import org.koitharu.kotatsu.search.domain.SearchKind
+import org.koitharu.kotatsu.status.StatusEnrichmentWorker
+import org.koitharu.kotatsu.status.scheduleStatusEnrichment
 import javax.inject.Inject
 
 @Reusable
@@ -39,6 +42,7 @@ class FavouritesRepository @Inject constructor(
 	private val db: MangaDatabase,
 	private val localObserver: LocalFavoritesObserver,
 	private val settings: AppSettings,
+	private val statusEnrichmentScheduler: StatusEnrichmentWorker.Scheduler,
 ) {
 
 	var defaultCategoryId: Long by settings::defaultFavouriteCategoryId
@@ -320,6 +324,13 @@ class FavouritesRepository @Inject constructor(
 				db.getFavouritesDao().insert(entity)
 			}
 		}
+		scheduleStatusEnrichment(
+			mangaIds = mangas.asSequence().map(Manga::id).asIterable(),
+			enqueue = statusEnrichmentScheduler::enqueue,
+			onFailure = { mangaId, error ->
+				Log.w("FavouritesRepository", "[$mangaId] status enrichment scheduling failed", error)
+			},
+		)
 	}
 
 	suspend fun removeFromFavourites(ids: Collection<Long>): ReversibleHandle {

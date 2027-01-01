@@ -21,6 +21,7 @@ import org.koitharu.kotatsu.core.nav.MangaIntent
 import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.parser.CachingMangaRepository
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
+import org.koitharu.kotatsu.status.StatusRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.core.parser.bundle.ParsersUpdater
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
@@ -38,6 +39,7 @@ import javax.inject.Inject
 
 class DetailsLoadUseCase @Inject constructor(
     private val mangaDataRepository: MangaDataRepository,
+    private val statusRepository: StatusRepository,
     private val localMangaRepository: LocalMangaRepository,
     private val mangaRepositoryFactory: MangaRepository.Factory,
     private val recoverUseCase: RecoverMangaUseCase,
@@ -49,9 +51,10 @@ class DetailsLoadUseCase @Inject constructor(
     operator fun invoke(intent: MangaIntent, force: Boolean): Flow<MangaDetails> = flow {
         // A manga being opened, to look at or to read, is one of the moments newer parsers are looked for
         parsersUpdater.onMangaOpened()
-        val manga = requireNotNull(mangaDataRepository.resolveIntent(intent, withChapters = true)) {
+        val resolvedManga = requireNotNull(mangaDataRepository.resolveIntent(intent, withChapters = true)) {
             "Cannot resolve intent $intent"
         }
+        val manga = mangaDataRepository.withPersistedStatus(resolvedManga)
         val override = mangaDataRepository.getOverride(manga.id)
         emit(
             MangaDetails(
@@ -76,7 +79,7 @@ class DetailsLoadUseCase @Inject constructor(
      */
     private suspend fun FlowCollector<MangaDetails>.loadLocal(manga: Manga, override: MangaOverride?, force: Boolean) {
         val skipNetworkLoad = !force && networkState.isOfflineOrRestricted()
-        val localDetails = localMangaRepository.getDetails(manga)
+        val localDetails = mangaDataRepository.withPersistedStatus(localMangaRepository.getDetails(manga))
         emit(
             MangaDetails(
                 manga = localDetails,
@@ -90,6 +93,7 @@ class DetailsLoadUseCase @Inject constructor(
             return
         }
         val remoteManga = localMangaRepository.getRemoteManga(manga)
+            ?.let { mangaDataRepository.withPersistedStatus(it) }
         if (remoteManga == null) {
             emit(
                 MangaDetails(
@@ -113,6 +117,25 @@ class DetailsLoadUseCase @Inject constructor(
             if (remoteDetails != null) {
                 mangaDataRepository.updateChapters(mangaDetails.toManga())
                 mangaDataRepository.updateCover(remoteDetails)
+                // On-demand status enrichment for the linked remote title
+                try {
+                    mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
+                    statusRepository.enrich(remoteDetails, force = true)
+                    val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
+                    if (enriched.state != remoteDetails.state) {
+                        emit(
+                            MangaDetails(
+                                manga = enriched,
+                                localManga = LocalManga(localDetails),
+                                override = override,
+                                description = (remoteDetails.description ?: localDetails.description)?.parseAsHtml(withImages = true),
+                                isLoaded = true,
+                            ),
+                        )
+                    }
+                } catch (e: Exception) {
+                    // best-effort
+                }
             }
         }
     }
@@ -153,18 +176,43 @@ class DetailsLoadUseCase @Inject constructor(
         emit(mangaDetails)
         mangaDataRepository.updateChapters(mangaDetails.toManga())
         mangaDataRepository.updateCover(remoteDetails)
+		// On-demand status enrichment: pull publication status from MangaBaka/MangaUpdates
+		// for any title being viewed (tracked or not). Non-blocking: best-effort, never
+		// freezes the details screen; re-emits only if the persisted state changed.
+		android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id} source=${remoteDetails.source}")
+		try {
+			mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
+			statusRepository.enrich(remoteDetails, force = true)
+			val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
+			android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id}: before=${remoteDetails.state} after=${enriched.state} source=${enriched.source}")
+			if (enriched.state != remoteDetails.state) {
+                emit(
+                    MangaDetails(
+                        manga = enriched,
+                        localManga = localManga,
+                        override = override,
+                        description = (remoteDetails.description
+                            ?: localManga?.manga?.description)?.parseAsHtml(withImages = true),
+                        isLoaded = true,
+                    ),
+                )
+            }
+        } catch (e: Exception) {
+            // enrichment is best-effort; never fail the details load
+        }
     }
 
     private suspend fun getDetails(seed: Manga, force: Boolean) = runCatchingCancellable {
         val repository = mangaRepositoryFactory.create(seed.source)
-        if (repository is CachingMangaRepository) {
+        val details = if (repository is CachingMangaRepository) {
             repository.getDetails(seed, if (force) CachePolicy.WRITE_ONLY else CachePolicy.ENABLED)
         } else {
             repository.getDetails(seed)
         }
+        mangaDataRepository.withPersistedStatus(details)
     }.recoverNotNull { e ->
         if (e is NotFoundException) {
-            recoverUseCase(seed)
+            recoverUseCase(seed)?.let { mangaDataRepository.withPersistedStatus(it) }
         } else {
             null
         }

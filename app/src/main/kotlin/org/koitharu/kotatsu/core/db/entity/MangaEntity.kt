@@ -21,4 +21,8 @@ data class MangaEntity(
 	@ColumnInfo(name = "state") val state: String?,
 	@ColumnInfo(name = "author") val authors: String?,
 	@ColumnInfo(name = "source") val source: String,
+	@ColumnInfo(name = "last_status_check") val lastStatusCheck: Long? = null,
+	@ColumnInfo(name = "status_source") val statusSource: String? = null,
+	@ColumnInfo(name = "external_id") val externalId: String? = null,
+	@ColumnInfo(name = "external_source") val externalSource: String? = null,
 )

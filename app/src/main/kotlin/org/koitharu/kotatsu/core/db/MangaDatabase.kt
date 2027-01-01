@@ -45,6 +45,7 @@ import org.koitharu.kotatsu.core.db.migrations.Migration25To26
 import org.koitharu.kotatsu.core.db.migrations.Migration26To27
 import org.koitharu.kotatsu.core.db.migrations.Migration27To28
 import org.koitharu.kotatsu.core.db.migrations.Migration28To29
+import org.koitharu.kotatsu.core.db.migrations.Migration29To30_Status
 import org.koitharu.kotatsu.sync.data.db.SyncDao
 import org.koitharu.kotatsu.sync.data.db.SyncPrefEntity
 import org.koitharu.kotatsu.sync.data.db.SyncRemoteEntity
@@ -78,7 +79,7 @@ import org.koitharu.kotatsu.tracker.data.TrackEntity
 import org.koitharu.kotatsu.tracker.data.TrackLogEntity
 import org.koitharu.kotatsu.tracker.data.TracksDao
 
-const val DATABASE_VERSION = 29
+const val DATABASE_VERSION = 30
 
 @Database(
 	entities = [
@@ -158,6 +159,7 @@ fun getDatabaseMigrations(context: Context): Array<Migration> = arrayOf(
 	Migration26To27(),
 	Migration27To28(),
 	Migration28To29(),
+	Migration29To30_Status(),
 )
 
 fun MangaDatabase(context: Context): MangaDatabase = Room
