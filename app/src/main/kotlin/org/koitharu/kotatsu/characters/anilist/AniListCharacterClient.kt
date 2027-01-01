@@ -59,11 +59,14 @@ class AniListCharacterClient @Inject constructor(
                 query(${"$"}id: Int) {
                   Media(id: ${"$"}id) {
                     characters(sort: [ROLE, RELEVANCE], perPage: 25) {
-                      nodes {
-                        id
-                        name { native }
-                        image { large }
-                        description
+                      edges {
+                        role
+                        node {
+                          id
+                          name { native }
+                          image { large }
+                          description
+                        }
                       }
                     }
                   }
@@ -71,13 +74,14 @@ class AniListCharacterClient @Inject constructor(
                 """.trimIndent(),
                 variables,
             )
-            val nodes = root.optJSONObject("Media")
+            val edges = root.optJSONObject("Media")
                 ?.optJSONObject("characters")
-                ?.optJSONArray("nodes")
+                ?.optJSONArray("edges")
                 ?: return@runCatching emptyList()
             buildList {
-                for (i in 0 until nodes.length()) {
-                    val node = nodes.optJSONObject(i) ?: continue
+                for (i in 0 until edges.length()) {
+                    val edge = edges.optJSONObject(i) ?: continue
+                    val node = edge.optJSONObject("node") ?: continue
                     val name = node.optJSONObject("name")?.optString("native")
                         ?.ifBlank { node.optString("name") }
                         ?: continue
@@ -86,7 +90,7 @@ class AniListCharacterClient @Inject constructor(
                             id = node.optInt("id"),
                             name = name,
                             imageUrl = node.optJSONObject("image")?.optString("large"),
-                            role = null,
+                            role = edge.optString("role").ifBlank { null },
                             description = node.optString("description").ifBlank { null },
                         ),
                     )
