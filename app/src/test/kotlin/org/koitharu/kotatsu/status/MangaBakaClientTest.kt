@@ -133,7 +133,7 @@ class MangaBakaClientTest {
 
 	@Test
 	fun nullOrUnknownPublicationStatusDoesNotReplaceTheSourceStatus() = runTest {
-		for (statusValue in listOf("null", "\"future-status\"")) {
+		for (statusValue in listOf("null", "\"future-status\"", "\"active\"", "\"merged\"")) {
 			val client = createClient { request ->
 				jsonResponse(
 					request,
@@ -189,6 +189,16 @@ class MangaBakaClientTest {
 		assertEquals("matched-by-title", result)
 		assertEquals(1, titleSearches)
 
+		val transportResult = resolveLinkedStatusOrSearch(
+			fetchLinked = { throw IOException("connection reset") },
+			searchByTitle = {
+				titleSearches++
+				"matched-after-transport-error"
+			},
+		)
+		assertEquals("matched-after-transport-error", transportResult)
+		assertEquals(2, titleSearches)
+
 		val rateLimit = StatusHttpException(429, retryable = true)
 		try {
 			resolveLinkedStatusOrSearch(
@@ -202,7 +212,7 @@ class MangaBakaClientTest {
 		} catch (error: StatusHttpException) {
 			assertSame(rateLimit, error)
 		}
-		assertEquals(1, titleSearches)
+		assertEquals(2, titleSearches)
 	}
 
 	@Test

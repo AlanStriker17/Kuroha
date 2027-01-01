@@ -103,7 +103,8 @@ abstract class MangaDao {
 	@Query(
 		"""
 		UPDATE manga
-		SET state = :state, last_status_check = :lastStatusCheck, status_source = :statusSource
+		SET state = :state, last_status_check = :lastStatusCheck, status_source = :statusSource,
+			external_id = :externalId, external_source = :externalSource
 		WHERE manga_id = :id AND status_source IS NOT 'manual'
 		""",
 	)
@@ -112,6 +113,8 @@ abstract class MangaDao {
 		state: String?,
 		lastStatusCheck: Long?,
 		statusSource: String?,
+		externalId: String?,
+		externalSource: String?,
 	): Int
 
 	@Query(
@@ -121,18 +124,6 @@ abstract class MangaDao {
 		""",
 	)
 	abstract suspend fun updateStatusCheck(id: Long, lastStatusCheck: Long): Int
-
-	@Query(
-		"""
-		UPDATE manga SET external_id = :externalId, external_source = :externalSource
-		WHERE manga_id = :id
-		""",
-	)
-	abstract suspend fun updateExternalIds(
-		id: Long,
-		externalId: String?,
-		externalSource: String?,
-	): Int
 
 	@Insert(onConflict = OnConflictStrategy.IGNORE)
 	abstract suspend fun insertTagRelation(tag: MangaTagsEntity): Long

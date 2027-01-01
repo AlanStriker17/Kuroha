@@ -7,6 +7,7 @@ import android.text.style.ForegroundColorSpan
 import androidx.core.text.getSpans
 import androidx.core.text.parseAsHtml
 import coil3.request.CachePolicy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.runInterruptible
+import org.koitharu.kotatsu.core.logs.breadcrumb
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.nav.MangaIntent
 import org.koitharu.kotatsu.core.os.NetworkState
@@ -133,8 +135,10 @@ class DetailsLoadUseCase @Inject constructor(
                             ),
                         )
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    // best-effort
+                    breadcrumb("DetailsLoadUseCase") { "status enrichment failed for ${remoteDetails.id}: ${e.message}" }
                 }
             }
         }
@@ -179,12 +183,12 @@ class DetailsLoadUseCase @Inject constructor(
 		// On-demand status enrichment: pull publication status from MangaBaka/MangaUpdates
 		// for any title being viewed (tracked or not). Non-blocking: best-effort, never
 		// freezes the details screen; re-emits only if the persisted state changed.
-		android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id} source=${remoteDetails.source}")
+		breadcrumb("DetailsLoadUseCase") { "enrich-on-open id=${remoteDetails.id} source=${remoteDetails.source}" }
 		try {
 			mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
 			statusRepository.enrich(remoteDetails, force = true)
 			val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
-			android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id}: before=${remoteDetails.state} after=${enriched.state} source=${enriched.source}")
+			breadcrumb("DetailsLoadUseCase") { "enrich-on-open id=${remoteDetails.id}: before=${remoteDetails.state} after=${enriched.state} source=${enriched.source}" }
 			if (enriched.state != remoteDetails.state) {
                 emit(
                     MangaDetails(
@@ -197,8 +201,10 @@ class DetailsLoadUseCase @Inject constructor(
                     ),
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            // enrichment is best-effort; never fail the details load
+            breadcrumb("DetailsLoadUseCase") { "status enrichment failed for ${remoteDetails.id}: ${e.message}" }
         }
     }
 

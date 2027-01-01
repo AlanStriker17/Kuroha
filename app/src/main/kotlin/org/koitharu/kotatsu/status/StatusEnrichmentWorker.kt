@@ -2,7 +2,6 @@ package org.koitharu.kotatsu.status
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -19,6 +18,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
+import org.koitharu.kotatsu.core.logs.breadcrumb
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toManga
 import java.io.IOException
@@ -46,10 +46,10 @@ class StatusEnrichmentWorker @AssistedInject constructor(
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: StatusHttpException) {
-			Log.w(TAG, "Status enrichment HTTP ${e.statusCode} for manga $mangaId", e)
+			breadcrumb(TAG) { "Status enrichment HTTP ${e.statusCode} for manga $mangaId" }
 			if (shouldRetryStatusEnrichment(e)) Result.retry() else Result.failure()
 		} catch (e: IOException) {
-			Log.w(TAG, "Status enrichment network request failed for manga $mangaId", e)
+			breadcrumb(TAG) { "Status enrichment network request failed for manga $mangaId" }
 			Result.retry()
 		}
 	}
@@ -124,15 +124,15 @@ class StatusBackfillWorker @AssistedInject constructor(
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: StatusHttpException) {
-				Log.w(TAG, "Status backfill HTTP ${e.statusCode} for manga ${entry.manga.id}", e)
+				breadcrumb(TAG) { "Status backfill HTTP ${e.statusCode} for manga ${entry.manga.id}" }
 				return if (e.retryable) Result.retry() else Result.failure()
 			} catch (e: IOException) {
-				Log.w(TAG, "Status backfill request failed for manga ${entry.manga.id}", e)
+				breadcrumb(TAG) { "Status backfill request failed for manga ${entry.manga.id}" }
 				return Result.retry()
 			}
 			progress = progress.after(entry.manga.id)
 			if (!progressStore.write(progress)) {
-				Log.e(TAG, "Failed to persist status backfill cursor at ${entry.manga.id}")
+				breadcrumb(TAG) { "Failed to persist status backfill cursor at ${entry.manga.id}" }
 				return Result.retry()
 			}
 		}
@@ -151,13 +151,13 @@ class StatusBackfillWorker @AssistedInject constructor(
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: ExecutionException) {
-			Log.w(TAG, "Unable to enqueue the next status backfill chunk", e)
+			breadcrumb(TAG) { "Unable to enqueue the next status backfill chunk: ${e.message}" }
 			Result.retry()
 		} catch (e: IllegalStateException) {
-			Log.w(TAG, "Unable to enqueue the next status backfill chunk", e)
+			breadcrumb(TAG) { "Unable to enqueue the next status backfill chunk: ${e.message}" }
 			Result.retry()
 		} catch (e: IllegalArgumentException) {
-			Log.w(TAG, "Unable to enqueue the next status backfill chunk", e)
+			breadcrumb(TAG) { "Unable to enqueue the next status backfill chunk: ${e.message}" }
 			Result.retry()
 		}
 	}

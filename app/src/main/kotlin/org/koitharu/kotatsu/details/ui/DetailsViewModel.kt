@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.domain.BookmarksRepository
+import org.koitharu.kotatsu.core.logs.breadcrumb
 import org.koitharu.kotatsu.core.model.getPreferredBranch
 import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.core.nav.MangaIntent
@@ -319,8 +320,8 @@ class DetailsViewModel @Inject constructor(
 		var defaultBranch: DefaultBranch? = null
 		detailsLoadUseCase.invoke(intent, force)
 			.onEach {
-				if (it.allChapters.isEmpty()) {
-					android.util.Log.d("DetailsViewModel", "drop emission id=${it.toManga().id} chapters=${it.allChapters.size} state=${it.toManga().state}")
+				if (!shouldEmitDetails(it)) {
+					breadcrumb("DetailsViewModel") { "drop incomplete emission id=${it.toManga().id} chapters=${it.allChapters.size}" }
 					return@onEach
 				}
 				// The first list is usually the stored one, then comes the one just loaded from the source. Pick the
@@ -363,3 +364,6 @@ class DetailsViewModel @Inject constructor(
 		return scrobbler
 	}
 }
+
+internal fun shouldEmitDetails(details: MangaDetails): Boolean =
+	details.isLoaded || details.allChapters.isNotEmpty()

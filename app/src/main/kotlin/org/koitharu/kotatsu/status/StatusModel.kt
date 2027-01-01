@@ -81,6 +81,17 @@ internal fun parseMangaState(value: String?): MangaState? {
 	}
 }
 
+internal fun parseMangaBakaPublicationStatus(value: String?): MangaState? {
+	return when (value?.trim()?.lowercase(Locale.ROOT)) {
+		"releasing" -> MangaState.ONGOING
+		"hiatus" -> MangaState.PAUSED
+		"completed", "complete", "finished" -> MangaState.FINISHED
+		"cancelled", "canceled" -> MangaState.ABANDONED
+		"upcoming" -> MangaState.UPCOMING
+		else -> null
+	}
+}
+
 internal fun String.normalizedStatusTitle(): String =
 	lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
 

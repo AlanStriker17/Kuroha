@@ -15,10 +15,24 @@ class StatusModelTest {
 		assertEquals(MangaState.ONGOING, parseMangaState("releasing"))
 		assertEquals(MangaState.PAUSED, parseMangaState("hiatus"))
 		assertEquals(MangaState.FINISHED, parseMangaState("completed"))
+		assertEquals(MangaState.FINISHED, parseMangaState("finished"))
 		assertEquals(MangaState.ABANDONED, parseMangaState("cancelled"))
 		assertEquals(MangaState.UPCOMING, parseMangaState("upcoming"))
 		assertNull(parseMangaState(null))
 		assertNull(parseMangaState("Unknown"))
+	}
+
+	@Test
+	fun mapsOnlyMangaBakaPublicationStatuses() {
+		assertEquals(MangaState.ONGOING, parseMangaBakaPublicationStatus("releasing"))
+		assertEquals(MangaState.PAUSED, parseMangaBakaPublicationStatus("hiatus"))
+		assertEquals(MangaState.FINISHED, parseMangaBakaPublicationStatus("completed"))
+		assertEquals(MangaState.FINISHED, parseMangaBakaPublicationStatus("finished"))
+		assertEquals(MangaState.ABANDONED, parseMangaBakaPublicationStatus("cancelled"))
+		assertEquals(MangaState.UPCOMING, parseMangaBakaPublicationStatus("upcoming"))
+		assertNull(parseMangaBakaPublicationStatus("active"))
+		assertNull(parseMangaBakaPublicationStatus("merged"))
+		assertNull(parseMangaBakaPublicationStatus(null))
 	}
 
 	@Test
