@@ -206,6 +206,22 @@ class MangaBakaClientTest {
 	}
 
 	@Test
+	fun transportFailureOnLinkedIdFallsBackToTitleSearch() = runTest {
+		var titleSearches = 0
+
+		val result = resolveLinkedStatusOrSearch(
+			fetchLinked = { throw IOException("timeout") },
+			searchByTitle = {
+				titleSearches++
+				"matched-by-title"
+			},
+		)
+
+		assertEquals("matched-by-title", result)
+		assertEquals(1, titleSearches)
+	}
+
+	@Test
 	fun paginatesLiveNarutoSearchAndResolvesTheExactCandidate() = runTest {
 		val requests = mutableListOf<Request>()
 		val response = JSONObject(fixture("mangabaka-search-naruto.json"))
