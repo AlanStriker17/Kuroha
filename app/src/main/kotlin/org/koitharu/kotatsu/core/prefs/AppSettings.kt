@@ -93,6 +93,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
 		set(value) = prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETED, value) }
 
+	var isTagBlockerEnabled: Boolean
+		get() = prefs.getBoolean(KEY_TAG_BLOCKER_ENABLED, true)
+		set(value) = prefs.edit { putBoolean(KEY_TAG_BLOCKER_ENABLED, value) }
+
+	var blockedTags: Set<String>
+		get() = prefs.getStringSet(KEY_BLOCKED_TAGS, emptySet()) ?: emptySet()
+		set(value) = prefs.edit { putStringSet(KEY_BLOCKED_TAGS, value) }
+
 	var mainNavItems: List<NavItem>
 		get() {
 			val raw = prefs.getString(KEY_NAV_MAIN, null)?.split(',')
@@ -1177,6 +1185,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36"
 
 		const val KEY_CONTENT_FILTER = "content_filter"
+		const val KEY_BLOCKED_TAGS = "blocked_tags"
+		const val KEY_TAG_BLOCKER_ENABLED = "tag_blocker_enabled"
 		const val KEY_DEFAULT_BROWSE_SORT = "default_browse_sort"
 		const val KEY_SHIZUKU_INSTALLER = "shizuku_installer"
 		const val KEY_PRIVATE_INSTALLER = "private_installer"
