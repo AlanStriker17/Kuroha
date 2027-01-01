@@ -62,3 +62,46 @@ unknown publication status produces no confirmed result. A manual status is skip
 `force` is true. A successful no-match updates only `last_status_check`; a retryable HTTP error
 propagates to the worker, which retries without writing manga state. The live diagnostic does not
 modify the database.
+
+## Migration and schema (DB v32)
+
+`DATABASE_VERSION = 32`. The status-related migration chain is:
+
+- `Migration29To32_PublicationStatus` (29 -> 32)
+- `Migration30To32_PublicationStatus` (30 -> 32)
+- `Migration31To32_PublicationStatus` (31 -> 32)
+
+Each adds the `publication_status` column to the `manga` table:
+
+```sql
+ALTER TABLE manga ADD COLUMN publication_status TEXT;
+```
+
+`publication_status` is independent of the reading `MangaState` stored in `manga.state`. The
+`state` column and its enum are not touched by enrichment or by this migration. The schema
+(`app/schemas/.../MangaDatabase/32.json`) keeps `state TEXT` unchanged and adds
+`publication_status TEXT`.
+
+### Strict MangaBaka publication mapping
+
+MangaBaka's `status` string maps to `PublicationStatus` as follows; anything not in the
+explicit list maps to `null` (no confirmed result, prior value preserved):
+
+| MangaBaka `status` | `PublicationStatus` |
+| --- | --- |
+| `releasing` / `publishing` / `active` / `ongoing` / `current` / `in_progress` | `ONGOING` |
+| `completed` / `finished` / `complete` / `end` / `publishing_finished` | `FINISHED` |
+| `hiatus` / `paused` / `on_hold` / `on_hiatus` / `onhiatus` | `HIATUS` |
+| `cancelled` / `canceled` / `abandoned` / `discontinued` | `CANCELLED` |
+| anything else (including `upcoming`, `null`, unknown) | `null` |
+
+Enrichment writes `publication_status` only. It never writes `manga.state`, so reading
+state/progress is never overwritten.
+
+### RENUMBER rationale
+
+Versions 30 and 31 were inherited from the prohibited commit `562d705` ("feat(status):
+on-device status enrichment (DB v30, Migration29To30_Status)"). To avoid a collision with
+those inherited versions and to provide full upgrade paths from any database at v29, v30, or
+v31, the status migration was renumbered to v32 with explicit 29->32, 30->32, and 31->32
+migrations. No existing migration was edited; a new migration file was added.
