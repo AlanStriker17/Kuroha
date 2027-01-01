@@ -1,10 +1,11 @@
 package org.koitharu.kotatsu.status
 
 import android.util.Log
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
 import org.json.JSONObject
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.parsers.util.json.getStringOrNull
@@ -24,17 +25,37 @@ class MangaBakaClient @Inject constructor(
 	}
 
 	suspend fun findByTitle(title: String): StatusModel? {
-		val url = "$BASE_URL/v1/series/search".toHttpUrl().newBuilder()
+		var url = "$BASE_URL/v1/series/search".toHttpUrl().newBuilder()
 			.addQueryParameter("q", title)
 			.addQueryParameter("page", "1")
 			.addQueryParameter("limit", SEARCH_LIMIT.toString())
 			.build()
-		val json = request(url.toString()) ?: return null
-		val results = json.optJSONArray("data") ?: return null
-		if (results.length() > SEARCH_LIMIT || json.hasMoreResults()) {
-			throw IncompleteStatusCandidateSetException("MangaBaka search results were truncated")
+		val matchingSeries = LinkedHashMap<String, JSONObject>()
+		val visitedPages = HashSet<String>()
+		for (pageIndex in 0 until MAX_SEARCH_PAGES) {
+			if (!visitedPages.add(url.toString())) {
+				throw IncompleteStatusCandidateSetException("MangaBaka search pagination repeated a page")
+			}
+			val json = request(url.toString()) ?: return null
+			val results = json.optJSONArray("data") ?: return null
+			if (results.length() > SEARCH_LIMIT) {
+				throw IncompleteStatusCandidateSetException("MangaBaka search exceeded the page limit")
+			}
+			for (index in 0 until results.length()) {
+				val series = results.optJSONObject(index) ?: continue
+				val id = series.opt("id")?.toString()?.takeIf(String::isNotBlank) ?: continue
+				if (statusTitleMatches(title, series.titleValues())) {
+					if (id !in matchingSeries) matchingSeries[id] = series
+				}
+			}
+			val nextPage = json.nextPageUrl(url, title) ?: break
+			if (pageIndex == MAX_SEARCH_PAGES - 1) {
+				throw IncompleteStatusCandidateSetException("MangaBaka search results exceeded the candidate limit")
+			}
+			url = nextPage
 		}
-		return results.firstStatus(title)
+		if (matchingSeries.size != 1) return null
+		return findById(matchingSeries.keys.single())
 	}
 
 	private suspend fun findById(id: String, visitedIds: MutableSet<String>): StatusModel? {
@@ -66,20 +87,23 @@ class MangaBakaClient @Inject constructor(
 		return response
 	}
 
-	private suspend fun JSONArray.firstStatus(title: String): StatusModel? {
-		for (index in 0 until length()) {
-			val series = optJSONObject(index) ?: continue
-			if (statusTitleMatches(title, series.titleValues())) {
-				val id = series.opt("id")?.toString()?.takeIf(String::isNotBlank) ?: continue
-				return findById(id)
-			}
+	private fun JSONObject.nextPageUrl(currentUrl: HttpUrl, title: String): HttpUrl? {
+		val pagination = optJSONObject("pagination") ?: return null
+		val next = pagination.opt("next")
+		if (next == null || next == JSONObject.NULL || next.toString().isBlank()) return null
+		val nextUrl = (next as? String)?.toHttpUrlOrNull()
+			?: throw IncompleteStatusCandidateSetException("MangaBaka returned an invalid pagination URL")
+		if (
+			nextUrl.scheme != currentUrl.scheme ||
+			nextUrl.host != currentUrl.host ||
+			nextUrl.encodedPath != currentUrl.encodedPath ||
+			nextUrl.queryParameter("q") != title ||
+			nextUrl.queryParameter("limit") != SEARCH_LIMIT.toString() ||
+			nextUrl.queryParameter("page") != (currentUrl.queryParameter("page")?.toIntOrNull()?.plus(1)?.toString())
+		) {
+			throw IncompleteStatusCandidateSetException("MangaBaka returned unexpected search pagination")
 		}
-		return null
-	}
-
-	private fun JSONObject.hasMoreResults(): Boolean {
-		val next = optJSONObject("pagination")?.opt("next")
-		return next != null && next != JSONObject.NULL && next.toString().isNotBlank()
+		return nextUrl
 	}
 
 	private fun JSONObject.titleValues(): List<String> {
@@ -136,6 +160,7 @@ class MangaBakaClient @Inject constructor(
 		const val TAG = "MangaBakaClient"
 		const val HTTP_OK = 200
 		const val SEARCH_LIMIT = 10
+		const val MAX_SEARCH_PAGES = 5
 		const val MAX_MERGED_RECORD_HOPS = 5
 	}
 }

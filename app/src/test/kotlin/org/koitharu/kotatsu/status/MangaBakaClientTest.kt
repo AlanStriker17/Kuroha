@@ -69,25 +69,81 @@ class MangaBakaClientTest {
 	}
 
 	@Test
-	fun liveNarutoSearchWithNextPageFailsClosed() = runTest {
+	fun followsSearchPaginationToResolveHiatusStatus() = runTest {
+		val requests = mutableListOf<Request>()
+		val client = createClient { request ->
+			requests += request
+			when (request.url.queryParameter("page")) {
+				"1" -> jsonResponse(
+					request,
+					"""{"status":200,"pagination":{"next":"https://api.mangabaka.org/v1/series/search?limit=10&page=2&q=manhwa"},"data":[{"id":1,"titles":[{"title":"Another Series"}]}]}""",
+				)
+
+				"2" -> jsonResponse(
+					request,
+					"""{"status":200,"pagination":{"next":null},"data":[{"id":2,"titles":[{"title":"Test Manhwa"}]}]}""",
+				)
+
+				null -> jsonResponse(
+					request,
+					"""{"status":200,"data":{"id":2,"state":"active","status":"hiatus","titles":[{"title":"Test Manhwa"}]}}""",
+				)
+
+				else -> error("Unexpected request ${request.url}")
+			}
+		}
+
+		val result = client.findByTitle("Test Manhwa")
+
+		assertEquals("2", result?.externalId)
+		assertEquals(MangaState.PAUSED, result?.state)
+		assertEquals(listOf("1", "2", null), requests.map { it.url.queryParameter("page") })
+	}
+
+	@Test
+	fun paginatesLiveNarutoSearchAndResolvesTheExactCandidate() = runTest {
 		val requests = mutableListOf<Request>()
 		val response = JSONObject(fixture("mangabaka-search-naruto.json"))
 		assertTrue(response.getJSONObject("pagination").getString("next").isNotBlank())
 		val client = createClient { request ->
 			requests += request
-			jsonResponse(request, fixture("mangabaka-search-naruto.json"))
+			when {
+				request.url.encodedPath.endsWith("/search") && request.url.queryParameter("page") == "1" ->
+					jsonResponse(request, fixture("mangabaka-search-naruto.json"))
+
+				request.url.encodedPath.endsWith("/search") ->
+					jsonResponse(request, """{"status":200,"pagination":{"next":null},"data":[]}""")
+
+				else -> jsonResponse(request, fixture("mangabaka-series-270.json"))
+			}
+		}
+
+		val result = client.findByTitle("Naruto")
+
+		assertEquals("270", result?.externalId)
+		assertEquals(MangaState.FINISHED, result?.state)
+		assertEquals(listOf("1", "2", null), requests.map { it.url.queryParameter("page") })
+		assertEquals(listOf("Naruto", "Naruto", null), requests.map { it.url.queryParameter("q") })
+		assertEquals(listOf("10", "10", null), requests.map { it.url.queryParameter("limit") })
+	}
+
+	@Test
+	fun paginationBeyondConfiguredCandidateLimitFailsClosed() = runTest {
+		val requests = mutableListOf<Request>()
+		val client = createClient { request ->
+			requests += request
+			val nextPage = request.url.queryParameter("page")!!.toInt() + 1
+			jsonResponse(
+				request,
+				"""{"status":200,"pagination":{"next":"https://api.mangabaka.org/v1/series/search?limit=10&page=$nextPage&q=book"},"data":[]}""",
+			)
 		}
 
 		expectIncompleteCandidateSet {
-			client.findByTitle("Naruto")
+			client.findByTitle("book")
 		}
 
-		assertEquals(1, requests.size)
-		val searchUrl = requests.single().url
-		assertEquals("/v1/series/search", searchUrl.encodedPath)
-		assertEquals("Naruto", searchUrl.queryParameter("q"))
-		assertEquals("1", searchUrl.queryParameter("page"))
-		assertEquals("10", searchUrl.queryParameter("limit"))
+		assertEquals(5, requests.size)
 	}
 
 	@Test
