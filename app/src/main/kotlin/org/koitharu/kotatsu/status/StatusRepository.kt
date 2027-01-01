@@ -17,11 +17,13 @@ class StatusRepository @Inject constructor(
 	suspend fun enrich(
 		manga: Manga,
 		newChapterAppearedSinceLastStatusCheck: Boolean = false,
+		force: Boolean = false,
 	) {
 		val dao = db.getMangaDao()
 		val entity = dao.find(manga.id)?.manga ?: return
 		val now = System.currentTimeMillis()
-		if (!isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck)) return
+		if (entity.statusSource == STATUS_SOURCE_MANUAL) return
+		if (!force && !isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck)) return
 
 		resolveAndPersistConfirmedStatus(
 			resolve = { findStatus(entity.externalId, entity.externalSource, manga) },
