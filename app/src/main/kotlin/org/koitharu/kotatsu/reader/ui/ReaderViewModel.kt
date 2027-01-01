@@ -42,6 +42,7 @@ import org.koitharu.kotatsu.core.model.getPreferredBranch
 import org.koitharu.kotatsu.core.nav.MangaIntent
 import org.koitharu.kotatsu.core.nav.ReaderIntent
 import org.koitharu.kotatsu.core.os.AppShortcutManager
+import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ReaderMode
@@ -102,6 +103,7 @@ class ReaderViewModel @Inject constructor(
     settings: AppSettings,
     private val pageLoader: PageLoader,
     private val chaptersLoader: ChaptersLoader,
+    private val networkState: NetworkState,
     private val appShortcutManager: AppShortcutManager,
     private val detailsLoadUseCase: DetailsLoadUseCase,
     private val historyUpdateUseCase: HistoryUpdateUseCase,
@@ -435,7 +437,7 @@ deleteLocalMangaUseCase = deleteLocalMangaUseCase,
                     loadPrevNextChapter(pages.first().chapterId, isNext = false)
                 }
             }
-            if (pageLoader.isPrefetchApplicable()) {
+            if (pageLoader.isPrefetchApplicable() && !networkState.isMetered()) {
                 pageLoader.prefetch(pages.trySublist(upperPos + 1, upperPos + PREFETCH_LIMIT))
                 pageLoader.prefetch(pages.trySublist(lowerPos - PREFETCH_LIMIT, lowerPos))
             }

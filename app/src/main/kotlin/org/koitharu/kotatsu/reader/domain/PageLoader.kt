@@ -114,6 +114,11 @@ class PageLoader @Inject constructor(
 
 	/** What was started ahead of time, and is no use once it is no longer ahead. */
 	private val prefetching = HashSet<Long>()
+
+	/** Fetches for the page currently on screen: never cancelled by [cancelPrefetches], so a
+	 *  chapter jump never leaves a blank frame while the new page loads. */
+	private val currentPageFetches = HashSet<Long>()
+
 	private val oniSagaSemaphore = Semaphore(ONISAGA_PREFETCH_LIMIT + 1)
 	private val oniSagaPrefetchSemaphore = Semaphore(ONISAGA_PREFETCH_LIMIT)
 	private val convertLock = Mutex()
@@ -251,6 +256,10 @@ class PageLoader @Inject constructor(
 		if (force) {
 			task?.cancel()
 		} else if (task?.isCancelled == false) {
+			// A speculatively prefetched page is now the current page: keep its fetch alive and
+			// stop treating it as lookahead so cancelPrefetches() never aborts it.
+			prefetching.remove(page.id)
+			currentPageFetches += page.id
 			return@synchronized task
 		}
 		loadPageAsyncImpl(page, skipCache = force, isPrefetch = false).also {
@@ -340,6 +349,27 @@ class PageLoader @Inject constructor(
 		}
 	}
 
+	/** Drop every in-flight prefetch and clear the lookahead queue: called on chapter jump and close. */
+	suspend fun cancelPrefetches() {
+		prefetchLock.withLock {
+			synchronized(tasks) {
+				val iterator = prefetching.iterator()
+				while (iterator.hasNext()) {
+					val id = iterator.next()
+					iterator.remove()
+					// The current page's fetch must survive cancellation: only speculative lookahead
+					// (i+1…i+3, next-chapter prewarm) is aborted here, never the visible page.
+					if (id in currentPageFetches) continue
+					val task = tasks[id]
+					if (task != null && !task.isCompleted) {
+						task.cancel()
+						tasks.remove(id)
+					}
+				}
+			}
+		}
+	}
+
 	private fun onIdle() = loaderScope.launch {
 		prefetchLock.withLock {
 			while (prefetchQueue.isNotEmpty()) {
@@ -365,6 +395,10 @@ class PageLoader @Inject constructor(
 			start = if (isPrefetch) CoroutineStart.UNDISPATCHED else CoroutineStart.DEFAULT,
 		) {
 			counter.incrementAndGet()
+			if (!isPrefetch) {
+				// Tag this fetch as the current page so cancelPrefetches() skips it.
+				currentPageFetches += page.id
+			}
 			try {
 				loadPageImpl(
 					page = page,
@@ -373,6 +407,9 @@ class PageLoader @Inject constructor(
 					skipCache = skipCache,
 				)
 			} finally {
+				if (!isPrefetch) {
+					currentPageFetches.remove(page.id)
+				}
 				if (counter.decrementAndGet() == 0) {
 					onIdle()
 				}

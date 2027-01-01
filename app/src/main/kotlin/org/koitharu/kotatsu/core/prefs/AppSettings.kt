@@ -800,7 +800,26 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			return policy.isNetworkAllowed(connectivityManager)
 		}
 
-	val is32BitColorsEnabled: Boolean
+	/** Whether the reader may pre-warm the next chapter in the background, gated by the
+	 *  user's prefetch-next-chapter policy (Off / Wi-Fi only / Always) and the current network. */
+		val nextChapterPrefetchPolicy: NetworkPolicy
+		get() {
+			if (isBackgroundNetworkRestricted()) {
+				return NetworkPolicy.NEVER
+			}
+			return NetworkPolicy.from(
+				prefs.getString(KEY_PREFETCH_NEXT_CHAPTER, null),
+				NetworkPolicy.NON_METERED,
+			)
+		}
+
+		fun isNextChapterPrefetchAllowed(isMetered: Boolean): Boolean = when (nextChapterPrefetchPolicy) {
+			NetworkPolicy.NEVER -> false
+			NetworkPolicy.ALWAYS -> true
+			NetworkPolicy.NON_METERED -> !isMetered
+		}
+
+		val is32BitColorsEnabled: Boolean
 		get() = prefs.getBoolean(KEY_32BIT_COLOR, false)
 
 	val isDiscordRpcEnabled: Boolean
@@ -1294,6 +1313,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_PAGES_NUMBERS = "pages_numbers"
 		const val KEY_SCREENSHOTS_POLICY = "screenshots_policy"
 		const val KEY_PAGES_PRELOAD = "pages_preload"
+		const val KEY_PREFETCH_NEXT_CHAPTER = "prefetch_next_chapter"
 		const val KEY_SUGGESTIONS = "suggestions"
 		const val KEY_SUGGESTIONS_WIFI_ONLY = "suggestions_wifi"
 		const val KEY_SUGGESTIONS_EXCLUDE_NSFW = "suggestions_exclude_nsfw"
