@@ -261,7 +261,7 @@ class StatusRepositoryTest {
 		val repository = StatusRepository(db, client, mangaUpdatesClientThatReturnsNull())
 		repository.enrich(manga, force = true)
 		assertEquals(assertState?.name, mangaDao.lastEntity.state)
-		assertEquals(assertPublication?.name, mangaDao.lastEntity.publicationStatus)
+		assertEquals(assertPublication, mangaDao.lastEntity.publicationStatus)
 		assertEquals(assertExternalSource, mangaDao.lastEntity.externalSource)
 		return mangaDao
 	}

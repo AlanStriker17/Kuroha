@@ -9,7 +9,9 @@ internal const val STATUS_SOURCE_MANGAUPDATES = "mangaupdates"
 private val API_STATUS_SOURCES = setOf(STATUS_SOURCE_MANGABAKA, STATUS_SOURCE_MANGAUPDATES)
 
 internal fun isPublicationTerminal(status: PublicationStatus?): Boolean =
-	status == PublicationStatus.COMPLETED || status == PublicationStatus.CANCELLED
+	status == PublicationStatus.COMPLETED ||
+		status == PublicationStatus.CANCELLED ||
+		status == PublicationStatus.ON_HIATUS
 
 internal fun mergePublicationStatus(
 	existing: PublicationStatus?,

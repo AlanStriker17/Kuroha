@@ -15,7 +15,7 @@ class StatusModelTest {
 		assertEquals(PublicationStatus.ON_HIATUS, PublicationStatus.fromMangaBaka("hiatus"))
 		assertEquals(PublicationStatus.COMPLETED, PublicationStatus.fromMangaBaka("completed"))
 		assertEquals(PublicationStatus.CANCELLED, PublicationStatus.fromMangaBaka("cancelled"))
-		assertEquals(PublicationStatus.ONGOING, PublicationStatus.fromMangaBaka("ongoing"))
+		assertNull(PublicationStatus.fromMangaBaka("ongoing"))
 		assertNull(PublicationStatus.fromMangaBaka("upcoming"))
 		assertNull(PublicationStatus.fromMangaBaka(null))
 		assertEquals(PublicationStatus.ONGOING, PublicationStatus.fromApi("ongoing"))
