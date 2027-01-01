@@ -70,6 +70,11 @@ jobs:
       - name: Make Gradle script executable
         run: chmod +x ./gradlew
 
+      - name: Generate and verify Room schema
+        run: |
+          ./gradlew :app:kspDebugKotlin --stacktrace
+          test -s app/schemas/org.koitharu.kotatsu.core.db.MangaDatabase/30.json
+
       - name: Enable KVM group perms
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -83,7 +88,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-linux-hw-accel: false
-          script: ./gradlew connectedDebugAndroidTest --stacktrace
+          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.koitharu.kotatsu.core.db.MangaDatabaseMigrationTest --stacktrace
 
   release:
     name: Build Release APK

@@ -91,6 +91,7 @@ const val DATABASE_VERSION = 30
 		SyncRowEntity::class, SyncPrefEntity::class, SyncRemoteEntity::class,
 	],
 	version = DATABASE_VERSION,
+	exportSchema = true,
 )
 abstract class MangaDatabase : RoomDatabase() {
 
