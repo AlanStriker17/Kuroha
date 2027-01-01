@@ -62,7 +62,7 @@ class MangaBakaAdapter @Inject constructor(
     }
 
     private fun String.toLinkId(key: String): String? = when (key) {
-        "anilist" -> Regex("anilist\\.co/.*/(?:anime|character)/(\\d+)").find(this)?.groupValues?.get(1)
+        "anilist" -> Regex("anilist\\.co/(?:anime|character)/(\\d+)").find(this)?.groupValues?.get(1)
         "mal" -> Regex("myanimelist\\.net/legend/.*(\\d+)").find(this)?.groupValues?.get(1)
         "mangadex" -> Regex("mangadex\\.org/manga/(\\w+)").find(this)?.groupValues?.get(1)
         "mangaupdates" -> Regex("mangaupdates\\.com/series/(\\d+)").find(this)?.groupValues?.get(1)
