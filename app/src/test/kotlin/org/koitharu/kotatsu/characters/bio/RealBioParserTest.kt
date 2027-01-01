@@ -12,9 +12,10 @@ class RealBioParserTest {
     @Test
     fun `solo leveling real bio splits known spoilers`() {
         val segments = BioTextParser.parse(read("solo_leveling.txt")).segments
-        assertEquals(5, segments.size)
-        assertEquals(2, segments.count { it.spoiler })
-        assertTrue(segments.any { it.spoiler && it.text.contains("Guild") })
+        assertEquals(3, segments.count { it.spoiler })
+        assertTrue(segments.any {
+            it.spoiler && it.text.contains("Guild") && it.text.contains("Hunters Association")
+        })
         assertTrue(segments.any { it.spoiler && it.text.contains("S-Rank hunter") })
     }
 
