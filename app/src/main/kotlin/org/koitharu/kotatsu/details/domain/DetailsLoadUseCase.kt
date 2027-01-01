@@ -119,9 +119,9 @@ class DetailsLoadUseCase @Inject constructor(
                 mangaDataRepository.updateCover(remoteDetails)
                 // On-demand status enrichment for the linked remote title
                 try {
-                    mangaDataRepository.storeManga(remoteDetails.toManga(), replaceExisting = false)
-                    statusRepository.enrich(remoteDetails.toManga(), force = true)
-                    val enriched = mangaDataRepository.withPersistedStatus(remoteDetails.toManga())
+                    mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
+                    statusRepository.enrich(remoteDetails, force = true)
+                    val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
                     if (enriched.state != remoteDetails.state) {
                         emit(
                             MangaDetails(
@@ -180,9 +180,9 @@ class DetailsLoadUseCase @Inject constructor(
         // for any title being viewed (tracked or not). Non-blocking: best-effort, never
         // freezes the details screen; re-emits only if the persisted state changed.
         try {
-            mangaDataRepository.storeManga(remoteDetails.toManga(), replaceExisting = false)
-            statusRepository.enrich(remoteDetails.toManga(), force = true)
-            val enriched = mangaDataRepository.withPersistedStatus(remoteDetails.toManga())
+            mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
+            statusRepository.enrich(remoteDetails, force = true)
+            val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
             if (enriched.state != remoteDetails.state) {
                 emit(
                     MangaDetails(
