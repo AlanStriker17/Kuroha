@@ -5,20 +5,24 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.koitharu.kotatsu.parsers.model.MangaState
 import java.io.IOException
 
 class StatusModelTest {
 
 	@Test
 	fun mapsExternalPublicationStatuses() {
-		assertEquals(MangaState.ONGOING, parseMangaState("releasing"))
-		assertEquals(MangaState.PAUSED, parseMangaState("hiatus"))
-		assertEquals(MangaState.FINISHED, parseMangaState("completed"))
-		assertEquals(MangaState.ABANDONED, parseMangaState("cancelled"))
-		assertEquals(MangaState.UPCOMING, parseMangaState("upcoming"))
-		assertNull(parseMangaState(null))
-		assertNull(parseMangaState("Unknown"))
+		assertEquals(PublicationStatus.ONGOING, PublicationStatus.fromMangaBaka("releasing"))
+		assertEquals(PublicationStatus.ON_HIATUS, PublicationStatus.fromMangaBaka("hiatus"))
+		assertEquals(PublicationStatus.COMPLETED, PublicationStatus.fromMangaBaka("completed"))
+		assertEquals(PublicationStatus.CANCELLED, PublicationStatus.fromMangaBaka("cancelled"))
+		assertEquals(PublicationStatus.ONGOING, PublicationStatus.fromMangaBaka("ongoing"))
+		assertNull(PublicationStatus.fromMangaBaka("upcoming"))
+		assertNull(PublicationStatus.fromMangaBaka(null))
+		assertEquals(PublicationStatus.ONGOING, PublicationStatus.fromApi("ongoing"))
+		assertEquals(PublicationStatus.COMPLETED, PublicationStatus.fromApi("finished"))
+		assertNull(PublicationStatus.fromApi(null))
+		assertNull(PublicationStatus.fromApi("Unknown"))
+		assertNull(PublicationStatus.fromApi("upcoming"))
 	}
 
 	@Test
@@ -99,13 +103,13 @@ class StatusModelTest {
 	fun statusRefreshSkipsManualOverridesAndApiConfirmedTerminalStatuses() {
 		val now = 41L * 24 * 60 * 60 * 1000
 
-		assertFalse(isStatusRefreshDue("ONGOING", STATUS_SOURCE_MANUAL, null, now))
+		assertFalse(isStatusRefreshDue(PublicationStatus.ONGOING, STATUS_SOURCE_MANUAL, null, now))
 		assertFalse(shouldAttemptStatusEnrichment(STATUS_SOURCE_MANUAL, force = true, isRefreshDue = true))
 		assertFalse(shouldAttemptStatusEnrichment(STATUS_SOURCE_MANUAL, force = false, isRefreshDue = true))
 		assertTrue(shouldAttemptStatusEnrichment(null, force = true, isRefreshDue = false))
-		assertFalse(isStatusRefreshDue("FINISHED", STATUS_SOURCE_MANGABAKA, now, now))
-		assertFalse(isStatusRefreshDue("PAUSED", STATUS_SOURCE_MANGAUPDATES, now, now))
-		assertFalse(isStatusRefreshDue("ABANDONED", STATUS_SOURCE_MANGABAKA, now, now))
+		assertFalse(isStatusRefreshDue(PublicationStatus.COMPLETED, STATUS_SOURCE_MANGABAKA, now, now))
+		assertFalse(isStatusRefreshDue(PublicationStatus.ON_HIATUS, STATUS_SOURCE_MANGAUPDATES, now, now))
+		assertFalse(isStatusRefreshDue(PublicationStatus.CANCELLED, STATUS_SOURCE_MANGABAKA, now, now))
 	}
 
 	@Test
@@ -119,10 +123,10 @@ class StatusModelTest {
 	fun terminalStatusRefreshesWhenANewChapterAppears() {
 		val now = 41L * 24 * 60 * 60 * 1000
 
-		assertFalse(isStatusRefreshDue("FINISHED", STATUS_SOURCE_MANGABAKA, now, now))
+		assertFalse(isStatusRefreshDue(PublicationStatus.COMPLETED, STATUS_SOURCE_MANGABAKA, now, now))
 		assertTrue(
 			isStatusRefreshDue(
-				"FINISHED",
+				PublicationStatus.COMPLETED,
 				STATUS_SOURCE_MANGABAKA,
 				now,
 				now,
@@ -131,7 +135,7 @@ class StatusModelTest {
 		)
 		assertTrue(
 			isStatusRefreshDue(
-				"PAUSED",
+				PublicationStatus.ON_HIATUS,
 				STATUS_SOURCE_MANGAUPDATES,
 				now,
 				now,
@@ -140,7 +144,7 @@ class StatusModelTest {
 		)
 		assertFalse(
 			isStatusRefreshDue(
-				"FINISHED",
+				PublicationStatus.COMPLETED,
 				STATUS_SOURCE_MANUAL,
 				now,
 				now,
@@ -153,12 +157,31 @@ class StatusModelTest {
 	fun scraperTerminalStatusCanBeEnrichedAndOtherStatusesUseFortyDayFreshness() {
 		val now = 41L * 24 * 60 * 60 * 1000
 
-		assertTrue(isStatusRefreshDue("ONGOING", null, 0L, now))
-		assertTrue(isStatusRefreshDue("UPCOMING", null, 0L, now))
-		assertTrue(isStatusRefreshDue("RESTRICTED", null, 0L, now))
+		assertTrue(isStatusRefreshDue(PublicationStatus.ONGOING, null, 0L, now))
+		assertTrue(isStatusRefreshDue(PublicationStatus.ONGOING, null, 0L, now))
 		assertTrue(isStatusRefreshDue(null, null, 0L, now))
-		assertTrue(isStatusRefreshDue("FINISHED", null, null, now))
-		assertFalse(isStatusRefreshDue("ONGOING", null, now, now))
-		assertFalse(isStatusRefreshDue("ONGOING", null, now - 1L, now))
+		assertTrue(isStatusRefreshDue(PublicationStatus.COMPLETED, null, null, now))
+		assertFalse(isStatusRefreshDue(PublicationStatus.ONGOING, null, now, now))
+		assertFalse(isStatusRefreshDue(PublicationStatus.ONGOING, null, now - 1L, now))
+	}
+
+	@Test
+	fun completedPublicationStatusWinsConflict() {
+		assertEquals(
+			PublicationStatus.COMPLETED,
+			mergePublicationStatus(PublicationStatus.ONGOING, PublicationStatus.COMPLETED),
+		)
+		assertEquals(
+			PublicationStatus.COMPLETED,
+			mergePublicationStatus(PublicationStatus.COMPLETED, PublicationStatus.ON_HIATUS),
+		)
+		assertEquals(
+			PublicationStatus.ON_HIATUS,
+			mergePublicationStatus(null, PublicationStatus.ON_HIATUS),
+		)
+		assertEquals(
+			PublicationStatus.ONGOING,
+			mergePublicationStatus(PublicationStatus.ONGOING, PublicationStatus.ON_HIATUS),
+		)
 	}
 }

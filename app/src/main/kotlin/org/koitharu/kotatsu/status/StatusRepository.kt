@@ -5,7 +5,6 @@ import java.io.IOException
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
 import org.koitharu.kotatsu.parsers.model.Manga
-import org.koitharu.kotatsu.parsers.model.MangaState
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,17 +38,19 @@ class StatusRepository @Inject constructor(
 		resolveAndPersistConfirmedStatus(
 			resolve = { findStatus(entity.externalId, entity.externalSource, manga) },
 			persist = { result ->
-				val currentState = MangaState.entries.firstOrNull { it.name == entity.state }
-				val blocked = currentState?.isActiveReading() == true && entity.statusSource != STATUS_SOURCE_MANUAL
-				if (blocked) {
-					Log.d(TAG, "enrich(${manga.id}): skipped state write, current=${entity.state} is an active reading state, source=${entity.statusSource}, would set=${result.state}")
-					dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
-					dao.updateStatusCheck(manga.id, now)
-				} else {
-					Log.d(TAG, "enrich(${manga.id}): persisting state=${result.state}, source=${result.externalSource}, id=${result.externalId}")
-					dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
-					dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
-				}
+				val publicationStatus = mergePublicationStatus(
+					existing = entity.publicationStatus,
+					incoming = result.publicationStatus,
+				) ?: return@resolveAndPersistConfirmedStatus
+				Log.d(TAG, "enrich(${manga.id}): persisting publication_status=$publicationStatus, source=${result.externalSource}, id=${result.externalId}")
+				dao.updatePublicationStatus(
+					id = manga.id,
+					publicationStatus = publicationStatus.name,
+					lastStatusCheck = now,
+					statusSource = result.externalSource,
+					externalId = result.externalId,
+					externalSource = result.externalSource,
+				)
 			},
 			onNoMatch = {
 				Log.d(TAG, "enrich(${manga.id}): no match, refreshing timestamp only")
@@ -77,7 +78,7 @@ class StatusRepository @Inject constructor(
 	): Boolean {
 		if (manga.statusSource == STATUS_SOURCE_MANUAL) return false
 		return isStatusRefreshDue(
-			manga.state,
+			manga.publicationStatus,
 			manga.statusSource,
 			manga.lastStatusCheck,
 			now,
@@ -99,7 +100,7 @@ class StatusRepository @Inject constructor(
 				Log.d(TAG, "enrich(${manga.id}): MangaBaka tracker fetch failed: ${error.message}")
 				null
 			}
-			return result?.takeIf { it.isKnownPublicationStatus() }
+			return result
 		}
 		return resolveLinkedStatusOrSearch(
 			fetchLinked = {
@@ -112,12 +113,6 @@ class StatusRepository @Inject constructor(
 			searchByTitle = { searchStatusByTitle(manga) },
 		)
 	}
-
-	private fun StatusModel.isKnownPublicationStatus(): Boolean =
-		state == MangaState.ONGOING ||
-			state == MangaState.FINISHED ||
-			state == MangaState.PAUSED ||
-			state == MangaState.ABANDONED
 
 	private suspend fun searchStatusByTitle(manga: Manga): StatusModel? {
 		val evidence = mangaBakaEvidence(manga)

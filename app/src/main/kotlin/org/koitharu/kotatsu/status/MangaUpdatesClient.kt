@@ -69,8 +69,12 @@ class MangaUpdatesClient @Inject constructor(
 		val status = statusValue(opt("status"))
 			?: statusValue(opt("state"))
 			?: return null
-		val state = parseMangaState(status) ?: return null
-		return StatusModel(id, STATUS_SOURCE_MANGAUPDATES, state)
+		val publicationStatus = PublicationStatus.fromApi(status) ?: return null
+		return StatusModel(
+			externalId = id,
+			externalSource = STATUS_SOURCE_MANGAUPDATES,
+			publicationStatus = publicationStatus,
+		)
 	}
 
 	private fun statusValue(value: Any?): String? = when (value) {

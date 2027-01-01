@@ -103,86 +103,137 @@ class StatusRepositoryTest {
 		)
 	}
 
-	// Smoke case only: PAUSED + hiatus maps to PAUSED, so this does not prove
-	// the guard. The discriminating guard proof is the ONGOING case below.
 	@Test
-	fun keepsPausedStateWhenMangaBakaReportsHiatus() = runTest {
+	fun keepsReadingStateWhenMangaBakaReportsHiatus() = runTest {
 		runEnrichCase(
 			initialState = MangaState.PAUSED,
 			initialStatusSource = STATUS_SOURCE_MANGABAKA,
 			client = hiatusClient(),
 			assertState = MangaState.PAUSED,
-			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+			assertPublication = PublicationStatus.ON_HIATUS,
 		)
 	}
 
 	@Test
-	fun keepsPausedStateWhenMangaBakaReportsOngoing() = runTest {
+	fun keepsReadingStateWhenMangaBakaReportsOngoing() = runTest {
 		runEnrichCase(
 			initialState = MangaState.PAUSED,
 			initialStatusSource = STATUS_SOURCE_MANGABAKA,
 			client = ongoingClient(),
 			assertState = MangaState.PAUSED,
-			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+			assertPublication = PublicationStatus.ONGOING,
 		)
 	}
 
 	@Test
-	fun keepsPausedStateWhenMangaBakaReportsOngoingWithoutStateWrite() = runTest {
-		// Regression proof: an ONGOING tracker result must not overwrite a
-		// PAUSED row. Without the guard this would persist ONGOING.
+	fun enrichesPublicationWithoutTouchingReadingState() = runTest {
+		runEnrichCase(
+			initialState = MangaState.UPCOMING,
+			initialStatusSource = STATUS_SOURCE_MANGABAKA,
+			client = hiatusClient(),
+			assertState = MangaState.UPCOMING,
+			assertPublication = PublicationStatus.ON_HIATUS,
+		)
+	}
+
+	@Test
+	fun unsetReadingStateStaysUnsetWhenHiatusIsEnriched() = runTest {
+		val dao = runEnrichCase(
+			initialState = null,
+			initialStatusSource = STATUS_SOURCE_MANGABAKA,
+			client = hiatusClient(),
+			assertState = null,
+			assertPublication = PublicationStatus.ON_HIATUS,
+		)
+		assertNull(dao.lastEntity.state)
+	}
+
+	@Test
+	fun unknownMangaBakaStatusLeavesPublicationAndReadingStateUnchanged() = runTest {
 		val dao = runEnrichCase(
 			initialState = MangaState.PAUSED,
 			initialStatusSource = STATUS_SOURCE_MANGABAKA,
-			client = ongoingClient(),
+			client = createClient { request ->
+				when (request.url.encodedPath) {
+					"/v1/series/588840" -> jsonResponse(
+						request,
+						"""{"status":200,"data":{"id":"588840","state":"active","status":"future-status"}}""",
+					)
+					else -> error("unexpected MangaBaka request: ${request.url.encodedPath}")
+				}
+			},
+			initialPublication = PublicationStatus.COMPLETED,
 			assertState = MangaState.PAUSED,
-			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+			assertPublication = PublicationStatus.COMPLETED,
 		)
-		assertEquals("588840", dao.lastEntity.externalId)
+		assertEquals(PublicationStatus.COMPLETED, PublicationStatus.valueOf(dao.lastEntity.publicationStatus!!))
 	}
 
 	@Test
-	fun enrichesUntouchedStateFromMangaBaka() = runTest {
-		runEnrichCase(
-			initialState = MangaState.UPCOMING,
-			initialStatusSource = STATUS_SOURCE_MANGABAKA,
-			client = hiatusClient(),
-			assertState = MangaState.PAUSED,
-			assertExternalSource = STATUS_SOURCE_MANGABAKA,
+	fun ioExceptionOnTrackerFetchLeavesPublicationAndReadingStateUnchanged() = runTest {
+		val manga = sourceManga(MangaState.PAUSED)
+		val stored = MangaEntity(
+			id = manga.id,
+			title = manga.title,
+			altTitles = null,
+			url = manga.url,
+			publicUrl = manga.publicUrl,
+			rating = manga.rating,
+			isNsfw = false,
+			contentRating = null,
+			coverUrl = "",
+			largeCoverUrl = null,
+			state = MangaState.PAUSED.name,
+			authors = null,
+			source = manga.source.name,
+			lastStatusCheck = null,
+			statusSource = STATUS_SOURCE_MANGABAKA,
+			externalId = "588840",
+			externalSource = STATUS_SOURCE_MANGABAKA,
+			publicationStatus = PublicationStatus.ON_HIATUS.name,
 		)
+		val mangaDao = FakeMangaDao(stored)
+		val scrobblingDao = FakeScrobblingDao(
+			listOf(ScrobblingEntity(ScrobblerService.MANGABAKA.id, 1, manga.id, 588840L, null, 0, null, 0f)),
+		)
+		val db = FakeMangaDatabase(mangaDao, scrobblingDao)
+		val client = createClient { request ->
+			if (request.url.encodedPath == "/v1/series/588840") {
+				throw IOException("tracker fetch failed")
+			}
+			error("unexpected MangaBaka request: ${request.url.encodedPath}")
+		}
+		val repository = StatusRepository(db, client, mangaUpdatesClientThatReturnsNull())
+
+		repository.enrich(manga, force = true)
+
+		assertEquals(MangaState.PAUSED.name, mangaDao.lastEntity.state)
+		assertEquals(PublicationStatus.ON_HIATUS.name, mangaDao.lastEntity.publicationStatus)
+		assertEquals("588840", mangaDao.lastEntity.externalId)
+		assertEquals(STATUS_SOURCE_MANGABAKA, mangaDao.lastEntity.externalSource)
 	}
 
 	@Test
-	fun enrichesUntouchedUpcomingStateFromMangaBaka() = runTest {
-		// Benefit case: UPCOMING is not an active reading state, so the guard
-		// must not block hiatus -> PAUSED.
-		runEnrichCase(
-			initialState = MangaState.UPCOMING,
-			initialStatusSource = STATUS_SOURCE_MANGABAKA,
-			client = hiatusClient(),
-			assertState = MangaState.PAUSED,
-			assertExternalSource = STATUS_SOURCE_MANGABAKA,
-		)
-	}
-
-	@Test
-	fun manualSourceStillBlocksStateEnrichment() = runTest {
+	fun manualSourceSkipsEnrichment() = runTest {
 		val dao = runEnrichCase(
 			initialState = MangaState.PAUSED,
 			initialStatusSource = STATUS_SOURCE_MANUAL,
 			client = hiatusClient(),
 			assertState = MangaState.PAUSED,
+			assertPublication = null,
 			assertExternalSource = STATUS_SOURCE_MANUAL,
 		)
 		assertNull(dao.lastEntity.lastStatusCheck)
 	}
 
 	private suspend fun runEnrichCase(
-		initialState: MangaState,
+		initialState: MangaState?,
 		initialStatusSource: String?,
 		client: MangaBakaClient,
-		assertState: MangaState,
-		assertExternalSource: String?,
+		assertState: MangaState?,
+		assertPublication: PublicationStatus?,
+		assertExternalSource: String? = initialStatusSource,
+		initialPublication: PublicationStatus? = null,
 	): FakeMangaDao {
 		val manga = sourceManga(initialState)
 		val stored = MangaEntity(
@@ -196,19 +247,21 @@ class StatusRepositoryTest {
 			contentRating = null,
 			coverUrl = "",
 			largeCoverUrl = null,
-			state = initialState.name,
+			state = initialState?.name,
 			authors = null,
 			source = manga.source.name,
 			lastStatusCheck = null,
 			statusSource = initialStatusSource,
 			externalId = "588840",
 			externalSource = initialStatusSource,
+			publicationStatus = initialPublication?.name,
 		)
 		val mangaDao = FakeMangaDao(stored)
 		val db = FakeMangaDatabase(mangaDao, FakeScrobblingDao(emptyList()))
 		val repository = StatusRepository(db, client, mangaUpdatesClientThatReturnsNull())
 		repository.enrich(manga, force = true)
-		assertEquals(assertState.name, mangaDao.lastEntity.state)
+		assertEquals(assertState?.name, mangaDao.lastEntity.state)
+		assertEquals(assertPublication?.name, mangaDao.lastEntity.publicationStatus)
 		assertEquals(assertExternalSource, mangaDao.lastEntity.externalSource)
 		return mangaDao
 	}
@@ -262,16 +315,18 @@ class StatusRepositoryTest {
 		repository.enrich(manga, force = true)
 
 		if (expected == TrackerOutcome.PERSISTED) {
-			assertEquals(MangaState.PAUSED, MangaState.valueOf(mangaDao.lastEntity.state!!))
+			assertEquals(PublicationStatus.ON_HIATUS.name, mangaDao.lastEntity.publicationStatus)
 			assertEquals(STATUS_SOURCE_MANGABAKA, mangaDao.lastEntity.statusSource)
 			assertEquals("588840", mangaDao.lastEntity.externalId)
 			assertEquals(STATUS_SOURCE_MANGABAKA, mangaDao.lastEntity.externalSource)
+			assertEquals(MangaState.ABANDONED.name, mangaDao.lastEntity.state)
 
 			val displayModel = manga.withPersistedStatus(mangaDao.lastEntity.state, mangaDao.lastEntity.statusSource)
-			assertEquals(MangaState.PAUSED, displayModel.state)
-			assertNotEquals(MangaState.ABANDONED, displayModel.state)
+			assertEquals(MangaState.ABANDONED, displayModel.state)
+			assertNotEquals(MangaState.PAUSED, displayModel.state)
 		} else {
-			assertEquals(MangaState.ABANDONED, MangaState.valueOf(mangaDao.lastEntity.state!!))
+			assertEquals(MangaState.ABANDONED.name, mangaDao.lastEntity.state)
+			assertNull(mangaDao.lastEntity.publicationStatus)
 			assertNull(mangaDao.lastEntity.statusSource)
 			assertEquals(externalId, mangaDao.lastEntity.externalId)
 			assertEquals(externalSource, mangaDao.lastEntity.externalSource)
@@ -314,7 +369,7 @@ class StatusRepositoryTest {
 		return MangaUpdatesClient(httpClient, StatusRequestQueue())
 	}
 
-	private fun sourceManga(state: MangaState) = Manga(
+	private fun sourceManga(state: MangaState?) = Manga(
 		id = 1L,
 		title = "Got Dropped into a Ghost Story, Still Gotta Work",
 		altTitles = emptySet(),
@@ -352,9 +407,22 @@ private class FakeMangaDao(private val initial: MangaEntity) : MangaDao() {
 
 	override suspend fun contains(id: Long): Boolean = id == lastEntity.id
 
-	override suspend fun updateStatus(id: Long, state: String?, lastStatusCheck: Long?, statusSource: String?): Int {
+	override suspend fun updatePublicationStatus(
+		id: Long,
+		publicationStatus: String?,
+		lastStatusCheck: Long?,
+		statusSource: String?,
+		externalId: String?,
+		externalSource: String?,
+	): Int {
 		if (id == lastEntity.id) {
-			lastEntity = lastEntity.copy(state = state, lastStatusCheck = lastStatusCheck, statusSource = statusSource)
+			lastEntity = lastEntity.copy(
+				publicationStatus = publicationStatus?.let { PublicationStatus.valueOf(it) },
+				lastStatusCheck = lastStatusCheck,
+				statusSource = statusSource,
+				externalId = externalId,
+				externalSource = externalSource,
+			)
 			return 1
 		}
 		return 0
@@ -389,7 +457,7 @@ private class FakeMangaDao(private val initial: MangaEntity) : MangaDao() {
 	protected override suspend fun updateEntity(manga: MangaEntity): Int = error("not used")
 	override suspend fun updateCover(id: Long, coverUrl: String, largeCoverUrl: String?) = error("not used")
 	override suspend fun insertTagRelation(tag: MangaTagsEntity): Long = error("not used")
-	override suspend fun clearTagRelation(mangaId: Long) = error("not used")
+	override suspend fun clearTagRelation(mangaId: Long): Long = error("not used")
 	override suspend fun delete(subjects: Collection<MangaEntity>) = error("not used")
 	override suspend fun cleanup(idsToKeep: Set<Long>) = error("not used")
 	override suspend fun findExternalSourcesInLibrary(): List<String> = error("not used")

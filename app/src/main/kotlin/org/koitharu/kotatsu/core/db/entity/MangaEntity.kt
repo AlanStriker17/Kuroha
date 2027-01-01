@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import org.koitharu.kotatsu.core.db.TABLE_MANGA
+import org.koitharu.kotatsu.status.PublicationStatus
 
 @Entity(tableName = TABLE_MANGA)
 data class MangaEntity(
@@ -25,4 +26,5 @@ data class MangaEntity(
 	@ColumnInfo(name = "status_source") val statusSource: String? = null,
 	@ColumnInfo(name = "external_id") val externalId: String? = null,
 	@ColumnInfo(name = "external_source") val externalSource: String? = null,
+	@ColumnInfo(name = "publication_status") val publicationStatus: PublicationStatus? = null,
 )

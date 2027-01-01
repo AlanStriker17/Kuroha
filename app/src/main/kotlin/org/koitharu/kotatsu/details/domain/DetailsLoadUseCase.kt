@@ -48,7 +48,12 @@ class DetailsLoadUseCase @Inject constructor(
     private val parsersUpdater: ParsersUpdater,
 ) {
 
-    operator fun invoke(intent: MangaIntent, force: Boolean): Flow<MangaDetails> = flow {
+    private suspend fun FlowCollector<MangaDetails>.emitDetails(details: MangaDetails) {
+		val publicationStatus = mangaDataRepository.getPublicationStatus(details.id)
+		emit(if (publicationStatus == details.publicationStatus) details else details.copy(publicationStatus = publicationStatus))
+	}
+
+	operator fun invoke(intent: MangaIntent, force: Boolean): Flow<MangaDetails> = flow {
         // A manga being opened, to look at or to read, is one of the moments newer parsers are looked for
         parsersUpdater.onMangaOpened()
         val resolvedManga = requireNotNull(mangaDataRepository.resolveIntent(intent, withChapters = true)) {
@@ -56,7 +61,7 @@ class DetailsLoadUseCase @Inject constructor(
         }
         val manga = mangaDataRepository.withPersistedStatus(resolvedManga)
         val override = mangaDataRepository.getOverride(manga.id)
-        emit(
+        emitDetails(
             MangaDetails(
                 manga = manga,
                 localManga = null,
@@ -80,7 +85,7 @@ class DetailsLoadUseCase @Inject constructor(
     private suspend fun FlowCollector<MangaDetails>.loadLocal(manga: Manga, override: MangaOverride?, force: Boolean) {
         val skipNetworkLoad = !force && networkState.isOfflineOrRestricted()
         val localDetails = mangaDataRepository.withPersistedStatus(localMangaRepository.getDetails(manga))
-        emit(
+        emitDetails(
             MangaDetails(
                 manga = localDetails,
                 localManga = null,
@@ -95,7 +100,7 @@ class DetailsLoadUseCase @Inject constructor(
         val remoteManga = localMangaRepository.getRemoteManga(manga)
             ?.let { mangaDataRepository.withPersistedStatus(it) }
         if (remoteManga == null) {
-            emit(
+            emitDetails(
                 MangaDetails(
                     manga = localDetails,
                     localManga = null,
@@ -106,14 +111,17 @@ class DetailsLoadUseCase @Inject constructor(
             )
         } else {
             val remoteDetails = getDetails(remoteManga, force).getOrNull()
+            val publicationStatus = remoteDetails?.let { mangaDataRepository.getPublicationStatus(it.id) }
+                ?: mangaDataRepository.getPublicationStatus(remoteManga.id)
             val mangaDetails = MangaDetails(
                 manga = remoteDetails ?: remoteManga,
                 localManga = LocalManga(localDetails),
                 override = override,
                 description = (remoteDetails ?: localDetails).description?.parseAsHtml(withImages = true),
                 isLoaded = true,
+                publicationStatus = publicationStatus,
             )
-            emit(mangaDetails)
+            emitDetails(mangaDetails)
             if (remoteDetails != null) {
                 mangaDataRepository.updateChapters(mangaDetails.toManga())
                 mangaDataRepository.updateCover(remoteDetails)
@@ -122,14 +130,12 @@ class DetailsLoadUseCase @Inject constructor(
                     mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
                     statusRepository.enrich(remoteDetails, force = true)
                     val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
-                    if (enriched.state != remoteDetails.state) {
-                        emit(
-                            MangaDetails(
+                    val enrichedPublicationStatus = mangaDataRepository.getPublicationStatus(remoteDetails.id)
+                    if (enrichedPublicationStatus != publicationStatus || enriched.state != remoteDetails.state) {
+                        emitDetails(
+                            mangaDetails.copy(
                                 manga = enriched,
-                                localManga = LocalManga(localDetails),
-                                override = override,
-                                description = (remoteDetails.description ?: localDetails.description)?.parseAsHtml(withImages = true),
-                                isLoaded = true,
+                                publicationStatus = enrichedPublicationStatus,
                             ),
                         )
                     }
@@ -154,7 +160,7 @@ class DetailsLoadUseCase @Inject constructor(
         }
         val localManga = localMangaRepository.findSavedManga(manga, withDetails = true)
         if (localManga != null) {
-            emit(
+            emitDetails(
                 MangaDetails(
                     manga = manga,
                     localManga = localManga,
@@ -165,6 +171,7 @@ class DetailsLoadUseCase @Inject constructor(
             )
         }
         val remoteDetails = remoteDeferred.await().getOrThrow()
+        val publicationStatus = mangaDataRepository.getPublicationStatus(remoteDetails.id)
         val mangaDetails = MangaDetails(
             manga = remoteDetails,
             localManga = localManga,
@@ -172,28 +179,24 @@ class DetailsLoadUseCase @Inject constructor(
             description = (remoteDetails.description
                 ?: localManga?.manga?.description)?.parseAsHtml(withImages = true),
             isLoaded = true,
+            publicationStatus = publicationStatus,
         )
-        emit(mangaDetails)
+        emitDetails(mangaDetails)
         mangaDataRepository.updateChapters(mangaDetails.toManga())
         mangaDataRepository.updateCover(remoteDetails)
 		// On-demand status enrichment: pull publication status from MangaBaka/MangaUpdates
 		// for any title being viewed (tracked or not). Non-blocking: best-effort, never
-		// freezes the details screen; re-emits only if the persisted state changed.
-		android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id} source=${remoteDetails.source}")
+		// freezes the details screen; re-emits only when the persisted publication status changes.
 		try {
 			mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
 			statusRepository.enrich(remoteDetails, force = true)
 			val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
-			android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id}: before=${remoteDetails.state} after=${enriched.state} source=${enriched.source}")
-			if (enriched.state != remoteDetails.state) {
-                emit(
-                    MangaDetails(
+			val enrichedPublicationStatus = mangaDataRepository.getPublicationStatus(remoteDetails.id)
+			if (enrichedPublicationStatus != publicationStatus || enriched.state != remoteDetails.state) {
+                emitDetails(
+                    mangaDetails.copy(
                         manga = enriched,
-                        localManga = localManga,
-                        override = override,
-                        description = (remoteDetails.description
-                            ?: localManga?.manga?.description)?.parseAsHtml(withImages = true),
-                        isLoaded = true,
+                        publicationStatus = enrichedPublicationStatus,
                     ),
                 )
             }

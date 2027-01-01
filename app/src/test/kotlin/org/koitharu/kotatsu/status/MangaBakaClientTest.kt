@@ -16,7 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.koitharu.kotatsu.core.model.UnknownMangaSource
-import org.koitharu.kotatsu.core.parser.withPersistedStatus
 import org.koitharu.kotatsu.details.data.MangaDetails
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaState
@@ -35,8 +34,8 @@ class MangaBakaClientTest {
 		val result = client.findById("270")
 
 		assertEquals("270", result?.externalId)
-		assertEquals(MangaState.FINISHED, result?.state)
-		assertNotEquals(MangaState.ONGOING, result?.state)
+		assertEquals(PublicationStatus.COMPLETED, result?.publicationStatus)
+		assertNotEquals(PublicationStatus.ONGOING, result?.publicationStatus)
 		assertEquals(detail.titleValues(), result?.titles)
 		assertEquals(detail.linkUrls("links_v2", "url"), result?.links)
 	}
@@ -48,7 +47,7 @@ class MangaBakaClientTest {
 			jsonResponse(request, fixture("mangabaka-series-1692-releasing.json"))
 		}
 
-		assertEquals(MangaState.ONGOING, client.findById("1692")?.state)
+		assertEquals(PublicationStatus.ONGOING, client.findById("1692")?.publicationStatus)
 	}
 
 	@Test
@@ -66,7 +65,7 @@ class MangaBakaClientTest {
 		val result = client.findByTitle("베르세르크")
 
 		assertEquals("1692", result?.externalId)
-		assertEquals(MangaState.ONGOING, result?.state)
+		assertEquals(PublicationStatus.ONGOING, result?.publicationStatus)
 		val searchUrl = requests.first().url
 		assertEquals("/v1/series/search", searchUrl.encodedPath)
 		assertEquals("베르세르크", searchUrl.queryParameter("q"))
@@ -103,7 +102,7 @@ class MangaBakaClientTest {
 		val result = client.findByTitle("Test Manhwa")
 
 		assertEquals("2", result?.externalId)
-		assertEquals(MangaState.PAUSED, result?.state)
+		assertEquals(PublicationStatus.ON_HIATUS, result?.publicationStatus)
 		assertEquals(listOf("1", "2", null), requests.map { it.url.queryParameter("page") })
 	}
 
@@ -121,18 +120,23 @@ class MangaBakaClientTest {
 			persist = { persistedStatus = it },
 		)
 		val displayModel = MangaDetails(
-			sourceManga.withPersistedStatus(persistedStatus?.state?.name, persistedStatus?.externalSource),
-		).toManga()
+			manga = sourceManga,
+			localManga = null,
+			override = null,
+			description = null,
+			isLoaded = false,
+			publicationStatus = persistedStatus?.publicationStatus,
+		)
 
-		assertEquals(MangaState.PAUSED, persistedStatus?.state)
+		assertEquals(PublicationStatus.ON_HIATUS, persistedStatus?.publicationStatus)
 		assertEquals("active", detail.getString("state"))
 		assertEquals("hiatus", detail.getString("status"))
-		assertEquals(MangaState.PAUSED, displayModel.state)
-		assertNotEquals(MangaState.ONGOING, displayModel.state)
+		assertEquals(MangaState.ONGOING, displayModel.toManga().state)
+		assertEquals(PublicationStatus.ON_HIATUS, displayModel.publicationStatus)
 	}
 
 	@Test
-	fun nullOrUnknownPublicationStatusDoesNotReplaceTheSourceStatus() = runTest {
+	fun nullOrUnknownPublicationStatusDoesNotProduceAModel() = runTest {
 		for (statusValue in listOf("null", "\"future-status\"")) {
 			val client = createClient { request ->
 				jsonResponse(
@@ -140,36 +144,30 @@ class MangaBakaClientTest {
 					"""{"status":200,"data":{"id":"588840","state":"active","status":$statusValue}}""",
 				)
 			}
-			var persistedState = MangaState.ONGOING
 
-			resolveAndPersistConfirmedStatus(
-				resolve = { client.findById("588840") },
-				persist = { persistedState = it.state },
-			)
-
-			assertEquals(MangaState.ONGOING, persistedState)
+			assertNull(client.findById("588840"))
 		}
 	}
 
 	@Test
-	fun noMatchingRecordDoesNotReplaceTheSourceStatus() = runTest {
+	fun noMatchingRecordDoesNotProduceAModel() = runTest {
 		val client = createClient { request ->
 			jsonResponse(request, """{"status":200,"pagination":{"next":null},"data":[]}""")
 		}
-		var persistedState = MangaState.ONGOING
+		var persistedPublication: PublicationStatus? = null
 		var persistedSource: String? = "source"
 		var checkTimestampWrites = 0
 
 		resolveAndPersistConfirmedStatus(
 			resolve = { client.findByTitle("No match") },
 			persist = {
-				persistedState = it.state
+				persistedPublication = it.publicationStatus
 				persistedSource = it.externalSource
 			},
 			onNoMatch = { checkTimestampWrites++ },
 		)
 
-		assertEquals(MangaState.ONGOING, persistedState)
+		assertNull(persistedPublication)
 		assertEquals("source", persistedSource)
 		assertEquals(1, checkTimestampWrites)
 	}
@@ -242,7 +240,7 @@ class MangaBakaClientTest {
 		val result = client.findByTitle("Naruto")
 
 		assertEquals("270", result?.externalId)
-		assertEquals(MangaState.FINISHED, result?.state)
+		assertEquals(PublicationStatus.COMPLETED, result?.publicationStatus)
 		assertEquals(listOf("1", "2", null), requests.map { it.url.queryParameter("page") })
 		assertEquals(listOf("Naruto", "Naruto", null), requests.map { it.url.queryParameter("q") })
 		assertEquals(listOf("10", "10", null), requests.map { it.url.queryParameter("limit") })
@@ -295,8 +293,8 @@ class MangaBakaClientTest {
 		)
 
 		assertEquals("588840", result?.externalId)
-		assertEquals(MangaState.PAUSED, result?.state)
-		assertNotEquals(MangaState.ONGOING, result?.state)
+		assertEquals(PublicationStatus.ON_HIATUS, result?.publicationStatus)
+		assertNotEquals(PublicationStatus.ONGOING, result?.publicationStatus)
 		assertEquals(listOf("/v1/series/search", "/v1/series/588840"), requests.map { it.url.encodedPath })
 	}
 
@@ -341,7 +339,7 @@ class MangaBakaClientTest {
 		)
 
 		assertEquals("1", result?.externalId)
-		assertEquals(MangaState.PAUSED, result?.state)
+		assertEquals(PublicationStatus.ON_HIATUS, result?.publicationStatus)
 	}
 
 	@Test
@@ -381,7 +379,7 @@ class MangaBakaClientTest {
 		val result = client.findById("909")
 
 		assertEquals("270", result?.externalId)
-		assertEquals(MangaState.FINISHED, result?.state)
+		assertEquals(PublicationStatus.COMPLETED, result?.publicationStatus)
 		assertEquals(listOf("/v1/series/909", "/v1/series/270"), requests.map { it.url.encodedPath })
 	}
 

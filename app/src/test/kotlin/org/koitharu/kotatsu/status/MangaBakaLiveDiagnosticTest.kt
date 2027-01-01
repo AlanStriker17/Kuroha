@@ -210,7 +210,7 @@ class MangaBakaLiveDiagnosticTest {
 		}
 
 		if (resolved != null) {
-			result.put("finalStatus", resolved.state.name)
+			result.put("finalStatus", resolved.publicationStatus.name)
 				.put("resolvedId", resolved.externalId)
 				.put("resolvedSource", resolved.externalSource)
 				.put("outcome", "ENRICHED")
@@ -221,7 +221,7 @@ class MangaBakaLiveDiagnosticTest {
 					val hits = steps.getJSONObject(stepIndex).getJSONArray("hits")
 					(0 until hits.length()).any { hitIndex ->
 						val hit = hits.getJSONObject(hitIndex)
-						hit.optBoolean("pass") && parseMangaState(hit.getStringOrNull("publicationStatus")) == null
+						hit.optBoolean("pass") && PublicationStatus.fromApi(hit.getStringOrNull("publicationStatus")) == null
 					}
 				}
 			}

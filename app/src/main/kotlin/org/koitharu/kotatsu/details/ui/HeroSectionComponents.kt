@@ -59,6 +59,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.model.titleResId
+import org.koitharu.kotatsu.status.PublicationStatus
 import org.koitharu.kotatsu.core.parser.favicon.faviconUri
 import org.koitharu.kotatsu.core.util.ext.isRemoteCoverUrl
 import org.koitharu.kotatsu.core.util.ext.mangaCoverDiskCacheKey
@@ -126,6 +127,7 @@ internal fun HeroSection(
 				centered = true,
 				showContentRating = true,
 				manga = manga,
+				publicationStatus = details?.publicationStatus,
 				sourceTitle = sourceTitle,
 				accent = accent,
 				imageLoader = imageLoader,
@@ -163,6 +165,7 @@ internal fun HeroSection(
 						centered = false,
 						showContentRating = false,
 						manga = manga,
+						publicationStatus = details?.publicationStatus,
 						sourceTitle = sourceTitle,
 						accent = accent,
 						imageLoader = imageLoader,
@@ -347,6 +350,7 @@ internal fun StatPills(
 	centered: Boolean,
 	showContentRating: Boolean,
 	manga: Manga,
+	publicationStatus: PublicationStatus?,
 	sourceTitle: String?,
 	accent: Color,
 	imageLoader: ImageLoader,
@@ -382,6 +386,9 @@ internal fun StatPills(
 				}
 				manga.state?.let { state ->
 					Pill(text = stringResource(state.titleResId), accent = accent)
+				}
+				publicationStatus?.let { status ->
+					Pill(text = stringResource(status.titleResId), accent = accent)
 				}
 				if (!manga.isLocal) {
 					val srcText = sourceTitle?.takeUnless { it.isBlank() } ?: manga.source.getTitle(ctx)

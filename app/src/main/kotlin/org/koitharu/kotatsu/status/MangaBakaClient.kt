@@ -101,7 +101,7 @@ class MangaBakaClient @Inject constructor(
 			return findById(nextId, visitedIds)
 		}
 		val parsed = series.toStatusModel(id)
-		Log.d(TAG, "findById('$id'): state=${parsed?.state} (from status field)")
+		Log.d(TAG, "findById('$id'): publicationStatus=${parsed?.publicationStatus} (from status field)")
 		return parsed
 	}
 
@@ -224,11 +224,11 @@ class MangaBakaClient @Inject constructor(
 
 	private fun JSONObject.toStatusModel(idFallback: String?): StatusModel? {
 		val id = opt("id")?.toString()?.takeIf(String::isNotBlank) ?: idFallback ?: return null
-		val state = parseMangaState(getStringOrNull("status")) ?: return null
+		val publicationStatus = PublicationStatus.fromMangaBaka(getStringOrNull("status")) ?: return null
 		return StatusModel(
 			externalId = id,
 			externalSource = STATUS_SOURCE_MANGABAKA,
-			state = state,
+			publicationStatus = publicationStatus,
 			titles = titleValues(),
 			links = linkUrls(),
 		)

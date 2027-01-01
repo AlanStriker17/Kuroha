@@ -100,25 +100,28 @@ abstract class MangaDao {
 	)
 	abstract suspend fun updateCover(id: Long, coverUrl: String, largeCoverUrl: String?)
 
-	@Query(
-		"""
-		UPDATE manga
-		SET state = :state, last_status_check = :lastStatusCheck, status_source = :statusSource
-		WHERE manga_id = :id AND status_source IS NOT 'manual'
-		""",
+@Query(
+	"""
+	UPDATE manga
+	SET publication_status = :publicationStatus, last_status_check = :lastStatusCheck,
+		status_source = :statusSource, external_id = :externalId, external_source = :externalSource
+	WHERE manga_id = :id AND status_source IS NOT 'manual'
+	""",
 	)
-	abstract suspend fun updateStatus(
-		id: Long,
-		state: String?,
-		lastStatusCheck: Long?,
-		statusSource: String?,
-	): Int
+abstract suspend fun updatePublicationStatus(
+	id: Long,
+	publicationStatus: String?,
+	lastStatusCheck: Long?,
+	statusSource: String?,
+	externalId: String?,
+	externalSource: String?,
+): Int
 
 	@Query(
-		"""
-		UPDATE manga SET last_status_check = :lastStatusCheck
-		WHERE manga_id = :id AND status_source IS NOT 'manual'
-		""",
+	"""
+	UPDATE manga SET last_status_check = :lastStatusCheck
+	WHERE manga_id = :id AND status_source IS NOT 'manual'
+	""",
 	)
 	abstract suspend fun updateStatusCheck(id: Long, lastStatusCheck: Long): Int
 

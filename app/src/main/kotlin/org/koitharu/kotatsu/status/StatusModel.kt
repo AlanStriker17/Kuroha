@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.status
 
-import org.koitharu.kotatsu.parsers.model.MangaState
 import java.time.Duration
 import java.util.Locale
 
@@ -9,28 +8,27 @@ internal const val STATUS_SOURCE_MANGABAKA = "mangabaka"
 internal const val STATUS_SOURCE_MANGAUPDATES = "mangaupdates"
 private val API_STATUS_SOURCES = setOf(STATUS_SOURCE_MANGABAKA, STATUS_SOURCE_MANGAUPDATES)
 
-internal val ACTIVE_READING_STATES: Set<MangaState> = setOf(MangaState.PAUSED)
+internal fun isPublicationTerminal(status: PublicationStatus?): Boolean =
+	status == PublicationStatus.COMPLETED || status == PublicationStatus.CANCELLED
 
-internal fun MangaState.isActiveReading(): Boolean = this in ACTIVE_READING_STATES
-
-internal fun isTerminalStatus(state: String?): Boolean = when (state) {
-	MangaState.FINISHED.name,
-	MangaState.PAUSED.name,
-	MangaState.ABANDONED.name,
-	-> true
-
-	else -> false
+internal fun mergePublicationStatus(
+	existing: PublicationStatus?,
+	incoming: PublicationStatus?,
+): PublicationStatus? = when {
+	existing == PublicationStatus.COMPLETED || incoming == PublicationStatus.COMPLETED -> PublicationStatus.COMPLETED
+	existing != null -> existing
+	else -> incoming
 }
 
 internal fun isStatusRefreshDue(
-	state: String?,
+	publicationStatus: PublicationStatus?,
 	statusSource: String?,
 	lastStatusCheck: Long?,
 	now: Long,
 	newChapterAppearedSinceLastStatusCheck: Boolean = false,
 ): Boolean {
 	if (statusSource == STATUS_SOURCE_MANUAL) return false
-	if (isTerminalStatus(state) && statusSource in API_STATUS_SOURCES) {
+	if (isPublicationTerminal(publicationStatus) && statusSource in API_STATUS_SOURCES) {
 		return newChapterAppearedSinceLastStatusCheck
 	}
 	return lastStatusCheck == null || now - lastStatusCheck >= Duration.ofDays(40).toMillis()
@@ -45,7 +43,7 @@ internal fun shouldAttemptStatusEnrichment(
 data class StatusModel(
 	val externalId: String,
 	val externalSource: String,
-	val state: MangaState,
+	val publicationStatus: PublicationStatus,
 	val titles: List<String> = emptyList(),
 	val links: List<String> = emptyList(),
 )
@@ -73,17 +71,6 @@ internal data class StatusCandidateSelection(
 	val candidate: StatusCandidate,
 	val signal: StatusMatchSignal,
 )
-
-internal fun parseMangaState(value: String?): MangaState? {
-	return when (value?.trim()?.lowercase(Locale.ROOT)?.replace('-', '_')?.replace(' ', '_')) {
-		"ongoing", "publishing", "releasing", "current", "active", "in_progress" -> MangaState.ONGOING
-		"complete", "completed", "finished", "end", "publishing_finished" -> MangaState.FINISHED
-		"hiatus", "paused", "on_hold", "on_hiatus", "onhiatus" -> MangaState.PAUSED
-		"cancelled", "canceled", "abandoned", "discontinued" -> MangaState.ABANDONED
-		"upcoming", "not_yet_published", "not_started" -> MangaState.UPCOMING
-		else -> null
-	}
-}
 
 internal fun String.normalizedStatusTitle(): String =
 	lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
