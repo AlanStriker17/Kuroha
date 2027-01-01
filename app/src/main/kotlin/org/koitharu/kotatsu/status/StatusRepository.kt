@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.status
 
 import android.util.Log
+import java.io.IOException
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -127,8 +128,8 @@ internal suspend fun <T> resolveLinkedStatusOrSearch(
 ): T? {
 	try {
 		fetchLinked()?.let { return it }
-	} catch (error: StatusHttpException) {
-		if (error.retryable) throw error
+	} catch (error: IOException) {
+		if (error is StatusHttpException && error.retryable) throw error
 	}
 	return searchByTitle()
 }
