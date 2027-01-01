@@ -18,7 +18,7 @@ object BioLanguage {
 }
 
 object BioTextParser {
-    private val SPOILER = Regex("~!(.+?)!~")
+    private val SPOILER = Regex("~!(.+?)!~", RegexOption.DOT_MATCHES_ALL)
 
     fun parse(text: String?): BioText {
         if (text.isNullOrBlank()) return BioText(emptyList())
