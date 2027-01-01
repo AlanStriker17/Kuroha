@@ -93,10 +93,15 @@ class MangaBakaClient @Inject constructor(
 			requestQueue.execute(httpClient, request).use { it.parseJson() }
 		} catch (e: StatusHttpException) {
 			Log.w(TAG, "MangaBaka returned HTTP ${e.statusCode} for $url", e)
+			if (e.retryable) throw e
 			return null
 		}
 		if (response.has("status") && response.optInt("status", HTTP_OK) != HTTP_OK) {
-			Log.w(TAG, "MangaBaka returned API status ${response.optInt("status")} for $url")
+			val statusCode = response.optInt("status")
+			Log.w(TAG, "MangaBaka returned API status $statusCode for $url")
+			if (statusCode == HTTP_TOO_MANY_REQUESTS || statusCode >= HTTP_SERVER_ERROR) {
+				throw StatusHttpException(statusCode, retryable = true)
+			}
 			return null
 		}
 		return response
@@ -216,6 +221,8 @@ class MangaBakaClient @Inject constructor(
 		const val BASE_URL = "https://api.mangabaka.org"
 		const val TAG = "MangaBakaClient"
 		const val HTTP_OK = 200
+		const val HTTP_TOO_MANY_REQUESTS = 429
+		const val HTTP_SERVER_ERROR = 500
 		const val SEARCH_LIMIT = 10
 		const val MAX_SEARCH_PAGES = 5
 		const val MAX_MERGED_RECORD_HOPS = 5

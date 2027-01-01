@@ -22,8 +22,12 @@ class StatusRepository @Inject constructor(
 		val dao = db.getMangaDao()
 		val entity = dao.find(manga.id)?.manga ?: return
 		val now = System.currentTimeMillis()
-		if (entity.statusSource == STATUS_SOURCE_MANUAL) return
-		if (!force && !isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck)) return
+		if (!shouldAttemptStatusEnrichment(
+				statusSource = entity.statusSource,
+				force = force,
+				isRefreshDue = isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck),
+			)
+		) return
 
 		resolveAndPersistConfirmedStatus(
 			resolve = { findStatus(entity.externalId, entity.externalSource, manga) },
@@ -31,6 +35,7 @@ class StatusRepository @Inject constructor(
 				dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
 				dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
 			},
+			onNoMatch = { dao.updateStatusCheck(manga.id, now) },
 		)
 	}
 
@@ -65,14 +70,18 @@ class StatusRepository @Inject constructor(
 		externalId: String?,
 		externalSource: String?,
 		manga: Manga,
-	): StatusModel? {
-		val linkedStatus = when (externalSource) {
-			STATUS_SOURCE_MANGABAKA -> externalId?.let { mangaBakaClient.findById(it) }
-			STATUS_SOURCE_MANGAUPDATES -> externalId?.let { mangaUpdatesClient.findById(it) }
-			else -> null
-		}
-		if (linkedStatus != null) return linkedStatus
+	): StatusModel? = resolveLinkedStatusOrSearch(
+		fetchLinked = {
+			when (externalSource) {
+				STATUS_SOURCE_MANGABAKA -> externalId?.let { mangaBakaClient.findById(it) }
+				STATUS_SOURCE_MANGAUPDATES -> externalId?.let { mangaUpdatesClient.findById(it) }
+				else -> null
+			}
+		},
+		searchByTitle = { searchStatusByTitle(manga) },
+	)
 
+	private suspend fun searchStatusByTitle(manga: Manga): StatusModel? {
 		val evidence = mangaBakaEvidence(manga)
 		val titles = listOf(manga.title) + manga.altTitles
 		for (title in titles) {
@@ -99,10 +108,27 @@ class StatusRepository @Inject constructor(
 	}
 }
 
+internal suspend fun <T> resolveLinkedStatusOrSearch(
+	fetchLinked: suspend () -> T?,
+	searchByTitle: suspend () -> T?,
+): T? {
+	try {
+		fetchLinked()?.let { return it }
+	} catch (error: StatusHttpException) {
+		if (error.retryable) throw error
+	}
+	return searchByTitle()
+}
+
 internal suspend fun <T> resolveAndPersistConfirmedStatus(
 	resolve: suspend () -> T?,
 	persist: suspend (T) -> Unit,
+	onNoMatch: suspend () -> Unit = {},
 ) {
-	val confirmed = resolve() ?: return
+	val confirmed = resolve()
+	if (confirmed == null) {
+		onNoMatch()
+		return
+	}
 	persist(confirmed)
 }

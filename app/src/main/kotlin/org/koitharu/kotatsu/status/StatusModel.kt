@@ -32,6 +32,12 @@ internal fun isStatusRefreshDue(
 	return lastStatusCheck == null || now - lastStatusCheck >= Duration.ofDays(40).toMillis()
 }
 
+internal fun shouldAttemptStatusEnrichment(
+	statusSource: String?,
+	force: Boolean,
+	isRefreshDue: Boolean,
+): Boolean = statusSource != STATUS_SOURCE_MANUAL && (force || isRefreshDue)
+
 data class StatusModel(
 	val externalId: String,
 	val externalSource: String,

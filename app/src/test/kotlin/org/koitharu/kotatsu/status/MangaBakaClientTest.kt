@@ -9,11 +9,16 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.koitharu.kotatsu.core.model.UnknownMangaSource
+import org.koitharu.kotatsu.core.parser.withPersistedStatus
+import org.koitharu.kotatsu.details.data.MangaDetails
+import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaState
 import java.io.IOException
 
@@ -31,6 +36,7 @@ class MangaBakaClientTest {
 
 		assertEquals("270", result?.externalId)
 		assertEquals(MangaState.FINISHED, result?.state)
+		assertNotEquals(MangaState.ONGOING, result?.state)
 		assertEquals(detail.titleValues(), result?.titles)
 		assertEquals(detail.linkUrls("links_v2", "url"), result?.links)
 	}
@@ -99,6 +105,104 @@ class MangaBakaClientTest {
 		assertEquals("2", result?.externalId)
 		assertEquals(MangaState.PAUSED, result?.state)
 		assertEquals(listOf("1", "2", null), requests.map { it.url.queryParameter("page") })
+	}
+
+	@Test
+	fun matchedHiatusStatusReachesTheDetailsDisplayModel() = runTest {
+		val detail = JSONObject(fixture("mangabaka-series-588840-hiatus.json")).getJSONObject("data")
+		val client = createClient { request ->
+			jsonResponse(request, fixture("mangabaka-series-588840-hiatus.json"))
+		}
+		val sourceManga = sourceManga(MangaState.ONGOING)
+		var persistedStatus: StatusModel? = null
+
+		resolveAndPersistConfirmedStatus(
+			resolve = { client.findById("588840") },
+			persist = { persistedStatus = it },
+		)
+		val displayModel = MangaDetails(
+			sourceManga.withPersistedStatus(persistedStatus?.state?.name, persistedStatus?.externalSource),
+		).toManga()
+
+		assertEquals(MangaState.PAUSED, persistedStatus?.state)
+		assertEquals("active", detail.getString("state"))
+		assertEquals("hiatus", detail.getString("status"))
+		assertEquals(MangaState.PAUSED, displayModel.state)
+		assertNotEquals(MangaState.ONGOING, displayModel.state)
+	}
+
+	@Test
+	fun nullOrUnknownPublicationStatusDoesNotReplaceTheSourceStatus() = runTest {
+		for (statusValue in listOf("null", "\"future-status\"")) {
+			val client = createClient { request ->
+				jsonResponse(
+					request,
+					"""{"status":200,"data":{"id":"588840","state":"active","status":$statusValue}}""",
+				)
+			}
+			var persistedState = MangaState.ONGOING
+
+			resolveAndPersistConfirmedStatus(
+				resolve = { client.findById("588840") },
+				persist = { persistedState = it.state },
+			)
+
+			assertEquals(MangaState.ONGOING, persistedState)
+		}
+	}
+
+	@Test
+	fun noMatchingRecordDoesNotReplaceTheSourceStatus() = runTest {
+		val client = createClient { request ->
+			jsonResponse(request, """{"status":200,"pagination":{"next":null},"data":[]}""")
+		}
+		var persistedState = MangaState.ONGOING
+		var persistedSource: String? = "source"
+		var checkTimestampWrites = 0
+
+		resolveAndPersistConfirmedStatus(
+			resolve = { client.findByTitle("No match") },
+			persist = {
+				persistedState = it.state
+				persistedSource = it.externalSource
+			},
+			onNoMatch = { checkTimestampWrites++ },
+		)
+
+		assertEquals(MangaState.ONGOING, persistedState)
+		assertEquals("source", persistedSource)
+		assertEquals(1, checkTimestampWrites)
+	}
+
+	@Test
+	fun failedNonRetryableLinkedIdFallsBackToTitleSearch() = runTest {
+		var titleSearches = 0
+
+		val result = resolveLinkedStatusOrSearch(
+			fetchLinked = { throw StatusHttpException(404, retryable = false) },
+			searchByTitle = {
+				titleSearches++
+				"matched-by-title"
+			},
+		)
+
+		assertEquals("matched-by-title", result)
+		assertEquals(1, titleSearches)
+
+		val rateLimit = StatusHttpException(429, retryable = true)
+		try {
+			resolveLinkedStatusOrSearch(
+				fetchLinked = { throw rateLimit },
+				searchByTitle = {
+					titleSearches++
+					"must-not-be-used"
+				},
+			)
+			fail("Expected retryable linked-ID failure")
+		} catch (error: StatusHttpException) {
+			assertSame(rateLimit, error)
+		}
+		assertEquals(1, titleSearches)
 	}
 
 	@Test
@@ -176,6 +280,7 @@ class MangaBakaClientTest {
 
 		assertEquals("588840", result?.externalId)
 		assertEquals(MangaState.PAUSED, result?.state)
+		assertNotEquals(MangaState.ONGOING, result?.state)
 		assertEquals(listOf("/v1/series/search", "/v1/series/588840"), requests.map { it.url.encodedPath })
 	}
 
@@ -323,6 +428,45 @@ class MangaBakaClientTest {
 	}
 
 	@Test
+	fun mangaBakaRateLimitIsNotMistakenForNoMatch() = runTest {
+		var requests = 0
+		val httpClient = OkHttpClient.Builder()
+			.addInterceptor { chain ->
+				requests++
+				Response.Builder()
+					.request(chain.request())
+					.protocol(Protocol.HTTP_1_1)
+					.code(429)
+					.message("Too Many Requests")
+					.body("{}".toResponseBody("application/json".toMediaType()))
+					.build()
+			}
+			.build()
+		val queue = StatusRequestQueue(
+			throttle = StatusRequestThrottle(0L, { 0L }, {}),
+			sleep = {},
+			wallClockMillis = { 0L },
+		)
+		val client = MangaBakaClient(httpClient, queue)
+		var writes = 0
+
+		try {
+			resolveAndPersistConfirmedStatus(
+				resolve = { client.findById("588840") },
+				persist = { writes++ },
+			)
+			fail("Expected retryable rate limit")
+		} catch (error: StatusHttpException) {
+			assertEquals(429, error.statusCode)
+			assertTrue(error.retryable)
+			assertTrue(shouldRetryStatusEnrichment(error))
+		}
+
+		assertEquals(4, requests)
+		assertEquals(0, writes)
+	}
+
+	@Test
 	fun overCapTruncationDoesNotWriteAStatus() = runTest {
 		assertNoWriteWhenResolutionFails(
 			IncompleteStatusCandidateSetException("Search response was truncated"),
@@ -331,16 +475,19 @@ class MangaBakaClientTest {
 
 	private suspend fun assertNoWriteWhenResolutionFails(error: IOException) {
 		var writes = 0
+		var checkTimestampWrites = 0
 		try {
 			resolveAndPersistConfirmedStatus(
 				resolve = { throw error },
 				persist = { writes++ },
+				onNoMatch = { checkTimestampWrites++ },
 			)
 			fail("Expected resolution failure")
 		} catch (actual: IOException) {
 			assertSame(error, actual)
 		}
 		assertEquals(0, writes)
+		assertEquals(0, checkTimestampWrites)
 	}
 
 	private fun createClient(response: (Request) -> Response): MangaBakaClient {
@@ -354,6 +501,21 @@ class MangaBakaClientTest {
 		checkNotNull(javaClass.getResourceAsStream("/org/koitharu/kotatsu/status/$name")) {
 			"Missing fixture $name"
 		}.bufferedReader().use { it.readText() }
+
+	private fun sourceManga(state: MangaState) = Manga(
+		id = 588840L,
+		title = "Got Dropped into a Ghost Story, Still Gotta Work",
+		altTitles = emptySet(),
+		url = "/source/588840",
+		publicUrl = "https://example.com/source/588840",
+		rating = -1f,
+		contentRating = null,
+		coverUrl = null,
+		tags = emptySet(),
+		state = state,
+		authors = emptySet(),
+		source = UnknownMangaSource,
+	)
 
 	private fun jsonResponse(request: Request, body: String): Response =
 		Response.Builder()

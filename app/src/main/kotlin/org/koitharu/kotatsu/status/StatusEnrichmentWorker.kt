@@ -47,7 +47,7 @@ class StatusEnrichmentWorker @AssistedInject constructor(
 			throw e
 		} catch (e: StatusHttpException) {
 			Log.w(TAG, "Status enrichment HTTP ${e.statusCode} for manga $mangaId", e)
-			if (e.retryable) Result.retry() else Result.failure()
+			if (shouldRetryStatusEnrichment(e)) Result.retry() else Result.failure()
 		} catch (e: IOException) {
 			Log.w(TAG, "Status enrichment network request failed for manga $mangaId", e)
 			Result.retry()
@@ -75,6 +75,9 @@ class StatusEnrichmentWorker @AssistedInject constructor(
 		const val RETRY_BACKOFF_MILLIS = 30_000L
 	}
 }
+
+internal fun shouldRetryStatusEnrichment(error: IOException): Boolean =
+	error !is StatusHttpException || error.retryable
 
 internal fun scheduleStatusEnrichment(
 	mangaIds: Iterable<Long>,

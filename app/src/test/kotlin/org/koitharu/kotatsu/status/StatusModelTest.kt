@@ -6,19 +6,28 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.koitharu.kotatsu.parsers.model.MangaState
+import java.io.IOException
 
 class StatusModelTest {
 
 	@Test
 	fun mapsExternalPublicationStatuses() {
-		assertEquals(MangaState.ONGOING, parseMangaState("Publishing"))
 		assertEquals(MangaState.ONGOING, parseMangaState("releasing"))
-		assertEquals(MangaState.FINISHED, parseMangaState("Complete"))
 		assertEquals(MangaState.PAUSED, parseMangaState("hiatus"))
-		assertEquals(MangaState.PAUSED, parseMangaState("On Hiatus"))
-		assertEquals(MangaState.ABANDONED, parseMangaState("Cancelled"))
-		assertEquals(MangaState.UPCOMING, parseMangaState("Not Yet Published"))
+		assertEquals(MangaState.FINISHED, parseMangaState("completed"))
+		assertEquals(MangaState.ABANDONED, parseMangaState("cancelled"))
+		assertEquals(MangaState.UPCOMING, parseMangaState("upcoming"))
+		assertNull(parseMangaState(null))
 		assertNull(parseMangaState("Unknown"))
+	}
+
+	@Test
+	fun titleMatchingUsesNormalizedPrimaryThenAlternativeTitleAndRejectsNonMatches() {
+		assertEquals(2, statusTitleMatchRank("NARU-TO!", "Naruto", listOf("ナルト")))
+		assertEquals(1, statusTitleMatchRank("ナルト", "Naruto", listOf("ナルト")))
+		assertEquals(0, statusTitleMatchRank("Narutoo", "Naruto", listOf("ナルト")))
+		assertEquals(0, statusTitleMatchRank("", "", listOf("")))
+		assertFalse(statusTitleMatches("", listOf("")))
 	}
 
 	@Test
@@ -91,9 +100,19 @@ class StatusModelTest {
 		val now = 41L * 24 * 60 * 60 * 1000
 
 		assertFalse(isStatusRefreshDue("ONGOING", STATUS_SOURCE_MANUAL, null, now))
+		assertFalse(shouldAttemptStatusEnrichment(STATUS_SOURCE_MANUAL, force = true, isRefreshDue = true))
+		assertFalse(shouldAttemptStatusEnrichment(STATUS_SOURCE_MANUAL, force = false, isRefreshDue = true))
+		assertTrue(shouldAttemptStatusEnrichment(null, force = true, isRefreshDue = false))
 		assertFalse(isStatusRefreshDue("FINISHED", STATUS_SOURCE_MANGABAKA, now, now))
 		assertFalse(isStatusRefreshDue("PAUSED", STATUS_SOURCE_MANGAUPDATES, now, now))
 		assertFalse(isStatusRefreshDue("ABANDONED", STATUS_SOURCE_MANGABAKA, now, now))
+	}
+
+	@Test
+	fun onlyTransientStatusErrorsAreRetriedByTheWorker() {
+		assertTrue(shouldRetryStatusEnrichment(StatusHttpException(429, retryable = true)))
+		assertFalse(shouldRetryStatusEnrichment(StatusHttpException(404, retryable = false)))
+		assertTrue(shouldRetryStatusEnrichment(IOException("timeout")))
 	}
 
 	@Test

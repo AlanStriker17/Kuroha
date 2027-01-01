@@ -116,6 +116,14 @@ abstract class MangaDao {
 
 	@Query(
 		"""
+		UPDATE manga SET last_status_check = :lastStatusCheck
+		WHERE manga_id = :id AND status_source IS NOT 'manual'
+		""",
+	)
+	abstract suspend fun updateStatusCheck(id: Long, lastStatusCheck: Long): Int
+
+	@Query(
+		"""
 		UPDATE manga SET external_id = :externalId, external_source = :externalSource
 		WHERE manga_id = :id
 		""",
