@@ -5,6 +5,7 @@ import java.io.IOException
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
 import org.koitharu.kotatsu.parsers.model.Manga
+import org.koitharu.kotatsu.parsers.model.MangaState
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -80,16 +81,35 @@ class StatusRepository @Inject constructor(
 		externalId: String?,
 		externalSource: String?,
 		manga: Manga,
-	): StatusModel? = resolveLinkedStatusOrSearch(
-		fetchLinked = {
-			when (externalSource) {
-				STATUS_SOURCE_MANGABAKA -> externalId?.let { mangaBakaClient.findById(it) }
-				STATUS_SOURCE_MANGAUPDATES -> externalId?.let { mangaUpdatesClient.findById(it) }
-				else -> null
+	): StatusModel? {
+		val trackerTargetId = db.getScrobblingDao().find(ScrobblerService.MANGABAKA.id, manga.id)?.targetId
+		if (trackerTargetId != null) {
+			Log.d(TAG, "enrich(${manga.id}): using MangaBaka tracker record $trackerTargetId")
+			val result = try {
+				mangaBakaClient.findById(trackerTargetId.toString())
+			} catch (error: IOException) {
+				Log.d(TAG, "enrich(${manga.id}): MangaBaka tracker fetch failed: ${error.message}")
+				null
 			}
-		},
-		searchByTitle = { searchStatusByTitle(manga) },
-	)
+			return result?.takeIf { it.isKnownPublicationStatus() }
+		}
+		return resolveLinkedStatusOrSearch(
+			fetchLinked = {
+				when (externalSource) {
+					STATUS_SOURCE_MANGABAKA -> externalId?.let { mangaBakaClient.findById(it) }
+					STATUS_SOURCE_MANGAUPDATES -> externalId?.let { mangaUpdatesClient.findById(it) }
+					else -> null
+				}
+			},
+			searchByTitle = { searchStatusByTitle(manga) },
+		)
+	}
+
+	private fun StatusModel.isKnownPublicationStatus(): Boolean =
+		state == MangaState.ONGOING ||
+			state == MangaState.FINISHED ||
+			state == MangaState.PAUSED ||
+			state == MangaState.ABANDONED
 
 	private suspend fun searchStatusByTitle(manga: Manga): StatusModel? {
 		val evidence = mangaBakaEvidence(manga)
