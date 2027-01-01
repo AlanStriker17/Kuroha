@@ -25,6 +25,8 @@ class StatusModelTest {
 	fun titleMatchingIgnoresPunctuationButDoesNotGuessPartialMatches() {
 		assertTrue(statusTitleMatches("The Great-Manga!", listOf("the great manga")))
 		assertFalse(statusTitleMatches("Manga", listOf("Manga Plus")))
+		assertEquals(2, statusTitleMatchRank("Naruto", "NARUTO", listOf("Naruto Pilot", "Naruto")))
+		assertEquals(1, statusTitleMatchRank("Naruto", "Naruto Pilot", listOf("NARUTO")))
 	}
 
 	@Test

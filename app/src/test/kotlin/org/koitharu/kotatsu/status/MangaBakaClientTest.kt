@@ -76,7 +76,7 @@ class MangaBakaClientTest {
 			when (request.url.queryParameter("page")) {
 				"1" -> jsonResponse(
 					request,
-					"""{"status":200,"pagination":{"next":"https://api.mangabaka.org/v1/series/search?limit=10&page=2&q=manhwa"},"data":[{"id":1,"titles":[{"title":"Another Series"}]}]}""",
+					"""{"status":200,"pagination":{"next":"https://api.mangabaka.org/v1/series/search?limit=10&page=2&q=Test%20Manhwa"},"data":[{"id":1,"titles":[{"title":"Another Series"}]}]}""",
 				)
 
 				"2" -> jsonResponse(

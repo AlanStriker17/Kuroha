@@ -30,7 +30,7 @@ class MangaBakaClient @Inject constructor(
 			.addQueryParameter("page", "1")
 			.addQueryParameter("limit", SEARCH_LIMIT.toString())
 			.build()
-		val matchingSeries = LinkedHashMap<String, JSONObject>()
+		val matchingSeries = LinkedHashMap<String, Pair<JSONObject, Int>>()
 		val visitedPages = HashSet<String>()
 		for (pageIndex in 0 until MAX_SEARCH_PAGES) {
 			if (!visitedPages.add(url.toString())) {
@@ -44,8 +44,13 @@ class MangaBakaClient @Inject constructor(
 			for (index in 0 until results.length()) {
 				val series = results.optJSONObject(index) ?: continue
 				val id = series.opt("id")?.toString()?.takeIf(String::isNotBlank) ?: continue
-				if (statusTitleMatches(title, series.titleValues())) {
-					if (id !in matchingSeries) matchingSeries[id] = series
+				val matchRank = statusTitleMatchRank(
+					title,
+					series.getStringOrNull("title"),
+					series.alternativeTitleValues(),
+				)
+				if (matchRank > (matchingSeries[id]?.second ?: 0)) {
+					matchingSeries[id] = series to matchRank
 				}
 			}
 			val nextPage = json.nextPageUrl(url, title) ?: break
@@ -54,8 +59,10 @@ class MangaBakaClient @Inject constructor(
 			}
 			url = nextPage
 		}
-		if (matchingSeries.size != 1) return null
-		return findById(matchingSeries.keys.single())
+		val bestRank = matchingSeries.values.maxOfOrNull { it.second } ?: return null
+		val bestMatches = matchingSeries.filterValues { it.second == bestRank }
+		if (bestMatches.size != 1) return null
+		return findById(bestMatches.keys.single())
 	}
 
 	private suspend fun findById(id: String, visitedIds: MutableSet<String>): StatusModel? {
@@ -108,16 +115,24 @@ class MangaBakaClient @Inject constructor(
 
 	private fun JSONObject.titleValues(): List<String> {
 		if (has("titles")) {
-			val titles = optJSONArray("titles") ?: return emptyList()
-			return (0 until titles.length()).mapNotNull { index ->
-				titles.optJSONObject(index)?.getStringOrNull("title")
-			}
+			return alternativeTitleValues()
 		}
 		return listOfNotNull(
 			getStringOrNull("title"),
 			getStringOrNull("native_title"),
 			getStringOrNull("romanized_title"),
 		)
+	}
+
+	private fun JSONObject.alternativeTitleValues(): List<String> {
+		if (!has("titles")) {
+			return listOfNotNull(
+				getStringOrNull("native_title"),
+				getStringOrNull("romanized_title"),
+			)
+		}
+		val titles = optJSONArray("titles") ?: return emptyList()
+		return (0 until titles.length()).mapNotNull { index -> titles.optJSONObject(index)?.getStringOrNull("title") }
 	}
 
 	private fun JSONObject.linkUrls(): List<String> {

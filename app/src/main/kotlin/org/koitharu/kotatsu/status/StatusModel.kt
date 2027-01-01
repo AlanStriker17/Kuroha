@@ -59,3 +59,9 @@ internal fun statusTitleMatches(expected: String, candidates: Iterable<String>):
 	return normalizedExpected.isNotEmpty() &&
 		candidates.any { it.normalizedStatusTitle() == normalizedExpected }
 }
+
+internal fun statusTitleMatchRank(expected: String, primary: String?, alternatives: Iterable<String>): Int {
+	if (primary != null && statusTitleMatches(expected, listOf(primary))) return 2
+	if (statusTitleMatches(expected, alternatives)) return 1
+	return 0
+}
