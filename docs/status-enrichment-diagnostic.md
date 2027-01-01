@@ -84,16 +84,21 @@ ALTER TABLE manga ADD COLUMN publication_status TEXT;
 
 ### Strict MangaBaka publication mapping
 
-MangaBaka's `status` string maps to `PublicationStatus` as follows; anything not in the
-explicit list maps to `null` (no confirmed result, prior value preserved):
+`PublicationStatus.fromMangaBaka` (used by the MangaBaka client) is strict and maps only:
 
 | MangaBaka `status` | `PublicationStatus` |
 | --- | --- |
-| `releasing` / `publishing` / `active` / `ongoing` / `current` / `in_progress` | `ONGOING` |
-| `completed` / `finished` / `complete` / `end` / `publishing_finished` | `FINISHED` |
-| `hiatus` / `paused` / `on_hold` / `on_hiatus` / `onhiatus` | `HIATUS` |
-| `cancelled` / `canceled` / `abandoned` / `discontinued` | `CANCELLED` |
+| `releasing` | `ONGOING` |
+| `completed` | `COMPLETED` |
+| `hiatus` | `ON_HIATUS` |
+| `cancelled` | `CANCELLED` |
 | anything else (including `upcoming`, `null`, unknown) | `null` |
+
+`PublicationStatus.fromApi` (used by the MangaUpdates client) is a broader alias map with the
+same four targets: ongoing/publishing/releasing/current/active/in_progress -> `ONGOING`,
+completed/complete/finished/end/publishing_finished -> `COMPLETED`, hiatus/paused/on_hold/
+on_hiatus/onhiatus -> `ON_HIATUS`, and cancelled/canceled/abandoned/discontinued ->
+`CANCELLED`. Anything not listed maps to `null` (no confirmed result, prior value preserved).
 
 Enrichment writes `publication_status` only. It never writes `manga.state`, so reading
 state/progress is never overwritten.
