@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.characters.anilist.AniListCharacter
 import org.koitharu.kotatsu.characters.bio.BioSegment
+import org.koitharu.kotatsu.characters.bio.BioLanguage
 import org.koitharu.kotatsu.characters.bio.BioText
 import org.koitharu.kotatsu.characters.bio.BioTextParser
 
