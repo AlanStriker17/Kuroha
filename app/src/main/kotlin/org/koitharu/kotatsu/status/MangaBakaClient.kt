@@ -28,6 +28,7 @@ class MangaBakaClient @Inject constructor(
 		title: String,
 		evidence: StatusMatchEvidence = StatusMatchEvidence(),
 	): StatusModel? {
+		Log.d(TAG, "findByTitle('$title'): starting search")
 		var url = "$BASE_URL/v1/series/search".toHttpUrl().newBuilder()
 			.addQueryParameter("q", title)
 			.addQueryParameter("page", "1")
@@ -62,29 +63,46 @@ class MangaBakaClient @Inject constructor(
 			}
 			url = nextPage
 		}
-		val bestRank = matchingSeries.values.maxOfOrNull { it.second } ?: return null
+		val bestRank = matchingSeries.values.maxOfOrNull { it.second } ?: run {
+			Log.d(TAG, "findByTitle('$title'): no candidates, returning null")
+			return null
+		}
 		val bestMatches = matchingSeries.filterValues { it.second == bestRank }
 		val matchedId = if (bestMatches.size == 1) {
 			bestMatches.keys.single()
 		} else {
 			val candidates = bestMatches.map { (id, value) -> value.first.toStatusCandidate(id) }
-			selectStatusCandidate(candidates, evidence)?.candidate?.id ?: return null
+			selectStatusCandidate(candidates, evidence)?.candidate?.id ?: run {
+				Log.d(TAG, "findByTitle('$title'): ambiguous, no candidate selected, returning null")
+				return null
+			}
 		}
+		Log.d(TAG, "findByTitle('$title'): matched id=$matchedId (rank=$bestRank)")
 		return findById(matchedId)
 	}
 
 	private suspend fun findById(id: String, visitedIds: MutableSet<String>): StatusModel? {
+		Log.d(TAG, "findById('$id'): fetching detail")
 		if (visitedIds.size >= MAX_MERGED_RECORD_HOPS || !visitedIds.add(id)) {
 			throw IncompleteStatusCandidateSetException("MangaBaka merged-record chain is cyclic or too long")
 		}
-		val response = request("$BASE_URL/v1/series/$id") ?: return null
-		val series = response.optJSONObject("data") ?: return null
+		val response = request("$BASE_URL/v1/series/$id") ?: run {
+			Log.d(TAG, "findById('$id'): request returned null, skipping")
+			return null
+		}
+		val series = response.optJSONObject("data") ?: run {
+			Log.d(TAG, "findById('$id'): no data in response, skipping")
+			return null
+		}
 		if (series.getStringOrNull("state").equals("merged", ignoreCase = true)) {
+			Log.d(TAG, "findById('$id'): state=merged, following merged_with")
 			val nextId = series.mergedWithId()
 				?: throw IncompleteStatusCandidateSetException("MangaBaka merged record $id has no target id")
 			return findById(nextId, visitedIds)
 		}
-		return series.toStatusModel(id)
+		val parsed = series.toStatusModel(id)
+		Log.d(TAG, "findById('$id'): state=${parsed?.state} (from status field)")
+		return parsed
 	}
 
 	private suspend fun request(url: String): JSONObject? {

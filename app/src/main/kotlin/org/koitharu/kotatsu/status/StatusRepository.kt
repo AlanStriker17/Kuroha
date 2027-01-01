@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.status
 
+import android.util.Log
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -20,22 +21,30 @@ class StatusRepository @Inject constructor(
 		force: Boolean = false,
 	) {
 		val dao = db.getMangaDao()
-		val entity = dao.find(manga.id)?.manga ?: return
+		val entity = dao.find(manga.id)?.manga ?: run {
+			Log.w(TAG, "enrich(${manga.id}): manga not in DB, skipping")
+			return
+		}
 		val now = System.currentTimeMillis()
-		if (!shouldAttemptStatusEnrichment(
-				statusSource = entity.statusSource,
-				force = force,
-				isRefreshDue = isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck),
-			)
-		) return
+		val attempt = shouldAttemptStatusEnrichment(
+			statusSource = entity.statusSource,
+			force = force,
+			isRefreshDue = isStatusRefreshDue(entity, now, newChapterAppearedSinceLastStatusCheck),
+		)
+		Log.d(TAG, "enrich(${manga.id}): source=${entity.statusSource}, force=$force, stale=${entity.lastStatusCheck}, attempt=$attempt")
+		if (!attempt) return
 
 		resolveAndPersistConfirmedStatus(
 			resolve = { findStatus(entity.externalId, entity.externalSource, manga) },
 			persist = { result ->
+				Log.d(TAG, "enrich(${manga.id}): persisting state=${result.state}, source=${result.externalSource}, id=${result.externalId}")
 				dao.updateStatus(manga.id, result.state.name, now, result.externalSource)
 				dao.updateExternalIds(manga.id, result.externalId, result.externalSource)
 			},
-			onNoMatch = { dao.updateStatusCheck(manga.id, now) },
+			onNoMatch = {
+				Log.d(TAG, "enrich(${manga.id}): no match, refreshing timestamp only")
+				dao.updateStatusCheck(manga.id, now)
+			},
 		)
 	}
 
@@ -131,4 +140,8 @@ internal suspend fun <T> resolveAndPersistConfirmedStatus(
 		return
 	}
 	persist(confirmed)
+	companion object {
+		private const val TAG = "StatusRepository"
+	}
+
 }

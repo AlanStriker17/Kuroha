@@ -176,14 +176,16 @@ class DetailsLoadUseCase @Inject constructor(
         emit(mangaDetails)
         mangaDataRepository.updateChapters(mangaDetails.toManga())
         mangaDataRepository.updateCover(remoteDetails)
-        // On-demand status enrichment: pull publication status from MangaBaka/MangaUpdates
-        // for any title being viewed (tracked or not). Non-blocking: best-effort, never
-        // freezes the details screen; re-emits only if the persisted state changed.
-        try {
-            mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
-            statusRepository.enrich(remoteDetails, force = true)
-            val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
-            if (enriched.state != remoteDetails.state) {
+		// On-demand status enrichment: pull publication status from MangaBaka/MangaUpdates
+		// for any title being viewed (tracked or not). Non-blocking: best-effort, never
+		// freezes the details screen; re-emits only if the persisted state changed.
+		android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id} source=${remoteDetails.source}")
+		try {
+			mangaDataRepository.storeManga(remoteDetails, replaceExisting = false)
+			statusRepository.enrich(remoteDetails, force = true)
+			val enriched = mangaDataRepository.withPersistedStatus(remoteDetails)
+			android.util.Log.d("DetailsLoadUseCase", "enrich-on-open id=${remoteDetails.id}: before=${remoteDetails.state} after=${enriched.state} source=${enriched.source}")
+			if (enriched.state != remoteDetails.state) {
                 emit(
                     MangaDetails(
                         manga = enriched,
