@@ -14,7 +14,7 @@ object CharacterBioLanguage {
     fun fromAppLocales(locales: LocaleListCompat): String {
         if (locales.isEmpty) return "en"
         val tags = buildList {
-            for (i in 0 until locales.size) add(locales.get(i).toLanguageTag())
+            for (i in 0 until locales.size()) add(locales.get(i)?.toLanguageTag().orEmpty())
         }
         return primaryLanguage(tags)
     }
@@ -22,7 +22,7 @@ object CharacterBioLanguage {
     fun tags(settings: AppSettings): List<String> {
         val locales = settings.appLocales
         return buildList {
-            for (i in 0 until locales.size) add(locales.get(i).toLanguageTag())
+            for (i in 0 until locales.size()) add(locales.get(i)?.toLanguageTag().orEmpty())
         }
     }
 
