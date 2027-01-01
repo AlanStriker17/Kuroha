@@ -168,7 +168,9 @@ class MangaBakaClient @Inject constructor(
 		}?.takeIf { it > 0 }
 		return StatusCandidate(
 			id = id,
-			externalIds = linkUrls().mapNotNull(::externalReference).toMap(),
+			externalIds = linkUrls().mapNotNull(::externalReference)
+				.groupBy({ it.first }, { it.second })
+				.mapValues { it.value.toSet() },
 			creators = creators,
 			year = year,
 		)

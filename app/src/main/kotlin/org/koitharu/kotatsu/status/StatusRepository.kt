@@ -88,7 +88,8 @@ class StatusRepository @Inject constructor(
 				else -> null
 			} ?: return@mapNotNull null
 			service to scrobbling.targetId.toString()
-		}.toMap()
+		}.groupBy({ it.first }, { it.second })
+			.mapValues { it.value.toSet() }
 		return StatusMatchEvidence(
 			externalIds = trackerIds,
 			creators = manga.authors,

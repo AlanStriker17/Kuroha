@@ -214,7 +214,7 @@ class MangaBakaClientTest {
 		val result = client.findByTitle(
 			"Same Title",
 			StatusMatchEvidence(
-				externalIds = mapOf("MAL" to "123"),
+				externalIds = mapOf("MAL" to setOf("123")),
 				creators = setOf("Right Author"),
 			),
 		)

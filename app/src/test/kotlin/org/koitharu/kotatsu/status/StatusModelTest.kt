@@ -33,7 +33,7 @@ class StatusModelTest {
 	fun duplicateCandidatesUseExternalIdBeforeCreatorAndYear() {
 		val matchingExternalId = StatusCandidate(
 			id = "588840",
-			externalIds = mapOf("MAL" to "123"),
+			externalIds = mapOf("MAL" to setOf("123")),
 			creators = setOf("Other Author"),
 			year = 2026,
 		)
@@ -46,7 +46,7 @@ class StatusModelTest {
 		val selection = selectStatusCandidate(
 			listOf(matchingExternalId, matchingCreator),
 			StatusMatchEvidence(
-				externalIds = mapOf("MAL" to "123"),
+				externalIds = mapOf("MAL" to setOf("123")),
 				creators = setOf("CarroToon"),
 				year = 2024,
 			),

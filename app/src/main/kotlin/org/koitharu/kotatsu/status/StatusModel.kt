@@ -41,14 +41,14 @@ data class StatusModel(
 )
 
 internal data class StatusMatchEvidence(
-	val externalIds: Map<String, String> = emptyMap(),
+	val externalIds: Map<String, Set<String>> = emptyMap(),
 	val creators: Set<String> = emptySet(),
 	val year: Int? = null,
 )
 
 internal data class StatusCandidate(
 	val id: String,
-	val externalIds: Map<String, String> = emptyMap(),
+	val externalIds: Map<String, Set<String>> = emptyMap(),
 	val creators: Set<String> = emptySet(),
 	val year: Int? = null,
 )
@@ -97,7 +97,9 @@ internal fun selectStatusCandidate(
 	if (candidates.size < 2) return null
 
 	val externalIdMatches = candidates.filter { candidate ->
-		candidate.externalIds.any { (service, id) -> evidence.externalIds[service] == id }
+		candidate.externalIds.any { (service, ids) ->
+			ids.any { it in evidence.externalIds[service].orEmpty() }
+		}
 	}
 	externalIdMatches.uniqueSelection(StatusMatchSignal.EXTERNAL_ID)?.let { return it }
 
