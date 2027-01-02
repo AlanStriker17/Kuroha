@@ -2149,4 +2149,8 @@ Optional — skip it and you appear as anon.</string>
 	<string name="novel_typography">Typography</string>
 	<string name="novel_theme">Reading theme</string>
 	<string name="novel_addon_required_hint">Enable the Novel Reader add-on in Settings → Add-ons first</string>
+	<string name="block_tags">Blocked tags</string>
+	<string name="tag_blocker_enabled">Enable tag filtering</string>
+	<string name="block_tags_placeholder">Comma-separated tags (e.g. yaoi, raw)</string>
+	<string name="block_tags_hint">Separate tags with commas</string>
 </resources>
