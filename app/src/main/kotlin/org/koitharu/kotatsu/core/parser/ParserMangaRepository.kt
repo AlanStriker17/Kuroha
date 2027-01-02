@@ -14,6 +14,8 @@ import org.koitharu.kotatsu.parsers.config.ConfigKey
 import org.koitharu.kotatsu.parsers.exception.AuthRequiredException
 import org.koitharu.kotatsu.parsers.model.Favicons
 import org.koitharu.kotatsu.parsers.model.Manga
+import org.koitharu.kotatsu.core.tags.TagFilterRegistry
+import org.koitharu.kotatsu.core.tags.applyTagFilter
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaListFilter
 import org.koitharu.kotatsu.parsers.model.MangaListFilterCapabilities
@@ -65,7 +67,7 @@ class ParserMangaRepository(
 	override suspend fun getList(offset: Int, order: SortOrder?, filter: MangaListFilter?): List<Manga> {
 		return withMirrors {
 			parser.getList(offset, order ?: defaultSortOrder, filter ?: MangaListFilter.EMPTY)
-		}
+		}.applyTagFilter(TagFilterRegistry.state)
 	}
 
 	override suspend fun getPagesImpl(

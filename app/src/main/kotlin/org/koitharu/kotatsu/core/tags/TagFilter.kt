@@ -30,3 +30,14 @@ fun List<Manga>.applyTagFilter(state: TagFilterState): List<Manga> {
     }
 }
 EOF
+data class TagFilterState(
+    val enabled: Boolean = false,
+    val mode: TagMatchMode = TagMatchMode.OR,
+    val blocked: Set<String> = emptySet(),
+    val aliases: Map<String, Set<String>> = emptyMap(),
+    val warned: Set<String> = emptySet(),
+) {
+    companion object {
+        val Disabled = TagFilterState(enabled = false)
+    }
+}
