@@ -32,6 +32,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.os.AppShortcutManager
 import org.koitharu.kotatsu.core.prefs.AppProtectionTimeout
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.tags.parseBlockedTags
 import org.koitharu.kotatsu.core.prefs.ScreenshotsPolicy
 import org.koitharu.kotatsu.core.prefs.TriStateOption
 import org.koitharu.kotatsu.core.util.ext.viewLifecycleScope
@@ -39,6 +40,7 @@ import org.koitharu.kotatsu.parsers.util.names
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.KurohaTheme
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
+import org.koitharu.kotatsu.settings.compose.EditTextSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
@@ -197,9 +199,6 @@ private fun PrivacyScreen(
 	}
 	val screenshotsPolicyValues = remember { ScreenshotsPolicy.entries.names().toList() }
 
-	LaunchedEffect(suggestionsExcludeNsfw) {
-		onSuggestionsNsfwChanged()
-	}
 
 	SettingsScaffold {
 		item {
@@ -275,6 +274,19 @@ private fun PrivacyScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
+			SettingsGroup(title = stringResource(R.string.block_tags)) {
+				TagBlockGroup(
+					enabled = tagFilterEnabled,
+					input = blockedTagsInput,
+					onEnabledChange = { settings.isTagBlockerEnabled = it },
+					onInputChange = { raw ->
+						settings.blockedTags = parseBlockedTags(raw)
+					},
+				)
+			}
+		}
+		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		item {
 			SettingsGroup(title = stringResource(R.string.app_security)) {
 				item { pos ->
 					SwitchSettingsItem(
@@ -328,5 +340,35 @@ private fun PrivacyScreen(
 			}
 		}
 		item { Spacer(Modifier.height(24.dp).fillMaxWidth()) }
+	}
+}
+
+@Composable
+private fun TagBlockGroup(
+	enabled: Boolean,
+	input: String,
+	onEnabledChange: (Boolean) -> Unit,
+	onInputChange: (String) -> Unit,
+) {
+	SettingsGroup(title = stringResource(R.string.block_tags)) {
+		item { pos ->
+			SwitchSettingsItem(
+				title = stringResource(R.string.tag_blocker_enabled),
+				checked = enabled,
+				onCheckedChange = onEnabledChange,
+				icon = R.drawable.ic_sfw,
+				shape = pos.shape,
+			)
+		}
+		item { pos ->
+			EditTextSettingsItem(
+				title = stringResource(R.string.block_tags_placeholder),
+				value = input,
+				hint = stringResource(R.string.block_tags_hint),
+				onValueChange = onInputChange,
+				icon = R.drawable.ic_suggestion,
+				shape = pos.shape,
+			)
+		}
 	}
 }

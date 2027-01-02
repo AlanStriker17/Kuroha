@@ -27,6 +27,7 @@ import org.koitharu.kotatsu.core.os.AppValidator
 import org.koitharu.kotatsu.core.os.RomCompat
 import org.koitharu.kotatsu.core.parser.bundle.ParsersUpdater
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.tags.TagFilterRegistry
 import org.koitharu.kotatsu.core.ui.CrashReportActivity
 import org.koitharu.kotatsu.core.util.ext.applyNightMode
 import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
@@ -99,6 +100,9 @@ open class BaseApp : Application(), Configuration.Provider {
 		appLogger.setEnabled(settings.isVerboseLoggingEnabled)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 			processLifecycleScope.launch(Dispatchers.Default) { applyNightMode(settings.theme) }
+		processLifecycleScope.launch(Dispatchers.Default) {
+			settings.tagFilterStateFlow.collect { TagFilterRegistry.state = it }
+		}
 		} else {
 			applyNightMode(settings.theme)
 		}

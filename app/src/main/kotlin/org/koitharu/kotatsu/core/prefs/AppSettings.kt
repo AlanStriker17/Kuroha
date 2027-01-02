@@ -17,11 +17,15 @@ import androidx.preference.PreferenceManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.ZoomMode
+import org.koitharu.kotatsu.core.tags.TagFilterState
+import org.koitharu.kotatsu.core.tags.TagMatchMode
 import org.koitharu.kotatsu.core.network.DoHProvider
 import org.koitharu.kotatsu.core.os.AppIcon
 import org.koitharu.kotatsu.core.prefs.AppProtectionTimeout
@@ -92,6 +96,33 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	var isOnboardingCompleted: Boolean
 		get() = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
 		set(value) = prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETED, value) }
+
+	var isTagBlockerEnabled: Boolean
+		get() = prefs.getBoolean(KEY_TAG_BLOCKER_ENABLED, true)
+		set(value) = prefs.edit { putBoolean(KEY_TAG_BLOCKER_ENABLED, value) }
+
+	var blockedTags: Set<String>
+		get() = prefs.getStringSet(KEY_BLOCKED_TAGS, emptySet()) ?: emptySet()
+		set(value) = prefs.edit { putStringSet(KEY_BLOCKED_TAGS, value) }
+
+	var tagBlockerMode: String
+		get() = prefs.getString(KEY_TAG_BLOCKER_MODE, "OR") ?: "OR"
+		set(value) = prefs.edit { putString(KEY_TAG_BLOCKER_MODE, value) }
+
+	val tagFilterStateFlow: kotlinx.coroutines.flow.Flow<TagFilterState>
+		get() = prefs.observeChanges().map { _ ->
+			TagFilterState(
+				enabled = isTagBlockerEnabled,
+				mode = if (tagBlockerMode == "AND") TagMatchMode.AND else TagMatchMode.OR,
+				blocked = blockedTags,
+			)
+		}.onStart {
+			emit(TagFilterState(
+				enabled = isTagBlockerEnabled,
+				mode = if (tagBlockerMode == "AND") TagMatchMode.AND else TagMatchMode.OR,
+				blocked = blockedTags,
+			))
+		}
 
 	var mainNavItems: List<NavItem>
 		get() {
@@ -1177,6 +1208,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36"
 
 		const val KEY_CONTENT_FILTER = "content_filter"
+		const val KEY_BLOCKED_TAGS = "blocked_tags"
+		const val KEY_TAG_BLOCKER_ENABLED = "tag_blocker_enabled"
+		const val KEY_TAG_BLOCKER_MODE = "tag_blocker_mode"
 		const val KEY_DEFAULT_BROWSE_SORT = "default_browse_sort"
 		const val KEY_SHIZUKU_INSTALLER = "shizuku_installer"
 		const val KEY_PRIVATE_INSTALLER = "private_installer"
