@@ -10,7 +10,11 @@ data class TagFilterState(
     val blocked: Set<String> = emptySet(),
     val aliases: Map<String, Set<String>> = emptyMap(),
     val warned: Set<String> = emptySet(),
-)
+) {
+    companion object {
+        val Disabled = TagFilterState(enabled = false)
+    }
+}
 
 fun List<Manga>.applyTagFilter(state: TagFilterState): List<Manga> {
     if (!state.enabled || state.blocked.isEmpty()) return this
@@ -27,17 +31,5 @@ fun List<Manga>.applyTagFilter(state: TagFilterState): List<Manga> {
             TagMatchMode.AND -> expanded.all { b -> matched.any { (t, k) -> t == b || k == b } }
         }
         !isBlocked
-    }
-}
-EOF
-data class TagFilterState(
-    val enabled: Boolean = false,
-    val mode: TagMatchMode = TagMatchMode.OR,
-    val blocked: Set<String> = emptySet(),
-    val aliases: Map<String, Set<String>> = emptyMap(),
-    val warned: Set<String> = emptySet(),
-) {
-    companion object {
-        val Disabled = TagFilterState(enabled = false)
     }
 }

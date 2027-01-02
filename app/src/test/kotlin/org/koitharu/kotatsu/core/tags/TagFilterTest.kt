@@ -50,4 +50,3 @@ class TagFilterTest {
         assertEquals(1, result.size)
     }
 }
-EOF

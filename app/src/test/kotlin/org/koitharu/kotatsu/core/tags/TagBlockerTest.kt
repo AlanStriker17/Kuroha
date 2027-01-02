@@ -25,4 +25,3 @@ class TagBlockerTest {
     private fun fakeTag(title: String): org.koitharu.kotatsu.parsers.model.MangaTag =
         org.koitharu.kotatsu.parsers.model.MangaTag(title = title, key = title, source = org.koitharu.kotatsu.parsers.model.UnknownMangaSource)
 }
-EOF

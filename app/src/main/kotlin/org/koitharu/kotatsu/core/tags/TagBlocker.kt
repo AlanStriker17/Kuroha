@@ -4,8 +4,12 @@ import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
 
 object TagBlocker {
+    fun canonicalTag(raw: String): String =
+        raw.lowercase().trim().replace(Regex("\\s+"), " ")
+            .replace(Regex("[*_\[\\](){}"\"'`~-]"), "")
+
     fun normalize(value: String): String =
-        value.trim().lowercase().replace(Regex("\\s+"), " ").replace(Regex("[^\\p{L}\\p{N} ]"), "")
+        canonicalTag(value)
 
     fun isBlocked(tag: MangaTag, blocked: Set<String>): Boolean =
         normalize(tag.title) in blocked.map { normalize(it) }.toSet() ||

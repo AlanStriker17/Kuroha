@@ -33,4 +33,3 @@ class PageRefillTest {
         assertEquals(emptyList<Int>(), result)
     }
 }
-EOF

@@ -4,4 +4,3 @@ object TagFilterRegistry {
     @Volatile
     var state: TagFilterState = TagFilterState.Disabled
 }
-EOF

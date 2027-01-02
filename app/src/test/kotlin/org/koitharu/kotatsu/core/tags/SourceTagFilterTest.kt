@@ -25,4 +25,33 @@ class SourceTagFilterTest {
         assertEquals(1, result.size)
     }
 }
-EOF
+class CanonicalTagTest {
+    private fun sm(genre: String?) = SManga.create().apply { title = "t"; genre = genre }
+
+    @Test fun canonicalTagStripsDecoration() {
+        assertEquals("yaoi", TagBlocker.canonicalTag("**yaoi**"))
+        assertEquals("yaoi", TagBlocker.canonicalTag("[yaoi]"))
+        assertEquals("yaoi", TagBlocker.canonicalTag("(yaoi)"))
+        assertEquals("yaoi", TagBlocker.canonicalTag("-yaoi-"))
+        assertEquals("yaoi", TagBlocker.canonicalTag("_yaoi_"))
+        assertEquals("yaoi", TagBlocker.canonicalTag(" Yaoi "))
+    }
+
+    @Test fun separatorVariantsProduceSameSet() {
+        val split = { g: String -> g.split(",").map { TagBlocker.canonicalTag(it) }.filter { it.isNotEmpty() }.toSet() }
+        assertEquals(setOf("yaoi", "raw"), split("Yaoi, Raw"))
+        assertEquals(setOf("yaoi", "raw"), split("Yaoi,Raw"))
+    }
+
+    @Test fun exactNotSubstring() {
+        val state = TagFilterState(blocked = setOf("yaoi"))
+        val result = listOf(sm("yaoi-adjacent")).applyTagFilterToSource(state)
+        assertEquals(1, result.size)
+    }
+
+    @Test fun decoratedBlockedHides() {
+        val state = TagFilterState(blocked = setOf("yaoi"))
+        val result = listOf(sm("**yaoi**")).applyTagFilterToSource(state)
+        assertEquals(0, result.size)
+    }
+}

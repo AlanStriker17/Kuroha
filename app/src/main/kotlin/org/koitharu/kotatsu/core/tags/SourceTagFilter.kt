@@ -9,9 +9,13 @@ fun List<SManga>.applyTagFilterToSource(state: TagFilterState): List<SManga> {
         setOf(b) + (state.aliases[b]?.map { TagBlocker.normalize(it) } ?: emptySet())
     }.toSet()
     return filter { smanga ->
-        val genres = smanga.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+        val genres = smanga.genre
+            ?.split(",")
+            ?.map { TagBlocker.canonicalTag(it) }
+            ?.filter { it.isNotEmpty() }
+            ?: emptyList()
         if (genres.isEmpty()) return@filter true
-        val normalizedGenres = genres.map { TagBlocker.normalize(it) }
+        val normalizedGenres = genres
         val isBlocked = when (state.mode) {
             TagMatchMode.OR -> normalizedGenres.any { it in expanded }
             TagMatchMode.AND -> expanded.all { b -> b in normalizedGenres }
